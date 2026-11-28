@@ -4,9 +4,9 @@ import XCTest
 final class IgnoreRepeatUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    private func chips(_ app: XCUIApplication) -> Int {
-        // A chip's picture and label both carry its identifier; count distinct chips by index.
-        (0..<6).filter { app.descendants(matching: .any).matching(identifier: "stripChip-\($0)").firstMatch.exists }.count
+    /// Words on the message bar: the bar's identifier reaches each chip's label.
+    private func barWords(_ app: XCUIApplication, _ word: String) -> XCUIElementQuery {
+        app.descendants(matching: .any)["sentenceStrip"].staticTexts.matching(NSPredicate(format: "label ==[c] %@", word))
     }
 
     func testAQuickSecondTapIsIgnored() {
@@ -17,11 +17,16 @@ final class IgnoreRepeatUITests: XCTestCase {
         XCTAssertTrue(go.waitForExistence(timeout: 20), "no go button")
         go.tap()
         go.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "stripChip-0").firstMatch.waitForExistence(timeout: 3))
-        XCTAssertEqual(chips(app), 1, "the quick second tap was ignored")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "ignore-repeat-one-word"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(barWords(app, "go").firstMatch.waitForExistence(timeout: 3), "first tap should count")
+        XCTAssertEqual(barWords(app, "go").count, 1, "the quick second tap was ignored")
         Thread.sleep(forTimeInterval: 2.2)
         go.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "stripChip-1").firstMatch.waitForExistence(timeout: 3), "a tap after the wait counts")
+        let counted = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: barWords(app, "go"))
+        wait(for: [counted], timeout: 3)
         app.buttons["clearSentence"].tap()
     }
 
