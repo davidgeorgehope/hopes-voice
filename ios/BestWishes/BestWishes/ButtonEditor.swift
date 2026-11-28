@@ -25,6 +25,8 @@ struct ButtonEditorDraft: Equatable, Identifiable {
     var folderLinkID: String?
     /// Hidden buttons keep their seat and their edits but stay off the child's board.
     var isHidden: Bool = false
+    /// Optional meaning for a generated picture, e.g. "able to" for "can".
+    var hint: String = ""
 
     var isNew: Bool { existingID == nil }
 
@@ -208,6 +210,19 @@ struct ButtonEditorSheet: View {
                         chipLabel("Keep", selected: draft.imageChoice == .keep)
                     }
                     .accessibilityIdentifier("editorKeepPicture")
+                }
+            }
+            if draft.kind == .word, draft.imageChoice == .generate {
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField("What it means (optional)", text: $draft.hint)
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .textInputAutocapitalization(.never)
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.cardFill))
+                        .accessibilityIdentifier("editorHint")
+                    Text("Helps the picture show the right meaning, like “can” = able to.")
+                        .font(.system(.caption, design: .rounded).weight(.medium))
+                        .foregroundStyle(Theme.muted)
                 }
             }
             Text("Photos stay on this device and are never uploaded.")

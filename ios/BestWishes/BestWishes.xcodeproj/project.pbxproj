@@ -87,6 +87,7 @@
 		C104C82C1FD83FDCB2471717 /* IPadFillUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C204C82C1FD83FDCB2471717 /* IPadFillUITests.swift */; };
 		C1728DC3DE6B95439173743D /* KeyboardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2728DC3DE6B95439173743D /* KeyboardUITests.swift */; };
 		C16C6732B8F7E622A9747ABA /* NewPictureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */; };
+		C1211A288A42B1AE42CB03AE /* EditorHintUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */; };
 		B10000000000000000000010 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* PerformanceTests.swift */; };
 		B10000000000000000000011 /* ThumbnailCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000011 /* ThumbnailCache.swift */; };
 		B10000000000000000000012 /* ThumbnailCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000012 /* ThumbnailCacheTests.swift */; };
@@ -194,6 +195,7 @@
 		C204C82C1FD83FDCB2471717 /* IPadFillUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPadFillUITests.swift; sourceTree = "<group>"; };
 		C2728DC3DE6B95439173743D /* KeyboardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardUITests.swift; sourceTree = "<group>"; };
 		C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPictureUITests.swift; sourceTree = "<group>"; };
+		C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorHintUITests.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 /* BestWishesUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BestWishesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000000000000000000010 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
 		B20000000000000000000011 /* ThumbnailCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailCache.swift; sourceTree = "<group>"; };
@@ -359,6 +361,7 @@
 				C204C82C1FD83FDCB2471717 /* IPadFillUITests.swift */,
 				C2728DC3DE6B95439173743D /* KeyboardUITests.swift */,
 				C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */,
+				C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */,
 			);
 			path = BestWishesUITests;
 			sourceTree = "<group>";
@@ -588,6 +591,7 @@
 				C104C82C1FD83FDCB2471717 /* IPadFillUITests.swift in Sources */,
 				C1728DC3DE6B95439173743D /* KeyboardUITests.swift in Sources */,
 				C16C6732B8F7E622A9747ABA /* NewPictureUITests.swift in Sources */,
+				C1211A288A42B1AE42CB03AE /* EditorHintUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

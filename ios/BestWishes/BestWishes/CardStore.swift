@@ -362,7 +362,7 @@ final class CardStore {
     }
 
     @discardableResult
-    func addWord(_ raw: String) async -> Card? {
+    func addWord(_ raw: String, hint: String? = nil) async -> Card? {
         let word = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !word.isEmpty else { return nil }
         isAdding = true
@@ -374,7 +374,7 @@ final class CardStore {
             addingWord = nil
         }
         do {
-            let card = try await api.createCard(word: word, folderId: currentFolder?.id)
+            let card = try await api.createCard(word: word, folderId: currentFolder?.id, hint: hint)
             integrateNewCard(card)
             await cache.ensureAssets(for: card, api: api)
             bumpImage(card.slug)

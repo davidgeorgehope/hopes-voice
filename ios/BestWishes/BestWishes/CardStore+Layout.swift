@@ -287,9 +287,9 @@ extension CardStore {
     /// "New picture" on an existing server word: the server makes a new original picture
     /// (same URL, new ETag); this device drops its copy, downloads the new one, and redraws.
     @discardableResult
-    func regeneratePicture(for slug: String) async -> Bool {
+    func regeneratePicture(for slug: String, hint: String? = nil) async -> Bool {
         do {
-            let card = try await api.regenerateImage(slug: slug)
+            let card = try await api.regenerateImage(slug: slug, hint: hint)
             cache.dropImageForRefetch(slug)
             await cache.ensureAssets(for: card, api: api, revalidate: true)
             bumpImage(slug)
@@ -311,10 +311,10 @@ extension CardStore {
             if draft.kind == .word, draft.imageChoice == .generate {
                 banner = "Making a new picture for “\(draft.trimmedLabel)”…"
                 if !hasImportedBoard, cards.contains(where: { $0.slug == existingID }) {
-                    await regeneratePicture(for: existingID)
+                    await regeneratePicture(for: existingID, hint: draft.hint)
                     return existingID
                 }
-                if let card = await addWord(draft.trimmedLabel) {
+                if let card = await addWord(draft.trimmedLabel, hint: draft.hint) {
                     applyEditorMetadata(draft, itemID: card.slug)
                     return card.slug
                 }
@@ -341,7 +341,7 @@ extension CardStore {
 
         let shouldGenerate = draft.imageChoice == .generate
         if shouldGenerate {
-            guard let card = await addWord(draft.trimmedLabel) else { return nil }
+            guard let card = await addWord(draft.trimmedLabel, hint: draft.hint) else { return nil }
             applyEditorMetadata(draft, itemID: card.slug)
             // addWord places via integrate; pin to the chosen empty cell.
             place(id: card.slug, at: draft.coord)

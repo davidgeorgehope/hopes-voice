@@ -485,4 +485,24 @@ final class BoardContractTests: XCTestCase {
             return (404, Data("{\"detail\":\"not mocked \(method) \(path)\"}".utf8))
         }
     }
+
+    func testMeaningHintIsSentWhenGivenAndLeftOutWhenBlank() async throws {
+        FixtureURLProtocol.handler = { _ in
+            (200, Data(#"{"word":"can","slug":"can","image_url":"/assets/can/image.png","audio_url":"/assets/can/audio.mp3"}"#.utf8))
+        }
+        let api = makeAPI()
+        func lastBody() throws -> [String: Any] {
+            let body = try XCTUnwrap(FixtureURLProtocol.recorded.last?.body)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: body.isEmpty ? Data("{}".utf8) : body) as? [String: Any])
+        }
+        _ = try await api.createCard(word: "can", hint: "  able \n to ")
+        XCTAssertEqual(try lastBody()["hint"] as? String, "able to")
+        _ = try await api.createCard(word: "can", hint: "   ")
+        XCTAssertNil(try lastBody()["hint"], "a blank hint is not sent")
+        _ = try await api.regenerateImage(slug: "can", hint: "able to")
+        XCTAssertEqual(FixtureURLProtocol.recorded.last?.request.url?.path, "/v1/cards/can/image")
+        XCTAssertEqual(try lastBody()["hint"] as? String, "able to")
+        _ = try await api.regenerateImage(slug: "can")
+        XCTAssertNil(try lastBody()["hint"], "no hint keeps the card's saved meaning")
+    }
 }
