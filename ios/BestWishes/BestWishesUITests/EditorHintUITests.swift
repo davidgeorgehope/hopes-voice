@@ -20,6 +20,8 @@ final class EditorHintUITests: XCTestCase {
         newPicture.tap()
         let hint = app.textFields["editorHint"]
         XCTAssertTrue(hint.waitForExistence(timeout: 3), "meaning field shows for a new picture")
+        // On a small phone the field sits below the picture choices.
+        app.swipeUp()
         hint.tap()
         hint.typeText("a toy car")
         let shot = XCTAttachment(screenshot: app.screenshot())

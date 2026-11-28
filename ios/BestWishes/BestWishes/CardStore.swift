@@ -371,19 +371,19 @@ final class CardStore {
     }
 
     @discardableResult
-    func addWord(_ raw: String, hint: String? = nil) async -> Card? {
+    func addWord(_ raw: String, hint: String? = nil, imageFrom: String? = nil) async -> Card? {
         let word = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !word.isEmpty else { return nil }
         isAdding = true
         addingWord = word
         errorMessage = nil
-        banner = "Making a picture and voice for “\(word)”…"
+        banner = imageFrom == nil ? "Making a picture and voice for “\(word)”…" : "Making a voice for “\(word)”…"
         defer {
             isAdding = false
             addingWord = nil
         }
         do {
-            let card = try await api.createCard(word: word, folderId: currentFolder?.id, hint: hint)
+            let card = try await api.createCard(word: word, folderId: currentFolder?.id, hint: hint, imageFrom: imageFrom)
             integrateNewCard(card)
             await cache.ensureAssets(for: card, api: api)
             bumpImage(card.slug)
@@ -1119,6 +1119,34 @@ final class CardStore {
 
     func bumpImage(_ slug: String) {
         imageRevision[slug, default: 0] += 1
+    }
+
+    /// Every picture we already have: the server's whole card list, plus this board's own
+    /// cards (offline, or an imported board). Typed and phrase chips are not pictures.
+    func pictureLibraryCards() async -> [Card] {
+        var all = cards
+        if let server = try? await api.fetchCards() {
+            all = server + all
+        }
+        return all.filter { !Self.isTextChip($0.slug) && !$0.imageURL.isEmpty }
+    }
+
+    /// The full-size picture for a card, downloading it if this device doesn't have it yet.
+    func fullPicture(for card: Card) async -> UIImage? {
+        if !cache.hasImage(card.slug) {
+            await cache.ensureAssets(for: card, api: api)
+        }
+        return UIImage(contentsOfFile: cache.imageURL(for: card.slug).path)
+    }
+
+    var pictureLibrary: PictureLibrary {
+        PictureLibrary(
+            load: { [weak self] in await self?.pictureLibraryCards() ?? [] },
+            thumbnail: { [weak self] in self?.image(for: $0) },
+            remoteURL: { [weak self] card in card.imageURL.isEmpty ? nil : self?.remoteImageURL(for: card) },
+            revision: { [weak self] in self?.imageRevision[$0.slug, default: 0] ?? 0 },
+            fullImage: { [weak self] in await self?.fullPicture(for: $0) }
+        )
     }
 
     /// Fetch the pictures a screen is about to show (for example every phrase's word pictures)
