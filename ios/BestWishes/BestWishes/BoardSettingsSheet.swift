@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -19,6 +20,8 @@ struct BoardSettingsSheet: View {
     @State private var showingBackupImporter = false
     @State private var pendingRestore: Data?
     @State private var backupMessage: String?
+    @State private var voiceChoices: [VoiceChoice] = []
+    @State private var tryVoice = AVSpeechSynthesizer()
 
     init(
         store: CardStore,
@@ -72,6 +75,21 @@ struct BoardSettingsSheet: View {
             grid.setRowCount(draft.viewportRows)
         }
         profiles?.setDisplayName(displayName, for: store.activeProfile)
+    }
+
+    /// The saved voice, or the best installed one when the saved voice isn't on this device.
+    private var voiceIdBinding: Binding<String> {
+        Binding(
+            get: { VoiceChoice.selection(saved: draft.voice.voiceId, in: voiceChoices) },
+            set: { draft.voice.voiceId = $0 }
+        )
+    }
+
+    private var deviceVoiceBinding: Binding<Bool> {
+        Binding(
+            get: { draft.voice.speaksButtonsWithDevice },
+            set: { draft.voice.buttonsUseDeviceVoice = $0 }
+        )
     }
 
     var body: some View {
@@ -143,13 +161,17 @@ struct BoardSettingsSheet: View {
                     Toggle("Folder buttons add their word", isOn: addFolderBinding)
                 }
                 Section("Voice") {
-                    Picker("Engine", selection: $draft.voice.engine) {
-                        Text("This device").tag("system")
-                        Text("Server (Eve)").tag("server")
+                    Picker("Buttons speak with", selection: deviceVoiceBinding) {
+                        Text("Recorded voice (Eve)").tag(false)
+                        Text("A voice on this device").tag(true)
                     }
-                    Text("Closest stand-in for a young English voice: Samantha on this device, or Eve on the server, at 180 words per minute (rate 1.0).")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("settingsButtonVoice")
+                    Picker("Device voice", selection: voiceIdBinding) {
+                        ForEach(voiceChoices) { choice in
+                            Text(choice.label).tag(choice.id)
+                        }
+                    }
+                    .accessibilityIdentifier("settingsVoicePicker")
                     Stepper(
                         "Rate \(draft.voice.rate, specifier: "%.2f")×",
                         value: $draft.voice.rate,
@@ -162,6 +184,24 @@ struct BoardSettingsSheet: View {
                         in: 0.7...1.3,
                         step: 0.05
                     )
+                    Button {
+                        tryVoice.stopSpeaking(at: .immediate)
+                        tryVoice.speak(SpeechPlayer.makeUtterance(VoiceChoice.sample, settings: draft.voice))
+                    } label: {
+                        Label("Try it: “\(VoiceChoice.sample)”", systemImage: "speaker.wave.2.fill")
+                    }
+                    .accessibilityIdentifier("settingsVoiceTry")
+                    Text(draft.voice.speaksButtonsWithDevice
+                         ? "Every button, typed word and phrase uses the device voice, so a whole message sounds like one sentence."
+                         : "Buttons play their recorded voice. Typed words and phrases use the device voice, rate and pitch.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text("Enhanced and Premium voices sound most natural. Add more in Settings › Accessibility › Spoken Content › Voices.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .onAppear {
+                    if voiceChoices.isEmpty { voiceChoices = VoiceChoice.installed }
                 }
                 if let sync {
                     SyncSettingsSection(

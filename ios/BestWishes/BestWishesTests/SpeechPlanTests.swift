@@ -29,4 +29,10 @@ final class SpeechPlanTests: XCTestCase {
         let a = card("go"), b = card("stop")
         XCTAssertEqual(SpeechPlayer.speechPlan([a, b], spokenTexts: nil), [.recording(a), .recording(b)])
     }
+
+    func testDeviceVoiceSpeaksTheWholeBarAsOneSentence() {
+        let cards = [card("I"), card("want"), card("", slug: "typed:pizza"), card("juice")]
+        let plan = SpeechPlayer.speechPlan(cards, spokenTexts: ["I", "want", "pizza", "apple juice"], deviceVoice: true)
+        XCTAssertEqual(plan, [.utterance("I want pizza apple juice")])
+    }
 }

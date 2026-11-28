@@ -1,0 +1,80 @@
+import AVFoundation
+
+/// One device voice a caregiver can pick, described in plain words.
+struct VoiceChoice: Equatable, Identifiable, Sendable {
+    enum Quality: Int, Comparable, Sendable {
+        case standard = 0, enhanced = 1, premium = 2
+        static func < (a: Quality, b: Quality) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    let id: String
+    let name: String
+    let language: String
+    let quality: Quality
+
+    /// "Samantha · US", "Ava · US · Enhanced".
+    var label: String {
+        var parts = [name, Self.regionName(language)]
+        switch quality {
+        case .standard: break
+        case .enhanced: parts.append("Enhanced")
+        case .premium: parts.append("Premium")
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    static func regionName(_ language: String) -> String {
+        let region = language.split(separator: "-").dropFirst().first.map(String.init) ?? ""
+        switch region {
+        case "US": return "US"
+        case "GB": return "UK"
+        case "AU": return "Australia"
+        case "IE": return "Ireland"
+        case "ZA": return "South Africa"
+        case "IN": return "India"
+        case "CA": return "Canada"
+        case "NZ": return "New Zealand"
+        default: return region
+        }
+    }
+
+    /// English voices, best sounding first, then US before other English, then by name.
+    /// Novelty voices (whispering, bells, robots) are left out: they are not voices to talk with.
+    static func choices(from voices: [VoiceChoice]) -> [VoiceChoice] {
+        let novelty = ["Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Good News",
+                       "Jester", "Organ", "Superstar", "Trinoids", "Whisper", "Wobble", "Zarvox", "Junior", "Ralph",
+                       "Fred", "Kathy"]
+        var seen = Set<String>()
+        return voices
+            .filter { $0.language.lowercased().hasPrefix("en") }
+            .filter { v in !novelty.contains { v.name.hasPrefix($0) } && !v.id.contains("eloquence") && !v.id.contains("speech.synthesis.voice") }
+            .filter { seen.insert($0.id).inserted }
+            .sorted { a, b in
+                if a.quality != b.quality { return a.quality > b.quality }
+                let aUS = a.language == "en-US", bUS = b.language == "en-US"
+                if aUS != bUS { return aUS }
+                return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+            }
+    }
+
+    static var installed: [VoiceChoice] {
+        choices(from: AVSpeechSynthesisVoice.speechVoices().map { voice in
+            let quality: Quality
+            switch voice.quality {
+            case .premium: quality = .premium
+            case .enhanced: quality = .enhanced
+            default: quality = .standard
+            }
+            return VoiceChoice(id: voice.identifier, name: voice.name, language: voice.language, quality: quality)
+        })
+    }
+
+    /// The saved voice if it is still on this device, else the first choice, so the picker
+    /// never shows a blank selection.
+    static func selection(saved: String, in choices: [VoiceChoice]) -> String {
+        if choices.contains(where: { $0.id == saved }) { return saved }
+        return choices.first?.id ?? saved
+    }
+
+    static let sample = "Hi! I want more, please."
+}

@@ -37,6 +37,19 @@ struct BoardImportVoice: Equatable, Sendable, Codable {
     var voiceId: String
     var rate: Double
     var pitch: Double
+    /// True: every button speaks with the device voice above. Nil or false: buttons play their
+    /// recorded voice, and only typed words and phrases use the device voice.
+    var buttonsUseDeviceVoice: Bool?
+
+    var speaksButtonsWithDevice: Bool { buttonsUseDeviceVoice ?? false }
+
+    init(engine: String, voiceId: String, rate: Double, pitch: Double, buttonsUseDeviceVoice: Bool? = nil) {
+        self.engine = engine
+        self.voiceId = voiceId
+        self.rate = rate
+        self.pitch = pitch
+        self.buttonsUseDeviceVoice = buttonsUseDeviceVoice
+    }
 
     static let `default` = BoardImportVoice(
         engine: "system",
