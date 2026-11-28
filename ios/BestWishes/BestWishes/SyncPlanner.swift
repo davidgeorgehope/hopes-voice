@@ -173,7 +173,16 @@ actor SyncWorker {
     func sync(profile: KidProfile, profileID: String, client: SyncClient) async throws -> Outcome {
         for _ in 0..<4 {
             var state = SyncPlanner.loadState(cache, profile)
-            let local = SyncPlanner.snapshot(cache, profile, state: &state)
+            let onDisk = SyncPlanner.snapshot(cache, profile, state: &state)
+            // While an update waits to apply, the files on disk are behind the agreed version.
+            // Compare as if it had applied (the same merge the apply makes), or this pass would
+            // push the old files back and undo the other device's change.
+            let local: SyncDoc
+            if let pending = state.pending, let pendingBase = state.pendingLocalBase {
+                local = SyncDoc.merge(base: pendingBase, local: onDisk, remote: pending)
+            } else {
+                local = onDisk
+            }
 
             var remoteVersion = state.baseVersion
             var remoteDoc = state.base
@@ -211,11 +220,12 @@ actor SyncWorker {
                 state.baseVersion = remoteVersion
             }
 
-            if merged != local {
-                try await downloadPictures(merged, local: local, client: client)
+            if merged != onDisk {
+                try await downloadPictures(merged, local: onDisk, client: client)
                 state.pending = merged
                 state.pendingVersion = state.baseVersion
-                state.pendingLocalBase = local
+                // The apply merges against the files as they are now.
+                state.pendingLocalBase = onDisk
             } else {
                 state.pending = nil
                 state.pendingLocalBase = nil
