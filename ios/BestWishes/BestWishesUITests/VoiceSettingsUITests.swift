@@ -13,10 +13,13 @@ final class VoiceSettingsUITests: XCTestCase {
         let buttonVoice = app.descendants(matching: .any)["settingsButtonVoice"]
         for _ in 0..<12 where !buttonVoice.isHittable { list.swipeUp() }
         XCTAssertTrue(buttonVoice.isHittable, "'Buttons speak with' missing")
-        // Bring the whole Voice section on screen for the picture.
-        list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+        // Rows below the fold aren't built until they scroll in, so scroll to the picker
+        // rather than by a fixed distance (the list grows as settings are added).
         let picker = app.descendants(matching: .any)["settingsVoicePicker"]
+        for _ in 0..<6 where !picker.isHittable {
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
         XCTAssertTrue(picker.exists, "device voice picker missing")
         XCTAssertFalse(picker.label.isEmpty)
         let tryIt = app.buttons["settingsVoiceTry"]
