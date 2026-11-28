@@ -142,7 +142,8 @@ struct APIClient: Sendable {
         return try decodeCard(data)
     }
 
-    func createCard(word: String, folderId: String? = nil) async throws -> Card {
+    /// `hint` is an optional meaning for the picture ("able to" for "can").
+    func createCard(word: String, folderId: String? = nil, hint: String? = nil) async throws -> Card {
         let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw APIError.emptyWord }
         let url = baseURL.appending(path: "v1/cards")
@@ -150,17 +151,29 @@ struct APIClient: Sendable {
         if let folderId, !folderId.isEmpty {
             body["folder_id"] = folderId
         }
+        if let hint = Self.cleanHint(hint) {
+            body["hint"] = hint
+        }
         let (data, response) = try await data(for: jsonRequest(url: url, method: "POST", body: body, timeout: Self.postTimeout))
         try throwIfNeeded(response, data: data)
         return try decodeCard(data)
     }
 
     /// Ask the server for a new original picture for an existing card (audio is kept).
-    func regenerateImage(slug: String) async throws -> Card {
+    /// A new `hint` replaces the card's saved meaning; nil keeps it.
+    func regenerateImage(slug: String, hint: String? = nil) async throws -> Card {
         let url = baseURL.appending(path: "v1/cards/\(slug)/image")
-        let (data, response) = try await data(for: jsonRequest(url: url, method: "POST", body: [:], timeout: Self.postTimeout))
+        let body: [String: Any] = Self.cleanHint(hint).map { ["hint": $0] } ?? [:]
+        let (data, response) = try await data(for: jsonRequest(url: url, method: "POST", body: body, timeout: Self.postTimeout))
         try throwIfNeeded(response, data: data)
         return try decodeCard(data)
+    }
+
+    /// One line, single spaces; blank means no hint.
+    static func cleanHint(_ hint: String?) -> String? {
+        guard let hint else { return nil }
+        let text = hint.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return text.isEmpty ? nil : String(text.prefix(80))
     }
 
     func deleteCard(slug: String) async throws {
