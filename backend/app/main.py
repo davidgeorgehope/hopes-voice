@@ -455,6 +455,12 @@ class CreateCardRequest(BaseModel):
         description="Optional meaning for the picture, e.g. 'able to' for 'can'",
         examples=["able to"],
     )
+    image_from: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Slug of an existing card whose picture a new card reuses (no image generation)",
+        examples=["cookie"],
+    )
 
 
 class RegenerateImageRequest(BaseModel):
@@ -672,8 +678,26 @@ async def create_card(body: CreateCardRequest) -> CardResponse:
             folder_id=folder_id,
         )
 
+    source_image: Path | None = None
+    if body.image_from:
+        source = slugify(body.image_from.strip())
+        candidate = DATA_DIR / source / "image.png"
+        if not source or not candidate.is_file():
+            raise HTTPException(status_code=404, detail=f"no picture for '{body.image_from}'")
+        source_image = candidate
+
     async with httpx.AsyncClient() as client:
-        img_info = await _generate_image(client, word, image_file, hint)
+        if source_image is not None:
+            # Reuse a picture we already have: copy it, and only make the voice.
+            card_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source_image, image_file)
+            img_info = {
+                "bytes": image_file.stat().st_size,
+                "model": f"copy:{source_image.parent.name}",
+                "prompt": None,
+            }
+        else:
+            img_info = await _generate_image(client, word, image_file, hint)
         tts_info = await generate_tts(client, word, audio_file)
 
     now = utc_now()
