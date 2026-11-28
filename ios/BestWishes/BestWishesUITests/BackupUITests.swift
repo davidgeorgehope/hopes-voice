@@ -32,7 +32,10 @@ final class BackupUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 15), "settings did not open")
         for _ in 0..<8 where !save.isHittable { list.swipeUp() }
         XCTAssertTrue(save.isHittable)
-        XCTAssertTrue(app.buttons["settingsBackupRestore"].exists)
+        // Rows below the fold aren't built until they scroll into view.
+        let restore = app.buttons["settingsBackupRestore"]
+        for _ in 0..<3 where !restore.isHittable { list.swipeUp() }
+        XCTAssertTrue(restore.isHittable)
         keep(app, "settings-backup")
     }
 
