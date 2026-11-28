@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var editorDraft: ButtonEditorDraft?
     /// Word whose grammar forms are showing after a long-press.
     @State private var formsCard: Card?
+    @State private var formsChip: SentenceChip?
     @State private var showingKeyboard = false
     @State private var showingPhrases = false
     @State private var editorBusy = false
@@ -246,6 +247,19 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingPhrases) {
             PhrasesSheet(store: store, canEdit: mode.showsAddChrome, onClose: { showingPhrases = false })
+        }
+        .sheet(item: $formsChip) { chip in
+            WordFormsSheet(
+                word: store.displayLabel(for: chip.card),
+                forms: store.wordForms(forChip: chip),
+                image: store.image(for: chip.card),
+                remoteURL: chip.card.imageURL.isEmpty ? nil : store.remoteImageURL(for: chip.card),
+                onPick: { form in
+                    store.changeChipForm(chip.id, form: form)
+                    formsChip = nil
+                }
+            )
+            .presentationDetents([.height(chrome.isCompact ? 400 : 460)])
         }
         .sheet(item: $formsCard) { card in
             WordFormsSheet(
@@ -1209,6 +1223,10 @@ struct ContentView: View {
                                     remoteURL: pictured.imageURL.isEmpty ? nil : store.remoteImageURL(for: pictured)
                                 )
                                 .id(chip.id)
+                                .accessibilityIdentifier("stripChip-\(store.strip.chips.firstIndex(of: chip) ?? 0)")
+                                // Hold a word on the bar to change its form: dog → dogs, go → went.
+                                .onLongPressGesture(minimumDuration: 0.45) { showChipForms(chip) }
+                                .accessibilityAction(named: "Word forms") { showChipForms(chip) }
                             }
                         }
                     }
@@ -1634,6 +1652,11 @@ struct ContentView: View {
         if !mode.isEditing {
             mode.enterEdit()
         }
+    }
+
+    private func showChipForms(_ chip: SentenceChip) {
+        guard store.wordForms(forChip: chip).count > 1 else { return }
+        formsChip = chip
     }
 
     /// Long-press a word (not in Edit) for its plural, tenses, or other forms.

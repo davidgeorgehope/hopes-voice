@@ -483,6 +483,25 @@ final class CardStore {
         recordSpoken(slugs: [card.slug])
     }
 
+    /// Forms for a word already on the message bar. Typed words and phrases have none.
+    func wordForms(forChip chip: SentenceChip) -> [String] {
+        guard !Self.isTextChip(chip.card.slug) else { return [] }
+        return wordForms(for: chip.card)
+    }
+
+    /// Long-press a word on the message bar and pick another form: the chip changes in
+    /// place (same picture), and the new form is said so the child hears the change.
+    func changeChipForm(_ chipID: UUID, form: String) {
+        guard let chip = strip.chips.first(where: { $0.id == chipID }) else { return }
+        onInteraction?()
+        let base = displayLabel(for: chip.card)
+        let text = form == base ? nil : form
+        strip.setText(text, forChip: chipID)
+        if messageBar.speakOnTap {
+            player.speak(card: chip.card, spokenText: text ?? speakText(for: chip.card), cache: cache, api: api)
+        }
+    }
+
     /// What a message-bar chip shows.
     func chipLabel(_ chip: SentenceChip) -> String {
         chip.text ?? displayLabel(for: chip.card)
