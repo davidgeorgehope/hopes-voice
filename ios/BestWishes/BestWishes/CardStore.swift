@@ -40,6 +40,7 @@ final class CardStore {
     var strip = SentenceStrip()
     /// See `homeLayout`.
     var storedHomeLayout: HomeLayout = .myBoard
+    private var makingPendingPictures = false
     /// Saved sentences for the active profile (Phrases page).
     var quickPhrases = QuickPhrases.starters
     /// Caregiver search text. Filter is a view over `currentItems`; not persisted.
@@ -349,6 +350,9 @@ final class CardStore {
             }
             applyProbeHides()
             lastBoardFetchSucceeded = true
+            if !cache.loadPendingPictures().isEmpty {
+                Task { await makePendingPictures() }
+            }
             if isAtRoot {
                 await prefetchChildBoards()
             }
@@ -501,6 +505,20 @@ final class CardStore {
         slug.hasPrefix(typedSlugPrefix) || slug.hasPrefix(phraseSlugPrefix)
     }
 
+    /// Pictures for a phrase from the buttons on the board (any folder).
+    func pictureCards(forPhrase phrase: String) -> [Card] {
+        QuickPhrases.pictureCards(for: phrase) { word in
+            cards.first { !hiddenSlugs.contains($0.slug) && displayLabel(for: $0).caseInsensitiveCompare(word) == .orderedSame }
+        }
+    }
+
+    /// The card whose picture a message-bar chip shows. A phrase chip shows its last
+    /// pictured word ("I need help" → help); anything else shows its own card.
+    func pictureCard(forChip chip: SentenceChip) -> Card {
+        guard chip.card.slug.hasPrefix(Self.phraseSlugPrefix), let text = chip.text else { return chip.card }
+        return pictureCards(forPhrase: text).last ?? chip.card
+    }
+
     /// Phrases page: say a saved sentence right away.
     func speakPhrase(_ phrase: String) {
         onInteraction?()
@@ -581,6 +599,36 @@ final class CardStore {
     func tapRecent(_ card: Card) {
         onInteraction?()
         tap(card)
+    }
+
+    /// Every button needs a picture: a word added offline is queued, and made for real here.
+    func queuePictureForLater(word: String, folderId: String?) {
+        var pending = cache.loadPendingPictures()
+        guard !pending.contains(where: { $0.word.caseInsensitiveCompare(word) == .orderedSame }) else { return }
+        pending.append(PendingPicture(word: word, folderId: folderId))
+        cache.savePendingPictures(pending)
+    }
+
+    /// Ask the server for each queued word's picture and voice. A word that still fails stays queued.
+    func makePendingPictures() async {
+        guard !makingPendingPictures else { return }
+        makingPendingPictures = true
+        defer { makingPendingPictures = false }
+        for item in cache.loadPendingPictures() {
+            do {
+                let card = try await api.createCard(word: item.word, folderId: item.folderId)
+                upsert(card)
+                var next = grouping
+                next.add(slug: card.slug, to: item.folderId)
+                grouping = next
+                persistSnapshot()
+                cache.savePendingPictures(cache.loadPendingPictures().filter { $0 != item })
+                await cache.ensureAssets(for: card, api: api)
+                bumpImage(card.slug)
+            } catch {
+                continue
+            }
+        }
     }
 
     /// After a successful live GET, POST any core that is not already a server card

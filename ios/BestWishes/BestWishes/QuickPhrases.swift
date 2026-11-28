@@ -30,6 +30,45 @@ struct QuickPhrases: Codable, Equatable, Sendable {
         phrases.removeAll { $0 == phrase }
     }
 
+    /// Buttons whose pictures show a phrase, in word order: "I want more" → I, want, more.
+    /// Two-word buttons ("thank you") win over single words; "I'm" uses I and "don't" uses not.
+    static func pictureCards(for phrase: String, lookup: (String) -> Card?) -> [Card] {
+        var words: [String] = []
+        for raw in phrase.lowercased().split(whereSeparator: { $0.isWhitespace }) {
+            let token = String(raw).replacingOccurrences(of: "’", with: "'")
+                .trimmingCharacters(in: CharacterSet.letters.union(CharacterSet(charactersIn: "'")).inverted)
+            guard !token.isEmpty else { continue }
+            if token.hasSuffix("n't") {
+                // don't → not, can't → can not, isn't → is not.
+                let stem = String(token.dropLast(3))
+                switch stem {
+                case "ca": words.append("can")
+                case "do", "does", "did", "wo", "": break
+                default: words.append(stem)
+                }
+                words.append("not")
+            } else if let apostrophe = token.firstIndex(of: "'") {
+                words.append(String(token[..<apostrophe]))
+            } else {
+                words.append(token)
+            }
+        }
+        var cards: [Card] = []
+        var index = 0
+        while index < words.count {
+            if index + 1 < words.count, let pair = lookup(words[index] + " " + words[index + 1]) {
+                cards.append(pair)
+                index += 2
+            } else {
+                if let card = lookup(words[index]), !cards.contains(where: { $0.slug == card.slug }) {
+                    cards.append(card)
+                }
+                index += 1
+            }
+        }
+        return cards
+    }
+
     /// One space between words, no space at the ends.
     static func clean(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")

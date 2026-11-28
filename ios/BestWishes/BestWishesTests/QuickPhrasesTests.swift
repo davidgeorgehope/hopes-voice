@@ -30,4 +30,20 @@ final class QuickPhrasesTests: XCTestCase {
         XCTAssertTrue(CardStore.isTextChip(phrase.slug))
         XCTAssertEqual(SpeechPlayer.speechPlan([phrase, typed], spokenTexts: ["I need help", "now"]), [.utterance("I need help now")])
     }
+
+    func testPhrasePicturesComeFromTheBoardsButtons() {
+        let board = ["i", "want", "more", "help", "all", "done", "not", "like", "that", "can", "thank you", "you"]
+        let lookup: (String) -> Card? = { word in
+            board.contains(word) ? Card(word: word, slug: word.replacingOccurrences(of: " ", with: "-"), imageURL: "/assets/x.png", audioURL: "") : nil
+        }
+        func words(_ phrase: String) -> [String] { QuickPhrases.pictureCards(for: phrase, lookup: lookup).map(\.word) }
+        XCTAssertEqual(words("I want more"), ["i", "want", "more"])
+        XCTAssertEqual(words("I need help"), ["i", "help"], "need has no button, so it has no picture")
+        XCTAssertEqual(words("I'm all done!"), ["i", "all", "done"])
+        XCTAssertEqual(words("I don't like that"), ["i", "not", "like", "that"])
+        XCTAssertEqual(words("I can't"), ["i", "can", "not"])
+        XCTAssertEqual(words("Thank you"), ["thank you"], "a two-word button wins")
+        XCTAssertEqual(words("you you you"), ["you"], "each picture once")
+        XCTAssertEqual(words("Zebra"), [])
+    }
 }

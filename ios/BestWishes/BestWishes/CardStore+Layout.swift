@@ -362,7 +362,8 @@ extension CardStore {
         integrateNewCard(card)
         applyEditorMetadata(draft, itemID: slug)
         place(id: slug, at: draft.coord)
-        banner = "“\(draft.trimmedLabel)” is on this device only (offline)."
+        queuePictureForLater(word: draft.trimmedLabel, folderId: currentFolder?.id)
+        banner = "“\(draft.trimmedLabel)” is on this device for now. Its picture will be made when you're back online."
         return slug
     }
 
