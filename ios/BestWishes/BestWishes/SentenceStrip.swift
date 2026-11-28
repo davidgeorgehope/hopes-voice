@@ -35,6 +35,13 @@ struct SentenceStrip: Equatable, Sendable {
         chips.removeAll()
     }
 
+    /// Change one chip's word form in place ("dog" → "dogs"). Nil puts back the button's word.
+    mutating func setText(_ text: String?, forChip id: UUID) {
+        guard let index = chips.firstIndex(where: { $0.id == id }) else { return }
+        let chip = chips[index]
+        chips[index] = SentenceChip(card: chip.card, text: text, id: chip.id)
+    }
+
     /// Cached MP3 paths Speak will request, in strip order.
     func cachedAudioURLs(using cache: AssetCache) -> [URL] {
         cards.map { cache.audioURL(for: $0.slug) }

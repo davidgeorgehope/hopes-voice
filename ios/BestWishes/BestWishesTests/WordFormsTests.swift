@@ -60,4 +60,32 @@ final class WordFormsTests: XCTestCase {
         XCTAssertEqual(store.strip.chips.map(\.text), ["went", nil])
         XCTAssertEqual(store.strip.slugs, ["go", "go"], "the chip keeps the button's picture")
     }
+
+    @MainActor
+    func testAWordOnTheBarChangesFormInPlace() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-forms-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = CardStore(api: APIClient(baseURL: APIClient.unreachableBaseURL), cache: AssetCache(root: root), player: SpeechPlayer())
+        store.messageBar.speakOnTap = false
+        let i = Card(word: "I", slug: "i", imageURL: "", audioURL: "")
+        let dog = Card(word: "dog", slug: "dog", imageURL: "", audioURL: "")
+        store.seedLocalBoard(cards: [i, dog], folders: [])
+
+        store.tap(i)
+        store.tap(dog)
+        store.tap(dog)
+        let second = store.strip.chips[1]
+        XCTAssertTrue(store.wordForms(forChip: second).contains("dogs"))
+        store.changeChipForm(second.id, form: "dogs")
+        XCTAssertEqual(store.strip.chips.map { store.chipLabel($0) }, ["I", "dogs", "dog"], "only that chip changes, in place")
+        XCTAssertEqual(store.strip.chips[1].id, second.id)
+        XCTAssertEqual(store.strip.slugs, ["i", "dog", "dog"], "it keeps the button's picture")
+
+        store.changeChipForm(second.id, form: "dog")
+        XCTAssertNil(store.strip.chips[1].text, "picking the word itself puts back the button's own word")
+
+        store.addTypedToMessageBar("zebra")
+        XCTAssertEqual(store.wordForms(forChip: store.strip.chips.last!), [], "typed words have no forms")
+    }
 }
