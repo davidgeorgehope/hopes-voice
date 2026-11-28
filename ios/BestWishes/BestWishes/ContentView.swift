@@ -891,6 +891,8 @@ struct ContentView: View {
         HStack(spacing: chrome.coreSpacing) {
             ForEach(store.coreCards) { card in
                 Button {
+                    // Ignore repeated taps covers the core row too.
+                    guard store.acceptTouch() else { return }
                     store.tapCore(card)
                 } label: {
                     CoreWordCell(
@@ -1776,14 +1778,14 @@ struct ContentView: View {
         if args.contains("-ClearRecents") {
             store.clearRecents()
         }
-        // Test hook: Ignore repeated taps for this launch only (not saved).
-        if let idx = args.firstIndex(of: "-IgnoreRepeat"), args.indices.contains(idx + 1), let wait = Double(args[idx + 1]) {
-            store.settings.ignoreRepeatSeconds = wait
-        }
         if args.contains("-ClearImportedBoard") {
             store.clearImportedBoard()
             grid.resetToSizeClassDefaults(isCompact: horizontalSizeClass == .compact)
             store.goHome()
+        }
+        // Test hook: Ignore repeated taps for this launch only (not saved). After -ClearImportedBoard, which resets settings.
+        if let idx = args.firstIndex(of: "-IgnoreRepeat"), args.indices.contains(idx + 1), let wait = Double(args[idx + 1]) {
+            store.settings.ignoreRepeatSeconds = wait
         }
         // Test hook: start the Phrases page from the starters.
         if args.contains("-ResetPhrases") {
