@@ -67,9 +67,11 @@
 		C1B7004E37DC811080666153 /* WordPredictorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B7004E37DC811080666153 /* WordPredictorTests.swift */; };
 		C1B813AA0E070F778759A6F8 /* QuickPhrasesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B813AA0E070F778759A6F8 /* QuickPhrasesTests.swift */; };
 		C1EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift */; };
+		C11C9496252766209516B74B /* VoiceChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21C9496252766209516B74B /* VoiceChoiceTests.swift */; };
 		A10000000000000000000017 /* BoardContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* BoardContractTests.swift */; };
 		A10000000000000000000018 /* CoreVocabulary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* CoreVocabulary.swift */; };
 		C1C4570DACA3A3C3CE7ADB11 /* CoreWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2C4570DACA3A3C3CE7ADB11 /* CoreWords.swift */; };
+		C1BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift */; };
 		A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019 /* CoreVocabularyTests.swift */; };
 		A1000000000000000000001A /* ProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001A /* ProfileStore.swift */; };
 		A1000000000000000000001B /* ProfileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001B /* ProfileStoreTests.swift */; };
@@ -92,6 +94,7 @@
 		C10F5E47F143B549D544EEE3 /* PhrasesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20F5E47F143B549D544EEE3 /* PhrasesUITests.swift */; };
 		C16C6732B8F7E622A9747ABA /* NewPictureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */; };
 		C1211A288A42B1AE42CB03AE /* EditorHintUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */; };
+		C1A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */; };
 		B10000000000000000000010 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* PerformanceTests.swift */; };
 		B10000000000000000000011 /* ThumbnailCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000011 /* ThumbnailCache.swift */; };
 		B10000000000000000000012 /* ThumbnailCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000012 /* ThumbnailCacheTests.swift */; };
@@ -179,9 +182,11 @@
 		C2B7004E37DC811080666153 /* WordPredictorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordPredictorTests.swift; sourceTree = "<group>"; };
 		C2B813AA0E070F778759A6F8 /* QuickPhrasesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPhrasesTests.swift; sourceTree = "<group>"; };
 		C2EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPlanTests.swift; sourceTree = "<group>"; };
+		C21C9496252766209516B74B /* VoiceChoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceChoiceTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000017 /* BoardContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardContractTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000018 /* CoreVocabulary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabulary.swift; sourceTree = "<group>"; };
 		C2C4570DACA3A3C3CE7ADB11 /* CoreWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreWords.swift; sourceTree = "<group>"; };
+		C2BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceChoices.swift; sourceTree = "<group>"; };
 		A20000000000000000000019 /* CoreVocabularyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabularyTests.swift; sourceTree = "<group>"; };
 		A2000000000000000000001A /* ProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileStore.swift; sourceTree = "<group>"; };
 		A2000000000000000000001B /* ProfileStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileStoreTests.swift; sourceTree = "<group>"; };
@@ -204,6 +209,7 @@
 		C20F5E47F143B549D544EEE3 /* PhrasesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhrasesUITests.swift; sourceTree = "<group>"; };
 		C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPictureUITests.swift; sourceTree = "<group>"; };
 		C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorHintUITests.swift; sourceTree = "<group>"; };
+		C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSettingsUITests.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 /* BestWishesUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BestWishesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000000000000000000010 /* PerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTests.swift; sourceTree = "<group>"; };
 		B20000000000000000000011 /* ThumbnailCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailCache.swift; sourceTree = "<group>"; };
@@ -286,6 +292,7 @@
 				A20000000000000000000015 /* GridLayout.swift */,
 				A20000000000000000000018 /* CoreVocabulary.swift */,
 				C2C4570DACA3A3C3CE7ADB11 /* CoreWords.swift */,
+				C2BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift */,
 				A2000000000000000000001A /* ProfileStore.swift */,
 				A2000000000000000000001F /* VoiceAdd.swift */,
 				A20000000000000000000905 /* SyncSettingsSection.swift */,
@@ -342,6 +349,7 @@
 				C2B7004E37DC811080666153 /* WordPredictorTests.swift */,
 				C2B813AA0E070F778759A6F8 /* QuickPhrasesTests.swift */,
 				C2EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift */,
+				C21C9496252766209516B74B /* VoiceChoiceTests.swift */,
 				A20000000000000000000017 /* BoardContractTests.swift */,
 				A20000000000000000000019 /* CoreVocabularyTests.swift */,
 				A2000000000000000000001B /* ProfileStoreTests.swift */,
@@ -374,6 +382,7 @@
 				C20F5E47F143B549D544EEE3 /* PhrasesUITests.swift */,
 				C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */,
 				C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */,
+				C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */,
 			);
 			path = BestWishesUITests;
 			sourceTree = "<group>";
@@ -540,6 +549,7 @@
 				A10000000000000000000014 /* GridLayout.swift in Sources */,
 				A10000000000000000000018 /* CoreVocabulary.swift in Sources */,
 				C1C4570DACA3A3C3CE7ADB11 /* CoreWords.swift in Sources */,
+				C1BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift in Sources */,
 				A1000000000000000000001A /* ProfileStore.swift in Sources */,
 				A1000000000000000000001F /* VoiceAdd.swift in Sources */,
 				A10000000000000000000905 /* SyncSettingsSection.swift in Sources */,
@@ -580,6 +590,7 @@
 				C1B7004E37DC811080666153 /* WordPredictorTests.swift in Sources */,
 				C1B813AA0E070F778759A6F8 /* QuickPhrasesTests.swift in Sources */,
 				C1EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift in Sources */,
+				C11C9496252766209516B74B /* VoiceChoiceTests.swift in Sources */,
 				A10000000000000000000017 /* BoardContractTests.swift in Sources */,
 				A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */,
 				A1000000000000000000001B /* ProfileStoreTests.swift in Sources */,
@@ -608,6 +619,7 @@
 				C10F5E47F143B549D544EEE3 /* PhrasesUITests.swift in Sources */,
 				C16C6732B8F7E622A9747ABA /* NewPictureUITests.swift in Sources */,
 				C1211A288A42B1AE42CB03AE /* EditorHintUITests.swift in Sources */,
+				C1A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

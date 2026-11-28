@@ -52,10 +52,13 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
 
     /// Neighbouring text chips (typed words, phrases, reworded buttons) become one utterance,
     /// so a typed sentence sounds like a sentence instead of word, pause, word.
-    static func speechPlan(_ cards: [Card], spokenTexts: [String]?) -> [SpeechStep] {
+    /// With `deviceVoice`, every button is spoken by the device voice, so the whole bar
+    /// becomes one natural sentence.
+    static func speechPlan(_ cards: [Card], spokenTexts: [String]?, deviceVoice: Bool = false) -> [SpeechStep] {
         var steps: [SpeechStep] = []
         for (index, card) in cards.enumerated() {
-            let spoken = spokenTexts.flatMap { $0.indices.contains(index) ? customSpeech(for: card, spokenText: $0[index]) : nil }
+            let custom = spokenTexts.flatMap { $0.indices.contains(index) ? customSpeech(for: card, spokenText: $0[index]) : nil }
+            let spoken = custom ?? (deviceVoice ? card.word : nil)
             guard let spoken else {
                 steps.append(.recording(card))
                 continue
@@ -79,6 +82,11 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
             speakFallback(spoken)
             return
         }
+        if voiceSettings.speaksButtonsWithDevice {
+            SpeakTrace.log("speak device voice slug=\(card.slug) word=\(card.word)")
+            speakFallback(card.word)
+            return
+        }
         SpeakTrace.log("speak slug=\(card.slug) word=\(card.word) audio=\(cache.audioURL(for: card.slug).path)")
         playNow(card: card, cache: cache, api: api)
     }
@@ -96,7 +104,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
             let audio = cache.audioURL(for: card.slug)
             SpeakTrace.log("speak-strip queue [\(index + 1)/\(cards.count)] slug=\(card.slug) word=\(card.word) audio=\(audio.path)")
         }
-        let steps = Self.speechPlan(cards, spokenTexts: spokenTexts)
+        let steps = Self.speechPlan(cards, spokenTexts: spokenTexts, deviceVoice: voiceSettings.speaksButtonsWithDevice)
         Task { @MainActor in
             for (index, step) in steps.enumerated() {
                 guard playbackToken == token else { return }
@@ -266,7 +274,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    private static func makeUtterance(_ word: String, settings: BoardImportVoice) -> AVSpeechUtterance {
+    static func makeUtterance(_ word: String, settings: BoardImportVoice) -> AVSpeechUtterance {
         let utterance = AVSpeechUtterance(string: word)
         utterance.voice = AVSpeechSynthesisVoice(identifier: settings.voiceId) ?? AVSpeechSynthesisVoice(language: "en-US")
         let rate = max(0.1, min(settings.rate, 2.0))

@@ -71,6 +71,8 @@ final class SettingsPersistenceTests: XCTestCase {
         draft.voice.engine = "server"
         draft.voice.rate = 0.75
         draft.voice.pitch = 1.25
+        draft.voice.voiceId = "com.apple.voice.enhanced.en-GB.Serena"
+        draft.voice.buttonsUseDeviceVoice = true
 
         BoardSettingsSheet.apply(draft, store: store, grid: grid, profiles: profiles, displayName: "Star")
 
@@ -93,6 +95,8 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(revived.store.settings.voice.engine, "server")
         XCTAssertEqual(revived.store.settings.voice.rate, 0.75, accuracy: 0.001)
         XCTAssertEqual(revived.store.settings.voice.pitch, 1.25, accuracy: 0.001)
+        XCTAssertEqual(revived.store.settings.voice.voiceId, "com.apple.voice.enhanced.en-GB.Serena")
+        XCTAssertTrue(revived.store.settings.voice.speaksButtonsWithDevice)
         XCTAssertFalse(revived.store.hasImportedBoard)
         XCTAssertEqual(revived.profiles.displayName(for: .child1), "Star")
     }
