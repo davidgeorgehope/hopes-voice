@@ -6,6 +6,8 @@ enum ButtonImageChoice: Equatable {
     case keep
     case generate
     case photo(UIImage)
+    /// A picture we already have, found with Find picture.
+    case library(slug: String, image: UIImage)
 }
 
 /// Caregiver draft for a new or existing board button. Saved in one shot from the sheet.
@@ -65,8 +67,10 @@ struct ButtonEditorSheet: View {
     var onSave: () -> Void
     var onCancel: () -> Void
     var onDelete: (() -> Void)? = nil
+    var pictureLibrary: PictureLibrary? = nil
 
     @State private var photoItem: PhotosPickerItem?
+    @State private var showingPictureSearch = false
     @Environment(\.boardChrome) private var chrome
 
     var body: some View {
@@ -113,6 +117,23 @@ struct ButtonEditorSheet: View {
                         .disabled(!draft.canSave || isBusy)
                         .accessibilityIdentifier("editorSave")
                 }
+            }
+        }
+        .sheet(isPresented: $showingPictureSearch) {
+            if let pictureLibrary {
+                PictureSearchSheet(
+                    library: pictureLibrary,
+                    initialQuery: draft.trimmedLabel,
+                    onPick: { card, image in
+                        draft.imageChoice = .library(slug: card.slug, image: image)
+                        draft.currentImage = image
+                        if draft.trimmedLabel.isEmpty {
+                            draft.label = card.word
+                        }
+                        showingPictureSearch = false
+                    },
+                    onCancel: { showingPictureSearch = false }
+                )
             }
         }
         .onChange(of: photoItem) { _, item in
@@ -189,27 +210,42 @@ struct ButtonEditorSheet: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Color(hex: draft.borderHex) ?? Theme.cardStroke, lineWidth: 4)
             )
-            HStack(spacing: 10) {
-                Button {
-                    draft.imageChoice = .generate
-                } label: {
-                    chipLabel(draft.existingID == nil ? "Generate" : "New picture", selected: draft.imageChoice == .generate)
-                }
-                .accessibilityIdentifier("editorGenerate")
-                PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
-                    chipLabel("Choose photo", selected: {
-                        if case .photo = draft.imageChoice { return true }
-                        return false
-                    }())
-                }
-                .accessibilityIdentifier("editorChoosePhoto")
-                if !draft.isNew {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
                     Button {
-                        draft.imageChoice = .keep
+                        draft.imageChoice = .generate
                     } label: {
-                        chipLabel("Keep", selected: draft.imageChoice == .keep)
+                        chipLabel(draft.existingID == nil ? "Generate" : "New picture", selected: draft.imageChoice == .generate)
                     }
-                    .accessibilityIdentifier("editorKeepPicture")
+                    .accessibilityIdentifier("editorGenerate")
+                    if pictureLibrary != nil {
+                        Button {
+                            showingPictureSearch = true
+                        } label: {
+                            chipLabel("Find picture", selected: {
+                                if case .library = draft.imageChoice { return true }
+                                return false
+                            }())
+                        }
+                        .accessibilityIdentifier("editorFindPicture")
+                    }
+                }
+                HStack(spacing: 10) {
+                    PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
+                        chipLabel("Choose photo", selected: {
+                            if case .photo = draft.imageChoice { return true }
+                            return false
+                        }())
+                    }
+                    .accessibilityIdentifier("editorChoosePhoto")
+                    if !draft.isNew {
+                        Button {
+                            draft.imageChoice = .keep
+                        } label: {
+                            chipLabel("Keep", selected: draft.imageChoice == .keep)
+                        }
+                        .accessibilityIdentifier("editorKeepPicture")
+                    }
                 }
             }
             if draft.kind == .word, draft.imageChoice == .generate {

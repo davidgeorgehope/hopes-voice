@@ -269,7 +269,8 @@ struct ContentView: View {
                     errorMessage: store.errorMessage,
                     onSave: { Task { await saveEditor() } },
                     onCancel: { editorDraft = nil },
-                    onDelete: deleteEditorItem
+                    onDelete: deleteEditorItem,
+                    pictureLibrary: store.pictureLibrary
                 )
             }
         }

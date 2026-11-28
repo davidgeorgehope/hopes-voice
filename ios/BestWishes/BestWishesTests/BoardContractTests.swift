@@ -486,6 +486,20 @@ final class BoardContractTests: XCTestCase {
         }
     }
 
+    func testAFoundPictureIsReusedInsteadOfGenerated() async throws {
+        FixtureURLProtocol.handler = { _ in
+            (200, Data(#"{"word":"biscuit","slug":"biscuit","image_url":"/assets/biscuit/image.png","audio_url":"/assets/biscuit/audio.mp3"}"#.utf8))
+        }
+        let api = makeAPI()
+        _ = try await api.createCard(word: "biscuit", imageFrom: "cookie")
+        let body = try XCTUnwrap(FixtureURLProtocol.recorded.last?.body)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["image_from"] as? String, "cookie")
+        _ = try await api.createCard(word: "biscuit")
+        let plain = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(FixtureURLProtocol.recorded.last?.body)) as? [String: Any])
+        XCTAssertNil(plain["image_from"], "no picture chosen: the server makes one")
+    }
+
     func testMeaningHintIsSentWhenGivenAndLeftOutWhenBlank() async throws {
         FixtureURLProtocol.handler = { _ in
             (200, Data(#"{"word":"can","slug":"can","image_url":"/assets/can/image.png","audio_url":"/assets/can/audio.mp3"}"#.utf8))

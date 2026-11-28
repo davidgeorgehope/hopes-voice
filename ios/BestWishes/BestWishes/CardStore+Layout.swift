@@ -166,10 +166,13 @@ extension CardStore {
                 unhide(itemID)
             }
         }
-        if case .photo(let image) = draft.imageChoice {
-            if cache.saveLocalImage(image, for: editorSlug(itemID)) {
-                bumpImage(editorSlug(itemID))
-            }
+        let chosen: UIImage?
+        switch draft.imageChoice {
+        case .photo(let image), .library(_, let image): chosen = image
+        default: chosen = nil
+        }
+        if let chosen, cache.saveLocalImage(chosen, for: editorSlug(itemID)) {
+            bumpImage(editorSlug(itemID))
         }
     }
 
@@ -337,6 +340,14 @@ extension CardStore {
                 return itemID
             }
             return nil
+        }
+
+        // A picture we already have: the server copies it and only makes the voice.
+        if case .library(let source, _) = draft.imageChoice,
+           let card = await addWord(draft.trimmedLabel, imageFrom: source) {
+            applyEditorMetadata(draft, itemID: card.slug)
+            place(id: card.slug, at: draft.coord)
+            return card.slug
         }
 
         let shouldGenerate = draft.imageChoice == .generate

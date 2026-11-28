@@ -143,7 +143,8 @@ struct APIClient: Sendable {
     }
 
     /// `hint` is an optional meaning for the picture ("able to" for "can").
-    func createCard(word: String, folderId: String? = nil, hint: String? = nil) async throws -> Card {
+    /// `imageFrom`: reuse that card's picture for a new word instead of generating one.
+    func createCard(word: String, folderId: String? = nil, hint: String? = nil, imageFrom: String? = nil) async throws -> Card {
         let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw APIError.emptyWord }
         let url = baseURL.appending(path: "v1/cards")
@@ -153,6 +154,9 @@ struct APIClient: Sendable {
         }
         if let hint = Self.cleanHint(hint) {
             body["hint"] = hint
+        }
+        if let imageFrom, !imageFrom.isEmpty {
+            body["image_from"] = imageFrom
         }
         let (data, response) = try await data(for: jsonRequest(url: url, method: "POST", body: body, timeout: Self.postTimeout))
         try throwIfNeeded(response, data: data)
