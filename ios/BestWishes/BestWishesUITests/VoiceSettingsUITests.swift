@@ -10,13 +10,18 @@ final class VoiceSettingsUITests: XCTestCase {
         app.launch()
         let list = app.collectionViews.firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 15), "settings did not open")
-        let tryIt = app.buttons["settingsVoiceTry"]
-        for _ in 0..<10 where !tryIt.isHittable { list.swipeUp() }
-        XCTAssertTrue(tryIt.isHittable, "Try it button missing")
+        let buttonVoice = app.descendants(matching: .any)["settingsButtonVoice"]
+        for _ in 0..<12 where !buttonVoice.isHittable { list.swipeUp() }
+        XCTAssertTrue(buttonVoice.isHittable, "'Buttons speak with' missing")
+        // Bring the whole Voice section on screen for the picture.
+        list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
         let picker = app.descendants(matching: .any)["settingsVoicePicker"]
         XCTAssertTrue(picker.exists, "device voice picker missing")
         XCTAssertFalse(picker.label.isEmpty)
-        XCTAssertTrue(app.descendants(matching: .any)["settingsButtonVoice"].exists)
+        let tryIt = app.buttons["settingsVoiceTry"]
+        for _ in 0..<3 where !tryIt.isHittable { list.swipeUp() }
+        XCTAssertTrue(tryIt.isHittable, "Try it button missing")
         tryIt.tap()
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "voice-settings"
