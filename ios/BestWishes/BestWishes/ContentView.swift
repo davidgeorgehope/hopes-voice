@@ -251,12 +251,14 @@ struct ContentView: View {
             WordFormsSheet(
                 word: store.displayLabel(for: card),
                 forms: store.wordForms(for: card),
+                image: store.image(for: card),
+                remoteURL: card.imageURL.isEmpty ? nil : store.remoteImageURL(for: card),
                 onPick: { form in
                     store.tapForm(card, form: form)
                     formsCard = nil
                 }
             )
-            .presentationDetents([.height(chrome.isCompact ? 300 : 340)])
+            .presentationDetents([.height(chrome.isCompact ? 400 : 460)])
         }
         .sheet(isPresented: editorPresented) {
             if editorDraft != nil {
@@ -344,8 +346,9 @@ struct ContentView: View {
         VStack(spacing: 12) {
             HStack(spacing: chrome.isCompact ? 8 : 16) {
                 folderNav
-                title
-                Spacer(minLength: 4)
+                // The title (and its long-press unlock) keeps its room before the spacer does.
+                title.layoutPriority(1)
+                Spacer(minLength: 0)
                 if !mode.isEditing {
                     Button {
                         showingPhrases = true
@@ -565,7 +568,7 @@ struct ContentView: View {
 
     /// Folder Home / Back — not the sentence-strip backspace (that control is already labeled Back).
     private var folderNav: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: chrome.isCompact ? 6 : 10) {
             Button {
                 store.goHome()
                 Task { await store.refresh() }
@@ -576,7 +579,7 @@ struct ContentView: View {
                     Text("Home")
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                 }
-                .frame(minWidth: 76, minHeight: 56)
+                .frame(minWidth: chrome.isCompact ? 56 : 76, minHeight: 56)
                 .foregroundStyle(Theme.cream)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -599,7 +602,7 @@ struct ContentView: View {
                     Text("Back")
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                 }
-                .frame(minWidth: 76, minHeight: 56)
+                .frame(minWidth: chrome.isCompact ? 56 : 76, minHeight: 56)
                 .foregroundStyle(Theme.cream)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -619,7 +622,7 @@ struct ContentView: View {
             Text("Hope's Voice")
                 .font(.system(chrome.isCompact ? .headline : .title2, design: .rounded).weight(.heavy))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.55)
                 .foregroundStyle(Theme.cream)
             Text(profiles.activeName)
                 .font(.system(.subheadline, design: .rounded).weight(.heavy))
@@ -1178,11 +1181,12 @@ struct ContentView: View {
                                 .padding(.horizontal, 8)
                         } else {
                             ForEach(store.strip.chips) { chip in
+                                let pictured = store.pictureCard(forChip: chip)
                                 StripChipView(
                                     card: chip.card,
                                     label: store.chipLabel(chip),
-                                    image: store.image(for: chip.card),
-                                    remoteURL: store.remoteImageURL(for: chip.card)
+                                    image: store.image(for: pictured),
+                                    remoteURL: pictured.imageURL.isEmpty ? nil : store.remoteImageURL(for: pictured)
                                 )
                                 .id(chip.id)
                             }
@@ -2137,8 +2141,8 @@ struct StripChipView: View {
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if CardStore.isTextChip(card.slug) {
-                    // A typed word or saved phrase with no button of its own.
+                if CardStore.isTextChip(card.slug), image == nil, remoteURL == nil {
+                    // A typed word, or a phrase with no pictured word, has no button of its own.
                     Image(systemName: card.slug.hasPrefix(CardStore.phraseSlugPrefix) ? "text.bubble.fill" : "keyboard")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(Theme.muted)
@@ -2392,10 +2396,13 @@ private struct BoardReorderDropDelegate: DropDelegate {
     ContentView(store: CardStore())
 }
 
-/// Long-press word forms: big buttons for each form; tapping one adds it to the message bar.
+/// Long-press word forms: big buttons for each form, each with the word's own picture;
+/// tapping one adds it to the message bar.
 struct WordFormsSheet: View {
     let word: String
     let forms: [String]
+    var image: UIImage? = nil
+    var remoteURL: URL? = nil
     let onPick: (String) -> Void
     @Environment(\.boardChrome) private var chrome
 
@@ -2407,13 +2414,20 @@ struct WordFormsSheet: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: min(forms.count, 3)), spacing: 12) {
                 ForEach(forms, id: \.self) { form in
                     Button { onPick(form) } label: {
-                        Text(form)
-                            .font(.system(size: chrome.isCompact ? 22 : 26, weight: .heavy, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity, minHeight: chrome.isCompact ? 60 : 72)
-                            .foregroundStyle(Theme.cream)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.labelWell))
+                        VStack(spacing: 0) {
+                            PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 22)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: chrome.isCompact ? 72 : 96)
+                            Text(form)
+                                .font(.system(size: chrome.isCompact ? 22 : 26, weight: .heavy, design: .rounded))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(maxWidth: .infinity, minHeight: chrome.isCompact ? 48 : 56)
+                                .foregroundStyle(Theme.cream)
+                                .background(Theme.labelWell)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.cardStroke, lineWidth: 3))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("wordForm-\(form)")

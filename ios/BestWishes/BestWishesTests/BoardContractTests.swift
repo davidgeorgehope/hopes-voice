@@ -505,4 +505,31 @@ final class BoardContractTests: XCTestCase {
         _ = try await api.regenerateImage(slug: "can")
         XCTAssertNil(try lastBody()["hint"], "no hint keeps the card's saved meaning")
     }
+
+    @MainActor
+    func testAWordAddedOfflineGetsItsPictureWhenTheServerIsBack() async throws {
+        let store = try makeStore()
+        store.queuePictureForLater(word: "Zebra", folderId: nil)
+        store.queuePictureForLater(word: "zebra", folderId: nil)
+        XCTAssertEqual(store.cache.loadPendingPictures().count, 1, "queued once")
+
+        FixtureURLProtocol.handler = nil
+        await store.makePendingPictures()
+        XCTAssertEqual(store.cache.loadPendingPictures().count, 1, "still offline, still queued")
+
+        FixtureURLProtocol.handler = { request in
+            if request.httpMethod == "POST", request.url?.path == "/v1/cards" {
+                return (200, Data("""
+                {"word": "Zebra", "slug": "zebra", "image_url": "/assets/zebra/image.png",
+                 "audio_url": "/assets/zebra/audio.mp3", "kind": "word", "folder_id": null}
+                """.utf8))
+            }
+            return (200, Data("png".utf8))
+        }
+        await store.makePendingPictures()
+        XCTAssertEqual(store.cache.loadPendingPictures(), [], "made, so no longer queued")
+        XCTAssertEqual(store.cards.first { $0.slug == "zebra" }?.imageURL, "/assets/zebra/image.png")
+        let posts = FixtureURLProtocol.recorded.filter { $0.request.httpMethod == "POST" && $0.request.url?.path == "/v1/cards" }
+        XCTAssertTrue(posts.last.map { String(decoding: $0.body, as: UTF8.self).contains("Zebra") } ?? false)
+    }
 }

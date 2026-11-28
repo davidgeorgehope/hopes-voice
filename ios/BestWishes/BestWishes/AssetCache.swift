@@ -446,6 +446,23 @@ final class AssetCache: Sendable {
         root.appendingPathComponent("phrases-\(profile.fileKey).json")
     }
 
+    /// Words made while offline that still need their picture and voice from the server.
+    /// The shared board is the same for every profile, so this list is too.
+    func loadPendingPictures() -> [PendingPicture] {
+        guard let data = try? Data(contentsOf: pendingPicturesFileURL) else { return [] }
+        return (try? JSONDecoder().decode([PendingPicture].self, from: data)) ?? []
+    }
+
+    func savePendingPictures(_ pending: [PendingPicture]) {
+        if pending.isEmpty {
+            try? FileManager.default.removeItem(at: pendingPicturesFileURL)
+            return
+        }
+        try? JSONEncoder().encode(pending).write(to: pendingPicturesFileURL, options: .atomic)
+    }
+
+    var pendingPicturesFileURL: URL { root.appendingPathComponent("pending-pictures.json") }
+
     func recentsFileURL(for profile: KidProfile) -> URL {
         root.appendingPathComponent("recents-\(profile.fileKey).json")
     }
@@ -592,4 +609,10 @@ final class AssetCache: Sendable {
     private func loadHeic(_ url: URL) -> UIImage? {
         UIImage(contentsOfFile: url.path)
     }
+}
+
+/// A word added while offline: made into a real button (picture + voice) when the server is back.
+struct PendingPicture: Codable, Equatable, Sendable {
+    let word: String
+    let folderId: String?
 }

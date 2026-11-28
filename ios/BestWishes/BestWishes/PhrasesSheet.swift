@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Saved sentences. Tap a phrase to say it; the plus puts it on the message bar.
+/// Saved sentences, each shown with its words' pictures. Tap a phrase to say it; the plus puts
+/// it on the message bar.
 /// Anyone can save what is on the message bar; adding by typing and deleting are caregiver-only.
 struct PhrasesSheet: View {
     let store: CardStore
@@ -98,18 +99,16 @@ struct PhrasesSheet: View {
             Button {
                 store.speakPhrase(phrase)
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(Theme.coral)
+                VStack(alignment: .leading, spacing: 6) {
+                    pictures(for: phrase)
                     Text(phrase)
                         .font(.system(size: 22, weight: .heavy, design: .rounded))
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, minHeight: 64)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.cardFill))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.cardStroke, lineWidth: 3))
             }
@@ -144,6 +143,34 @@ struct PhrasesSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Delete \(phrase)")
                 .accessibilityIdentifier("phraseDelete-\(index)")
+            }
+        }
+    }
+
+    /// The phrase's words as pictures, from the board's own buttons. A phrase with no
+    /// pictured word shows a speech bubble instead.
+    @ViewBuilder
+    private func pictures(for phrase: String) -> some View {
+        let cards = store.pictureCards(forPhrase: phrase)
+        if cards.isEmpty {
+            Image(systemName: "text.bubble.fill")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(Theme.coral)
+                .frame(width: 52, height: 52)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.cream))
+        } else {
+            HStack(spacing: 6) {
+                ForEach(cards.prefix(6), id: \.slug) { card in
+                    PecsImageView(
+                        image: store.image(for: card),
+                        remoteURL: card.imageURL.isEmpty ? nil : store.remoteImageURL(for: card),
+                        placeholderSize: 16
+                    )
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.cardStroke.opacity(0.25), lineWidth: 1))
+                    .accessibilityHidden(true)
+                }
             }
         }
     }
