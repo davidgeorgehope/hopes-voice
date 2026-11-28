@@ -249,3 +249,16 @@ def test_blobs_are_content_addressed_and_authenticated(client):
     assert got.content == data and got.headers["etag"] == f'"{sha}"'
     assert client.get(f"/v1/sync/blobs/{sha}").status_code == 401
     assert client.get("/v1/sync/blobs/not-a-hash", headers=auth(token)).status_code == 400
+
+
+def test_photo_blobs_are_private_jpegs(client):
+    data = b"\xff\xd8\xff\xe0" + b"synthetic square photo"
+    sha = hashlib.sha256(data).hexdigest()
+    token = mint(client, "write")
+    assert client.put(f"/v1/sync/blobs/{sha}", content=data, headers=auth(token)).status_code == 200
+    got = client.get(f"/v1/sync/blobs/{sha}", headers=auth(token))
+    assert got.content == data and got.headers["content-type"] == "image/jpeg"
+    assert "private" in got.headers["cache-control"]
+    # Never reachable without a token, and not through the public picture folder.
+    assert client.get(f"/v1/sync/blobs/{sha}").status_code == 401
+    assert client.get(f"/assets/../sync/blobs/{sha[:2]}/{sha}").status_code == 404

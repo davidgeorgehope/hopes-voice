@@ -26,7 +26,7 @@ One document per profile, `bestwishes.sync/v1`:
 
 - `board` is the imported `bestwishes.board/v1` document (or `null`), validated by the server.
 - `overlays` are the caregiver edits: hide, order, rename, move, spoken text, colors.
-- `images` lists caregiver photos by content hash. Pictures travel as separate, content-addressed blobs, so an unchanged picture is never uploaded or downloaded twice.
+- `images` lists caregiver photos by content hash. A photo (Take photo or Choose photo in the button editor) is framed square in the editor and saved as a 512 × 512 JPEG, usually 30–80 KB, so it uploads quickly. Older pictures may be PNG. Pictures travel as separate, content-addressed blobs, so an unchanged picture is never uploaded or downloaded twice.
 
 ## Server API (`/v1/sync/*`)
 
@@ -41,7 +41,7 @@ Every route needs `Authorization: Bearer <token>`.
 | GET | `/profiles/{id}/versions/{n}` | read | One full version |
 | POST | `/profiles/{id}/rollback` | write | `{to_version}`; writes that document as a **new** version |
 | POST | `/profiles/{id}/ops` | write | Edit operations (below). Optional `base_version` |
-| PUT/HEAD/GET | `/blobs/{sha256}` | write/read/read | Pictures, verified against the hash |
+| PUT/HEAD/GET | `/blobs/{sha256}` | write/read/read | Pictures, verified against the hash. Stored under `data/sync/blobs/`, never under the public `/assets` folder; there is no URL that serves them without a token |
 | POST/GET/DELETE | `/tokens` | admin | Mint (shown once), list, revoke device tokens |
 
 Every accepted change is a new immutable version (`data/sync/profiles/<id>/v000001.json` …), with author and note. History is never rewritten, so rollback is always undoable.
@@ -81,7 +81,7 @@ State lives next to the cache: `sync-state-<profile>.json` (agreed version, stag
 
 ## Development hooks
 
-Launch arguments, same pattern as the other hooks: `-SyncToken <t>` (stores into the Keychain), `-SyncNamespace <n>` (profile ids become `<n>-child1`, so tests never touch real boards), `-SyncBaseURL <url>` (sync host if different from the API host), `-SyncIdleSeconds <s>`, `-SyncPollSeconds <s>`, `-SyncDemoLabel slug=Label`, `-SyncDemoHide slug`, `-OpenSettings` (opens Settings so Sync status can be checked), and the existing `-APIBaseURL`.
+Launch arguments, same pattern as the other hooks: `-SyncToken <t>` (stores into the Keychain), `-SyncNamespace <n>` (profile ids become `<n>-child1`, so tests never touch real boards), `-SyncBaseURL <url>` (sync host if different from the API host), `-SyncIdleSeconds <s>`, `-SyncPollSeconds <s>`, `-SyncDemoLabel slug=Label`, `-SyncDemoHide slug`, `-OpenSettings` (opens Settings so Sync status can be checked), `-MockCamera` (Take photo uses a drawn test picture, for simulators), and the existing `-APIBaseURL`.
 
 ## Tests
 

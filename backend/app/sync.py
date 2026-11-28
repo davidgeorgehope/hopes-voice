@@ -590,6 +590,13 @@ def _blob_path(sha: str) -> Path:
     return sync_root() / "blobs" / sha[:2] / sha
 
 
+def _picture_type(data: bytes) -> str:
+    """Caregiver photos are small square JPEGs; older ones and trimmed pictures are PNG."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    return "image/png"
+
+
 @router.put("/blobs/{sha}")
 async def put_blob(sha: str, request: Request, _: Principal = Depends(require("write"))) -> dict[str, Any]:
     path = _blob_path(sha)
@@ -619,8 +626,9 @@ async def get_blob(sha: str, _: Principal = Depends(require("read"))) -> Respons
     path = _blob_path(sha)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="picture not found")
+    data = path.read_bytes()
     return Response(
-        content=path.read_bytes(),
-        media_type="image/png",
+        content=data,
+        media_type=_picture_type(data),
         headers={"ETag": f'"{sha}"', "Cache-Control": "private, max-age=31536000, immutable"},
     )

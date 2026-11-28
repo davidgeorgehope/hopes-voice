@@ -34,6 +34,9 @@
 		C162AF89D64C419B9AE6B6CF /* WordPredictor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C262AF89D64C419B9AE6B6CF /* WordPredictor.swift */; };
 		A10000000000000000000028 /* EditLockButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000028 /* EditLockButton.swift */; };
 		A10000000000000000000029 /* ButtonEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000029 /* ButtonEditor.swift */; };
+		C1A696F3E5A56B63DB1794FE /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A696F3E5A56B63DB1794FE /* CameraCapture.swift */; };
+		C11510C4AD0818535FC8B03A /* PhotoCropWell.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21510C4AD0818535FC8B03A /* PhotoCropWell.swift */; };
+		C1398DFF4323950F28B6591E /* PhotoPrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2398DFF4323950F28B6591E /* PhotoPrep.swift */; };
 		A10000000000000000000030 /* MessageBarSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000030 /* MessageBarSettings.swift */; };
 		A10000000000000000000031 /* CardStore+Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000031 /* CardStore+Layout.swift */; };
 		A10000000000000000000032 /* EditWorkflowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000032 /* EditWorkflowTests.swift */; };
@@ -72,6 +75,7 @@
 		C11C9496252766209516B74B /* VoiceChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21C9496252766209516B74B /* VoiceChoiceTests.swift */; };
 		C18E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift */; };
 		A10000000000000000000017 /* BoardContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* BoardContractTests.swift */; };
+		C1766951E5FB401198553DF2 /* PhotoPrepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */; };
 		A10000000000000000000018 /* CoreVocabulary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* CoreVocabulary.swift */; };
 		C1C4570DACA3A3C3CE7ADB11 /* CoreWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2C4570DACA3A3C3CE7ADB11 /* CoreWords.swift */; };
 		C1BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift */; };
@@ -96,6 +100,7 @@
 		C1728DC3DE6B95439173743D /* KeyboardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2728DC3DE6B95439173743D /* KeyboardUITests.swift */; };
 		C10F5E47F143B549D544EEE3 /* PhrasesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20F5E47F143B549D544EEE3 /* PhrasesUITests.swift */; };
 		C1BF9BD8333505F60FF25F19 /* PictureSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BF9BD8333505F60FF25F19 /* PictureSearchUITests.swift */; };
+		C17456B9286A22D047BEA0B5 /* RealPhotoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27456B9286A22D047BEA0B5 /* RealPhotoUITests.swift */; };
 		C16C6732B8F7E622A9747ABA /* NewPictureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */; };
 		C1211A288A42B1AE42CB03AE /* EditorHintUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */; };
 		C1A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */; };
@@ -152,6 +157,9 @@
 		C262AF89D64C419B9AE6B6CF /* WordPredictor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordPredictor.swift; sourceTree = "<group>"; };
 		A20000000000000000000028 /* EditLockButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditLockButton.swift; sourceTree = "<group>"; };
 		A20000000000000000000029 /* ButtonEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonEditor.swift; sourceTree = "<group>"; };
+		C2A696F3E5A56B63DB1794FE /* CameraCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCapture.swift; sourceTree = "<group>"; };
+		C21510C4AD0818535FC8B03A /* PhotoCropWell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCropWell.swift; sourceTree = "<group>"; };
+		C2398DFF4323950F28B6591E /* PhotoPrep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPrep.swift; sourceTree = "<group>"; };
 		A20000000000000000000030 /* MessageBarSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBarSettings.swift; sourceTree = "<group>"; };
 		A20000000000000000000031 /* CardStore+Layout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CardStore+Layout.swift"; sourceTree = "<group>"; };
 		A20000000000000000000032 /* EditWorkflowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditWorkflowTests.swift; sourceTree = "<group>"; };
@@ -192,6 +200,7 @@
 		C21C9496252766209516B74B /* VoiceChoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceChoiceTests.swift; sourceTree = "<group>"; };
 		C28E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IgnoreRepeatTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000017 /* BoardContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardContractTests.swift; sourceTree = "<group>"; };
+		C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPrepTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000018 /* CoreVocabulary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabulary.swift; sourceTree = "<group>"; };
 		C2C4570DACA3A3C3CE7ADB11 /* CoreWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreWords.swift; sourceTree = "<group>"; };
 		C2BE12EC3AFD5A9354A36E22 /* VoiceChoices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceChoices.swift; sourceTree = "<group>"; };
@@ -216,6 +225,7 @@
 		C2728DC3DE6B95439173743D /* KeyboardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardUITests.swift; sourceTree = "<group>"; };
 		C20F5E47F143B549D544EEE3 /* PhrasesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhrasesUITests.swift; sourceTree = "<group>"; };
 		C2BF9BD8333505F60FF25F19 /* PictureSearchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureSearchUITests.swift; sourceTree = "<group>"; };
+		C27456B9286A22D047BEA0B5 /* RealPhotoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealPhotoUITests.swift; sourceTree = "<group>"; };
 		C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPictureUITests.swift; sourceTree = "<group>"; };
 		C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorHintUITests.swift; sourceTree = "<group>"; };
 		C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSettingsUITests.swift; sourceTree = "<group>"; };
@@ -286,6 +296,9 @@
 				C262AF89D64C419B9AE6B6CF /* WordPredictor.swift */,
 				A20000000000000000000028 /* EditLockButton.swift */,
 				A20000000000000000000029 /* ButtonEditor.swift */,
+				C2A696F3E5A56B63DB1794FE /* CameraCapture.swift */,
+				C21510C4AD0818535FC8B03A /* PhotoCropWell.swift */,
+				C2398DFF4323950F28B6591E /* PhotoPrep.swift */,
 				A20000000000000000000030 /* MessageBarSettings.swift */,
 				A20000000000000000000031 /* CardStore+Layout.swift */,
 				A20000000000000000000033 /* BoardImport.swift */,
@@ -364,6 +377,7 @@
 				C21C9496252766209516B74B /* VoiceChoiceTests.swift */,
 				C28E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift */,
 				A20000000000000000000017 /* BoardContractTests.swift */,
+				C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */,
 				A20000000000000000000019 /* CoreVocabularyTests.swift */,
 				A2000000000000000000001B /* ProfileStoreTests.swift */,
 				A20000000000000000000038 /* SettingsPersistenceTests.swift */,
@@ -394,6 +408,7 @@
 				C2728DC3DE6B95439173743D /* KeyboardUITests.swift */,
 				C20F5E47F143B549D544EEE3 /* PhrasesUITests.swift */,
 				C2BF9BD8333505F60FF25F19 /* PictureSearchUITests.swift */,
+				C27456B9286A22D047BEA0B5 /* RealPhotoUITests.swift */,
 				C26C6732B8F7E622A9747ABA /* NewPictureUITests.swift */,
 				C2211A288A42B1AE42CB03AE /* EditorHintUITests.swift */,
 				C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */,
@@ -548,6 +563,9 @@
 				C162AF89D64C419B9AE6B6CF /* WordPredictor.swift in Sources */,
 				A10000000000000000000028 /* EditLockButton.swift in Sources */,
 				A10000000000000000000029 /* ButtonEditor.swift in Sources */,
+				C1A696F3E5A56B63DB1794FE /* CameraCapture.swift in Sources */,
+				C11510C4AD0818535FC8B03A /* PhotoCropWell.swift in Sources */,
+				C1398DFF4323950F28B6591E /* PhotoPrep.swift in Sources */,
 				A10000000000000000000030 /* MessageBarSettings.swift in Sources */,
 				A10000000000000000000031 /* CardStore+Layout.swift in Sources */,
 				A10000000000000000000033 /* BoardImport.swift in Sources */,
@@ -610,6 +628,7 @@
 				C11C9496252766209516B74B /* VoiceChoiceTests.swift in Sources */,
 				C18E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift in Sources */,
 				A10000000000000000000017 /* BoardContractTests.swift in Sources */,
+				C1766951E5FB401198553DF2 /* PhotoPrepTests.swift in Sources */,
 				A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */,
 				A1000000000000000000001B /* ProfileStoreTests.swift in Sources */,
 				A10000000000000000000038 /* SettingsPersistenceTests.swift in Sources */,
@@ -636,6 +655,7 @@
 				C1728DC3DE6B95439173743D /* KeyboardUITests.swift in Sources */,
 				C10F5E47F143B549D544EEE3 /* PhrasesUITests.swift in Sources */,
 				C1BF9BD8333505F60FF25F19 /* PictureSearchUITests.swift in Sources */,
+				C17456B9286A22D047BEA0B5 /* RealPhotoUITests.swift in Sources */,
 				C16C6732B8F7E622A9747ABA /* NewPictureUITests.swift in Sources */,
 				C1211A288A42B1AE42CB03AE /* EditorHintUITests.swift in Sources */,
 				C1A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift in Sources */,
@@ -790,6 +810,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Hope's Voice";
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Hope's Voice uses the camera so a caregiver can take a photo for a button. Kid mode never opens the camera.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Hope's Voice uses the microphone so a caregiver can add a word by voice. Kid mode never listens.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Hope's Voice listens on this iPad so a caregiver can add a word by voice. Speech stays on the device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -834,6 +855,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Hope's Voice";
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Hope's Voice uses the camera so a caregiver can take a photo for a button. Kid mode never opens the camera.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Hope's Voice uses the microphone so a caregiver can add a word by voice. Kid mode never listens.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Hope's Voice listens on this iPad so a caregiver can add a word by voice. Speech stays on the device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

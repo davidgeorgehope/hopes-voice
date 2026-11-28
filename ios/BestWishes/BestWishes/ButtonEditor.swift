@@ -29,6 +29,8 @@ struct ButtonEditorDraft: Equatable, Identifiable {
     var isHidden: Bool = false
     /// Optional meaning for a generated picture, e.g. "able to" for "can".
     var hint: String = ""
+    /// How a photo is framed in the square button (zoom and drag in the editor preview).
+    var photoCrop = PhotoCrop()
 
     var isNew: Bool { existingID == nil }
 
@@ -70,6 +72,13 @@ struct ButtonEditorSheet: View {
     var pictureLibrary: PictureLibrary? = nil
 
     @State private var photoItem: PhotosPickerItem?
+    @State private var showingCamera = false
+    @State private var photoFromCamera = false
+
+    private var isPhoto: Bool {
+        if case .photo = draft.imageChoice { return true }
+        return false
+    }
     @State private var showingPictureSearch = false
     @Environment(\.boardChrome) private var chrome
 
@@ -136,16 +145,34 @@ struct ButtonEditorSheet: View {
                 )
             }
         }
+        .fullScreenCover(isPresented: $showingCamera) {
+            CameraSheet(
+                onPhoto: { image, framed in
+                    usePhoto(image, crop: framed, fromCamera: true)
+                    showingCamera = false
+                },
+                onCancel: { showingCamera = false }
+            )
+        }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self),
                    let image = UIImage(data: data) {
-                    draft.imageChoice = .photo(image)
-                    draft.currentImage = image
+                    usePhoto(image)
                 }
             }
         }
+    }
+
+    /// Camera or library: shrink and straighten once, then frame it centred in the button.
+    private func usePhoto(_ raw: UIImage, crop: PhotoCrop = PhotoCrop(), fromCamera: Bool = false) {
+        let image = PhotoPrep.intake(raw)
+        draft.imageChoice = .photo(image)
+        draft.currentImage = image
+        // Crops are fractions of the photo, so they survive the shrink in `intake`.
+        draft.photoCrop = PhotoPrep.clamped(crop, imageSize: image.size)
+        photoFromCamera = fromCamera
     }
 
     private var typePicker: some View {
@@ -182,6 +209,16 @@ struct ButtonEditorSheet: View {
             Text("Picture")
                 .font(.system(.subheadline, design: .rounded).weight(.heavy))
                 .foregroundStyle(Theme.muted)
+            if case .photo(let photo) = draft.imageChoice {
+                VStack(spacing: 4) {
+                    PhotoCropWell(image: photo, crop: $draft.photoCrop, backgroundHex: draft.backgroundHex, borderHex: draft.borderHex)
+                        .frame(maxWidth: 220)
+                    Text("Pinch and drag so it fills the button.")
+                        .font(.system(.caption, design: .rounded).weight(.medium))
+                        .foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
             ZStack {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(Color(hex: draft.backgroundHex) ?? Theme.cream)
@@ -210,43 +247,46 @@ struct ButtonEditorSheet: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Color(hex: draft.borderHex) ?? Theme.cardStroke, lineWidth: 4)
             )
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Button {
-                        draft.imageChoice = .generate
-                    } label: {
-                        chipLabel(draft.existingID == nil ? "Generate" : "New picture", selected: draft.imageChoice == .generate)
-                    }
-                    .accessibilityIdentifier("editorGenerate")
-                    if pictureLibrary != nil {
-                        Button {
-                            showingPictureSearch = true
-                        } label: {
-                            chipLabel("Find picture", selected: {
-                                if case .library = draft.imageChoice { return true }
-                                return false
-                            }())
-                        }
-                        .accessibilityIdentifier("editorFindPicture")
-                    }
+            }
+            // Wraps onto as many rows as the screen needs (three chips don't fit an iPhone SE row).
+            ChipFlow(spacing: 10) {
+                Button {
+                    draft.imageChoice = .generate
+                } label: {
+                    chipLabel(draft.existingID == nil ? "Generate" : "New picture", selected: draft.imageChoice == .generate)
                 }
-                HStack(spacing: 10) {
-                    PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
-                        chipLabel("Choose photo", selected: {
-                            if case .photo = draft.imageChoice { return true }
+                .accessibilityIdentifier("editorGenerate")
+                if pictureLibrary != nil {
+                    Button {
+                        showingPictureSearch = true
+                    } label: {
+                        chipLabel("Find picture", selected: {
+                            if case .library = draft.imageChoice { return true }
                             return false
                         }())
                     }
-                    .accessibilityIdentifier("editorChoosePhoto")
-                    if !draft.isNew {
-                        Button {
-                            draft.imageChoice = .keep
-                        } label: {
-                            chipLabel("Keep", selected: draft.imageChoice == .keep)
-                        }
-                        .accessibilityIdentifier("editorKeepPicture")
-                    }
+                    .accessibilityIdentifier("editorFindPicture")
                 }
+                if !draft.isNew {
+                    Button {
+                        draft.imageChoice = .keep
+                    } label: {
+                        chipLabel("Keep", selected: draft.imageChoice == .keep)
+                    }
+                    .accessibilityIdentifier("editorKeepPicture")
+                }
+                if CameraAccess.canTakePhotos {
+                    Button {
+                        showingCamera = true
+                    } label: {
+                        chipLabel("Take photo", selected: photoFromCamera && isPhoto)
+                    }
+                    .accessibilityIdentifier("editorTakePhoto")
+                }
+                PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
+                    chipLabel("Choose photo", selected: !photoFromCamera && isPhoto)
+                }
+                .accessibilityIdentifier("editorChoosePhoto")
             }
             if draft.kind == .word, draft.imageChoice == .generate {
                 VStack(alignment: .leading, spacing: 4) {
@@ -261,7 +301,7 @@ struct ButtonEditorSheet: View {
                         .foregroundStyle(Theme.muted)
                 }
             }
-            Text("Photos stay on this device and are never uploaded.")
+            Text("Photos are saved small and square. With Sync on, they reach your other devices privately.")
                 .font(.system(.caption, design: .rounded).weight(.medium))
                 .foregroundStyle(Theme.muted)
         }
@@ -278,11 +318,28 @@ struct ButtonEditorSheet: View {
     }
 
     private func colorRow(_ title: String, hex: Binding<String>, identifier: String) -> some View {
+        // Label beside the swatches when there's room; above them on a narrow phone (iPhone SE),
+        // where the row used to push the whole editor wider than the screen.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                colorTitle(title).frame(width: 110, alignment: .leading)
+                swatches(title, hex: hex, identifier: identifier)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                colorTitle(title)
+                swatches(title, hex: hex, identifier: identifier)
+            }
+        }
+    }
+
+    private func colorTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.system(.body, design: .rounded).weight(.semibold))
+            .foregroundStyle(Theme.ink)
+    }
+
+    private func swatches(_ title: String, hex: Binding<String>, identifier: String) -> some View {
         HStack(spacing: 10) {
-            Text(title)
-                .font(.system(.body, design: .rounded).weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(width: 110, alignment: .leading)
             ForEach(Self.palette, id: \.self) { swatch in
                 Button {
                     hex.wrappedValue = swatch
@@ -360,4 +417,49 @@ struct ButtonEditorSheet: View {
 
     /// Original swatches, not copied from any commercial AAC palette.
     static let palette = ["FCFCF7", "93C47D", "6FA8DC", "FFD966", "F4CCCC", "E8D5B7", "1C1A17"]
+}
+
+/// Lays chips out left to right, starting a new row when the next one doesn't fit.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 10
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(rows.count - 1, 0))
+        let width = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.items {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let needed = row.items.isEmpty ? size.width : row.width + spacing + size.width
+            if !row.items.isEmpty, needed > width {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.items.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.items.append(index)
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
+    }
 }

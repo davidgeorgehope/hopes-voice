@@ -500,6 +500,24 @@ final class BoardContractTests: XCTestCase {
         XCTAssertNil(plain["image_from"], "no picture chosen: the server makes one")
     }
 
+    @MainActor
+    func testATakenPhotoIsSavedSmallAndSquareAndSharedBySync() throws {
+        let store = try makeStore()
+        var draft = ButtonEditorDraft.blank(at: GridCoord(row: 0, col: 0))
+        draft.label = "Ball"
+        draft.imageChoice = .photo(CameraAccess.mockPhoto())
+        draft.photoCrop = PhotoCrop(zoom: 1.5, offset: .zero)
+        store.applyEditorMetadata(draft, itemID: "ball")
+        let data = try Data(contentsOf: store.cache.imageURL(for: "ball"))
+        XCTAssertEqual(Array(data.prefix(3)), [0xFF, 0xD8, 0xFF], "saved as a JPEG")
+        XCTAssertLessThan(data.count, 150_000)
+        XCTAssertEqual(UIImage(data: data)?.size, CGSize(width: 512, height: 512))
+        XCTAssertTrue(store.cache.localImageSlugs().contains("ball"), "sync shares caregiver photos")
+        var state = SyncState()
+        let doc = SyncPlanner.snapshot(store.cache, store.activeProfile, state: &state)
+        XCTAssertNotNil(doc.images["ball"], "the photo travels as a picture blob")
+    }
+
     func testMeaningHintIsSentWhenGivenAndLeftOutWhenBlank() async throws {
         FixtureURLProtocol.handler = { _ in
             (200, Data(#"{"word":"can","slug":"can","image_url":"/assets/can/image.png","audio_url":"/assets/can/audio.mp3"}"#.utf8))
