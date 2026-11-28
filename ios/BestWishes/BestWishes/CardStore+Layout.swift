@@ -166,13 +166,18 @@ extension CardStore {
                 unhide(itemID)
             }
         }
-        let chosen: UIImage?
+        let slug = editorSlug(itemID)
         switch draft.imageChoice {
-        case .photo(let image), .library(_, let image): chosen = image
-        default: chosen = nil
-        }
-        if let chosen, cache.saveLocalImage(chosen, for: editorSlug(itemID)) {
-            bumpImage(editorSlug(itemID))
+        case .photo(let image):
+            // A small square JPEG, framed in the editor: what the button shows and what sync uploads.
+            if let data = PhotoPrep.buttonPictureData(image, crop: draft.photoCrop),
+               cache.writeLocalImageData(data, for: slug) {
+                bumpImage(slug)
+            }
+        case .library(_, let image):
+            if cache.saveLocalImage(image, for: slug) { bumpImage(slug) }
+        default:
+            break
         }
     }
 
