@@ -1121,6 +1121,24 @@ final class CardStore {
         imageRevision[slug, default: 0] += 1
     }
 
+    /// Fetch the pictures a screen is about to show (for example every phrase's word pictures)
+    /// ahead of the whole-board prefetch, and redraw each one as it lands.
+    func warmPictures(for cards: [Card]) async {
+        var seen = Set<String>()
+        let missing = cards.filter { !$0.imageURL.isEmpty && !cache.hasImage($0.slug) && seen.insert($0.slug).inserted }
+        guard !missing.isEmpty else { return }
+        await withTaskGroup(of: String?.self) { group in
+            for card in missing {
+                group.addTask { [cache, api] in
+                    await cache.ensureAssets(for: card, api: api) ? card.slug : nil
+                }
+            }
+            for await slug in group {
+                if let slug { bumpImage(slug) }
+            }
+        }
+    }
+
     private enum BoardRefresh {
         case updated(BoardResponse)
         case unchanged

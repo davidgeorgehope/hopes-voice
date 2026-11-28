@@ -138,4 +138,23 @@ final class HoldToEditUITests: XCTestCase {
             app.buttons["doneEditing"].tap()
         }
     }
+
+    /// The title stays holdable on every screen size, including a narrow phone where the
+    /// toolbar is full: holding it unlocks caregiver tools.
+    func testHoldingTheTitleUnlocksCaregiverTools() {
+        let app = launchKidMode(live: true)
+        let title = app.descendants(matching: .any)["boardTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "title visible in kid mode")
+        XCTAssertGreaterThan(title.frame.width, 30, "title is wide enough to hold, not squeezed")
+        XCTAssertTrue(title.isHittable)
+        XCTAssertFalse(app.descendants(matching: .any)["profileSwitcher"].exists)
+        title.press(forDuration: 2.0)
+        XCTAssertTrue(app.buttons["doneEditing"].waitForExistence(timeout: 3), "hold on the title unlocks caregiver tools")
+        XCTAssertTrue(app.descendants(matching: .any)["profileSwitcher"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "after-title-hold"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["doneEditing"].tap()
+    }
 }

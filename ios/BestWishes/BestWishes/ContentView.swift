@@ -346,12 +346,8 @@ struct ContentView: View {
         VStack(spacing: 12) {
             HStack(spacing: chrome.isCompact ? 6 : 16) {
                 folderNav
-                // The title (and its long-press unlock) keeps its room before the spacer does.
-                // On a phone in caregiver mode the profile row below already names the child,
-                // so the title steps aside to leave room for the caregiver buttons.
-                if !(chrome.isCompact && mode.showsProfileSwitcher) {
-                    title.layoutPriority(1)
-                }
+                // The title (and its hold-to-unlock) keeps its room before the spacer does.
+                title.layoutPriority(1)
                 Spacer(minLength: 0)
                 if !mode.isEditing {
                     Button {
@@ -622,7 +618,11 @@ struct ContentView: View {
     }
 
     private var title: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        // On a phone in caregiver mode the profile row below already names the child and the
+        // Done/Edit button shows the mode, so the title keeps just the folder name.
+        let slim = chrome.isCompact && mode.showsProfileSwitcher
+        return VStack(alignment: .leading, spacing: 2) {
+            if !slim {
             // Narrow phones drop to a smaller name, then to just the profile pill, rather than
             // squeezing either one into a sliver.
             ViewThatFits(in: .horizontal) {
@@ -641,13 +641,16 @@ struct ContentView: View {
                 .clipShape(Capsule())
                 .accessibilityIdentifier("activeProfile")
                 .accessibilityLabel("Active profile \(profiles.activeName)")
+            }
             if let folderName = store.currentFolderName {
                 Text(folderName)
+                    .lineLimit(slim ? 2 : nil)
+                    .minimumScaleFactor(slim ? 0.8 : 1)
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundStyle(Theme.cream.opacity(0.9))
                     .accessibilityIdentifier("currentFolderName")
             }
-            if mode.showsAddChrome {
+            if mode.showsAddChrome && !slim {
                 Text(mode.showsEditChrome ? "Caregiver · Edit" : "Caregiver")
                     .font(.system(.subheadline, design: .rounded).weight(.medium))
                     .foregroundStyle(Theme.cream.opacity(0.75))
