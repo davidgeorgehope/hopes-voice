@@ -1671,6 +1671,7 @@ struct ContentView: View {
             editorDraft = store.draftForExisting(item, at: at)
             return
         }
+        guard store.acceptTouch() else { return }
         store.select(item)
         if case .folder = item {
             Task { await store.refresh() }
@@ -1798,6 +1799,10 @@ struct ContentView: View {
         // Test hook: start from the default board's Home (drops a saved import and folder).
         if args.contains("-ClearRecents") {
             store.clearRecents()
+        }
+        // Test hook: Ignore repeated taps for this launch only (not saved).
+        if let idx = args.firstIndex(of: "-IgnoreRepeat"), args.indices.contains(idx + 1), let wait = Double(args[idx + 1]) {
+            store.settings.ignoreRepeatSeconds = wait
         }
         if args.contains("-ClearImportedBoard") {
             store.clearImportedBoard()

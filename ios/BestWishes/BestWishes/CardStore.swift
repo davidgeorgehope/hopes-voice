@@ -36,6 +36,18 @@ final class CardStore {
     var lastSpokenSlug: String?
     /// Set by sync so it can tell when the board is in use. Not observed by views.
     @ObservationIgnored var onInteraction: (() -> Void)?
+    @ObservationIgnored private var lastAcceptedTouch: Date?
+
+    /// Whether a board tap counts, given Ignore repeated taps. An ignored tap does nothing
+    /// and does not restart the wait.
+    func acceptTouch(at now: Date = Date()) -> Bool {
+        let wait = settings.ignoreRepeatSeconds ?? 0
+        if wait > 0, let last = lastAcceptedTouch, now.timeIntervalSince(last) < wait {
+            return false
+        }
+        lastAcceptedTouch = now
+        return true
+    }
     var imageRevision: [String: Int] = [:]
     var strip = SentenceStrip()
     /// See `homeLayout`.

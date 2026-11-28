@@ -77,6 +77,13 @@ struct BoardSettingsSheet: View {
         profiles?.setDisplayName(displayName, for: store.activeProfile)
     }
 
+    private var ignoreRepeatBinding: Binding<Double> {
+        Binding(
+            get: { draft.ignoreRepeatSeconds ?? 0 },
+            set: { draft.ignoreRepeatSeconds = $0 == 0 ? nil : $0 }
+        )
+    }
+
     /// The saved voice, or the best installed one when the saved voice isn't on this device.
     private var voiceIdBinding: Binding<String> {
         Binding(
@@ -155,6 +162,17 @@ struct BoardSettingsSheet: View {
                     Toggle("Clear after speak", isOn: $draft.messageBar.clearAfterSpeak)
                     Toggle("Picture under the label", isOn: $draft.messageBar.textAboveImage)
                     Toggle("Delete-last button", isOn: $draft.messageBar.showDeleteLast)
+                }
+                Section("Touch") {
+                    Picker("Ignore repeated taps", selection: ignoreRepeatBinding) {
+                        ForEach(ProfileSettings.ignoreRepeatChoices, id: \.self) { wait in
+                            Text(wait == 0 ? "Off" : "\(wait.formatted()) s").tag(wait)
+                        }
+                    }
+                    .accessibilityIdentifier("settingsIgnoreRepeat")
+                    Text("After a button is chosen, more taps are ignored for this long. Helps with shaky or bouncy taps.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 Section("Folders") {
                     Toggle("Return home after a selection", isOn: $draft.returnHomeAfterSelection)

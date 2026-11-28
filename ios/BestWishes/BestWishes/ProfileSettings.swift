@@ -18,6 +18,11 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var colorMode: String
     var showCoreRow: Bool
     var showRecents: Bool
+    /// After a button is chosen, more taps are ignored for this many seconds (tremor,
+    /// bouncy taps). Nil or 0 is off.
+    var ignoreRepeatSeconds: Double? = nil
+
+    static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
 
     static let fitzgeraldScheme = "fitzgerald"
 
