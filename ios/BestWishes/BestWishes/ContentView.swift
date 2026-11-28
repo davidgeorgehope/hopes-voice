@@ -344,10 +344,14 @@ struct ContentView: View {
 
     private var topBar: some View {
         VStack(spacing: 12) {
-            HStack(spacing: chrome.isCompact ? 8 : 16) {
+            HStack(spacing: chrome.isCompact ? 6 : 16) {
                 folderNav
                 // The title (and its long-press unlock) keeps its room before the spacer does.
-                title.layoutPriority(1)
+                // On a phone in caregiver mode the profile row below already names the child,
+                // so the title steps aside to leave room for the caregiver buttons.
+                if !(chrome.isCompact && mode.showsProfileSwitcher) {
+                    title.layoutPriority(1)
+                }
                 Spacer(minLength: 0)
                 if !mode.isEditing {
                     Button {
@@ -579,7 +583,7 @@ struct ContentView: View {
                     Text("Home")
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                 }
-                .frame(minWidth: chrome.isCompact ? 56 : 76, minHeight: 56)
+                .frame(minWidth: chrome.isCompact ? 52 : 76, minHeight: 56)
                 .foregroundStyle(Theme.cream)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -602,7 +606,7 @@ struct ContentView: View {
                     Text("Back")
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                 }
-                .frame(minWidth: chrome.isCompact ? 56 : 76, minHeight: 56)
+                .frame(minWidth: chrome.isCompact ? 52 : 76, minHeight: 56)
                 .foregroundStyle(Theme.cream)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -619,12 +623,16 @@ struct ContentView: View {
 
     private var title: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Hope's Voice")
-                .font(.system(chrome.isCompact ? .headline : .title2, design: .rounded).weight(.heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-                .foregroundStyle(Theme.cream)
+            // Narrow phones drop to a smaller name, then to just the profile pill, rather than
+            // squeezing either one into a sliver.
+            ViewThatFits(in: .horizontal) {
+                appName(chrome.isCompact ? .headline : .title2)
+                appName(.footnote)
+                Color.clear.frame(width: 0, height: 0)
+            }
             Text(profiles.activeName)
+                .lineLimit(1)
+                .fixedSize()
                 .font(.system(.subheadline, design: .rounded).weight(.heavy))
                 .foregroundStyle(Theme.cream)
                 .padding(.horizontal, 10)
@@ -655,6 +663,14 @@ struct ContentView: View {
         .accessibilityIdentifier("boardTitle")
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint("Hold to unlock caregiver tools")
+    }
+
+    private func appName(_ style: Font.TextStyle) -> some View {
+        Text("Hope's Voice")
+            .font(.system(style, design: .rounded).weight(.heavy))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(Theme.cream)
     }
 
     private var addChrome: some View {
