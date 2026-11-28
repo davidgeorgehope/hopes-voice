@@ -26,6 +26,7 @@ final class PhrasesUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 5), "phrases page didn't open")
         XCTAssertFalse(app.buttons["phraseDelete-0"].exists, "kid mode can't delete phrases")
         XCTAssertFalse(app.buttons["phrasesSaveBar"].exists, "nothing to save while the bar is empty")
+        Thread.sleep(forTimeInterval: 2) // let the phrase pictures arrive before the shot
         keep(app, "phrases")
         first.tap()
 

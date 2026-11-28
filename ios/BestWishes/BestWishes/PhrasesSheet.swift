@@ -35,6 +35,9 @@ struct PhrasesSheet: View {
                 .padding(16)
             }
             .background(Theme.board)
+            .task(id: store.quickPhrases.phrases) {
+                await store.warmPictures(for: store.quickPhrases.phrases.flatMap { store.pictureCards(forPhrase: $0) })
+            }
             .navigationTitle("Phrases")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -166,6 +169,8 @@ struct PhrasesSheet: View {
                         remoteURL: card.imageURL.isEmpty ? nil : store.remoteImageURL(for: card),
                         placeholderSize: 16
                     )
+                    // Reading the revision redraws this picture when it lands on disk.
+                    .id(store.imageRevision[card.slug, default: 0])
                     .frame(width: 52, height: 52)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.cardStroke.opacity(0.25), lineWidth: 1))
