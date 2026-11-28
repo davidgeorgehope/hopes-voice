@@ -518,6 +518,32 @@ final class BoardContractTests: XCTestCase {
         XCTAssertNotNil(doc.images["ball"], "the photo travels as a picture blob")
     }
 
+    func testAPhotoThatArrivesDuringADownloadIsNotOverwritten() async throws {
+        // Found end to end: sync wrote the parent's photo while the server's own picture was
+        // still downloading; the download then replaced it, and sync pushed the server picture back.
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-race-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let cache = AssetCache(root: root)
+        let photo = try XCTUnwrap(PhotoPrep.buttonPictureData(CameraAccess.mockPhoto(), crop: PhotoCrop()))
+        let serverPNG = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).pngData { ctx in
+            UIColor.systemYellow.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        FixtureURLProtocol.handler = { request in
+            if request.url?.path.hasSuffix("image.png") == true {
+                _ = cache.writeLocalImageData(photo, for: "car") // the photo lands mid-download
+                return (200, serverPNG)
+            }
+            return (200, Data())
+        }
+        let card = Card(word: "car", slug: "car", imageURL: "/assets/car/image.png", audioURL: "")
+        let changed = await cache.ensureAssets(for: card, api: makeAPI())
+        XCTAssertFalse(changed, "the late server picture is dropped")
+        XCTAssertEqual(try Data(contentsOf: cache.imageURL(for: "car")), photo, "the photo stays")
+        XCTAssertTrue(cache.isLocalImage("car"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cache.imageURL(for: "car").appendingPathExtension("part").path))
+    }
+
     func testMeaningHintIsSentWhenGivenAndLeftOutWhenBlank() async throws {
         FixtureURLProtocol.handler = { _ in
             (200, Data(#"{"word":"can","slug":"can","image_url":"/assets/can/image.png","audio_url":"/assets/can/audio.mp3"}"#.utf8))

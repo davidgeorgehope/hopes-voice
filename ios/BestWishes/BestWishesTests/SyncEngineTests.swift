@@ -194,6 +194,40 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(FakeSyncServer.head("child1")?.doc?.overlays.labels["z"], "typed on B meanwhile")
     }
 
+    func testASecondSyncWhileAnUpdateWaitsDoesNotUndoIt() async throws {
+        // Found end to end on two simulators: the child's iPad staged the parent's photo (waiting
+        // for the board to be idle), synced again before applying, and pushed its old state back,
+        // deleting the photo for everyone. The same would undo labels and hides.
+        let (cacheA, workerA, client) = try device()
+        let (cacheB, workerB, _) = try device()
+        XCTAssertTrue(cacheA.saveLocalImage(png(.systemTeal), for: "car"))
+        cacheA.saveLabelOverlays(["more": "Again"], for: .child1)
+        _ = try await workerA.sync(profile: .child1, profileID: "child1", client: client)
+
+        let first = try await workerB.sync(profile: .child1, profileID: "child1", client: client)
+        XCTAssertTrue(first.hasPendingUpdate)
+        let second = try await workerB.sync(profile: .child1, profileID: "child1", client: client)   // still not applied
+        XCTAssertFalse(second.pushed, "nothing changed on B, so nothing goes up")
+        XCTAssertTrue(second.hasPendingUpdate, "the update still waits")
+        XCTAssertNotNil(FakeSyncServer.head("child1")?.doc?.images["car"], "the photo is still on the server")
+        XCTAssertEqual(FakeSyncServer.head("child1")?.doc?.overlays.labels["more"], "Again")
+
+        // An edit on B while it waits goes up without losing A's changes, and still applies on B.
+        cacheB.saveHiddenSlugs(["stop"], for: .child1)
+        let third = try await workerB.sync(profile: .child1, profileID: "child1", client: client)
+        XCTAssertTrue(third.pushed)
+        let head = FakeSyncServer.head("child1")?.doc
+        XCTAssertNotNil(head?.images["car"])
+        XCTAssertEqual(head?.overlays.labels["more"], "Again")
+        XCTAssertEqual(head?.overlays.hidden, ["stop"])
+        applyStaged(cacheB)
+        XCTAssertTrue(cacheB.isLocalImage("car"), "the photo applies on B")
+        XCTAssertEqual(cacheB.loadLabelOverlays(for: .child1), ["more": "Again"])
+        XCTAssertEqual(cacheB.loadHiddenSlugs(for: .child1), ["stop"])
+        let after = try await workerB.sync(profile: .child1, profileID: "child1", client: client)
+        XCTAssertFalse(after.pushed)
+    }
+
     func testOfflineKeepsLocalBoardAndRetriesLater() async throws {
         let (cache, worker, client) = try device()
         cache.saveLabelOverlays(["a": "kept"], for: .child1)

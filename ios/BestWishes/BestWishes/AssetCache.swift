@@ -482,7 +482,10 @@ final class AssetCache: Sendable {
         let imageChanged = await withTaskGroup(of: Bool.self) { group -> Bool in
             if !isLocalImage(card.slug), let remote = api.absoluteURL(for: card.imageURL) {
                 group.addTask {
-                    await self.fetch(remote, to: self.imageURL(for: card.slug), api: api, revalidate: revalidate, label: "image \(card.slug)")
+                    // A caregiver photo can arrive (from the editor or sync) while this download is
+                    // in flight; it must win, or the server picture would replace it and sync it out.
+                    await self.fetch(remote, to: self.imageURL(for: card.slug), api: api, revalidate: revalidate,
+                                     label: "image \(card.slug)", stillWanted: { !self.isLocalImage(card.slug) })
                 }
             }
             if !card.audioURL.isEmpty, let remote = api.absoluteURL(for: card.audioURL) {
@@ -510,7 +513,14 @@ final class AssetCache: Sendable {
 
     /// Download if missing; if present and `revalidate`, ask the server whether it changed.
     /// Returns true when the file was written.
-    private func fetch(_ remote: URL, to local: URL, api: APIClient, revalidate: Bool, label: String) async -> Bool {
+    private func fetch(
+        _ remote: URL,
+        to local: URL,
+        api: APIClient,
+        revalidate: Bool,
+        label: String,
+        stillWanted: (() -> Bool)? = nil
+    ) async -> Bool {
         let exists = fileManager.fileExists(atPath: local.path)
         if exists && !revalidate { return false }
         let validator = validatorURL(for: local)
@@ -523,11 +533,25 @@ final class AssetCache: Sendable {
                 modified = (try? fileManager.attributesOfItem(atPath: local.path))?[.modificationDate] as? Date
             }
         }
+        // With a `stillWanted` check, download beside the file and only move it into place if
+        // the file is still ours to replace when the download finishes.
+        let target = stillWanted == nil ? local : local.appendingPathExtension("part")
         do {
-            switch try await api.download(remote, to: local, ifNoneMatch: etag, ifModifiedSince: modified) {
+            switch try await api.download(remote, to: target, ifNoneMatch: etag, ifModifiedSince: modified) {
             case .notModified:
                 return false
             case .downloaded(let newTag):
+                if let stillWanted {
+                    guard stillWanted() else {
+                        try? fileManager.removeItem(at: target)
+                        return false
+                    }
+                    if fileManager.fileExists(atPath: local.path) {
+                        _ = try fileManager.replaceItemAt(local, withItemAt: target)
+                    } else {
+                        try fileManager.moveItem(at: target, to: local)
+                    }
+                }
                 if let newTag, !newTag.isEmpty {
                     try? Data(newTag.utf8).write(to: validator, options: .atomic)
                 } else {
