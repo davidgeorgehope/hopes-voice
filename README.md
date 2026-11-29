@@ -9,6 +9,8 @@ Layout and interaction follow familiar AAC patterns — a message bar, a grid of
 
 The full brief lives in [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md). A short weekly status note is in [`STATUS.md`](STATUS.md).
 
+A short caregiver guide — the same steps as Help in the app — is in [`docs/getting-started.md`](docs/getting-started.md).
+
 ## What works today
 
 The iOS app is a SwiftUI project that currently targets **iPad** (iPhone support is next). Caregivers can already:

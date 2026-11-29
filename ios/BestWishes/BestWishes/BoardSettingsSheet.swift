@@ -31,6 +31,7 @@ struct BoardSettingsSheet: View {
     @State private var kidSettingsAccess: Bool
     @State private var autoLockMinutes: Int
     @State private var pinPurpose: CaregiverPINChallenge?
+    @State private var showingHelp = false
 
     init(
         store: CardStore,
@@ -39,7 +40,7 @@ struct BoardSettingsSheet: View {
         profiles: ProfileStore? = nil,
         mode: CaregiverMode = CaregiverMode(),
         onDismiss: @escaping () -> Void,
-        onImport: @escaping () -> Void
+        onImport: @escaping () -> Void,
     ) {
         self.store = store
         self.grid = grid
@@ -671,6 +672,13 @@ struct BoardSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Help") {
+                    Button("Help and getting started") { showingHelp = true }
+                        .accessibilityIdentifier("settingsHelp")
+                    Text("Short pictured steps for hiding a word, changing a picture, taking a photo, backing up, and pairing a second device. Works offline.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 settingsKidMode
                 settingsButtons
                 settingsProfileBoard
@@ -685,6 +693,9 @@ struct BoardSettingsSheet: View {
                 CaregiverPINPad(mode: mode, purpose: purpose) { _ in
                     pinPurpose = nil
                 }
+            }
+            .sheet(isPresented: $showingHelp) {
+                CaregiverHelpSheet { showingHelp = false }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
