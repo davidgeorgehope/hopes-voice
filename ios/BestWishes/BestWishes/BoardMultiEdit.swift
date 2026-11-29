@@ -24,6 +24,7 @@ struct BoardClipboard: Equatable, Codable, Sendable {
 
 struct MultiEditSnapshot: Equatable {
     var hidden: Set<String>
+    var comingSoon: Set<String>
     var styles: [String: CellStyle]
     var grouping: BoardGrouping
     var positions: [String: [String: GridCoord]]
@@ -41,6 +42,7 @@ extension CardStore {
     func multiEditSnapshot() -> MultiEditSnapshot {
         MultiEditSnapshot(
             hidden: hiddenSlugs,
+            comingSoon: comingSoonSlugs,
             styles: styleOverlays,
             grouping: grouping,
             positions: positionOverlays,
@@ -52,6 +54,7 @@ extension CardStore {
 
     func restoreMultiEditSnapshot(_ snapshot: MultiEditSnapshot) {
         hiddenSlugs = snapshot.hidden
+        comingSoonSlugs = snapshot.comingSoon
         styleOverlays = snapshot.styles
         grouping = snapshot.grouping
         positionOverlays = snapshot.positions
@@ -120,7 +123,7 @@ extension CardStore {
     }
 
     func showItems(_ ids: [String]) {
-        let targets = ids.filter { hiddenSlugs.contains($0) }
+        let targets = ids.filter { hiddenSlugs.contains($0) || comingSoonSlugs.contains($0) }
         guard !targets.isEmpty else { return }
         captureMultiEditUndo(targets.count == 1 ? "Showed 1 button." : "Showed \(targets.count) buttons.")
         for id in targets {

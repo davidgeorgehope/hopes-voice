@@ -12,17 +12,15 @@ final class HideShowUITests: XCTestCase {
         let card = app.descendants(matching: .any)["card-\(slug)"]
         XCTAssertTrue(card.waitForExistence(timeout: 20), "no \(slug) button")
         card.tap()
-        let toggle = app.switches["editorVisible"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "editor has no Show switch")
-        for _ in 0..<4 where !toggle.isHittable { app.swipeUp() }
-        let isOn = (toggle.value as? String) == "1"
-        if isOn != visible {
-            // Tap the switch itself (right edge); a tap mid-row doesn't flip it on a wide iPad sheet.
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        let picker = app.segmentedControls["editorVisibility"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10), "editor has no visibility control")
+        for _ in 0..<4 where !picker.isHittable { app.swipeUp() }
+        let target = visible ? "Show" : "Hide"
+        if picker.buttons[target].isHittable == false {
+            for _ in 0..<4 { app.swipeUp() }
         }
-        let flipped = expectation(for: NSPredicate(format: "value == %@", visible ? "1" : "0"), evaluatedWith: toggle)
-        _ = XCTWaiter.wait(for: [flipped], timeout: 3)
-        XCTAssertEqual(toggle.value as? String, visible ? "1" : "0")
+        picker.buttons[target].tap()
+        XCTAssertTrue(picker.buttons[target].isSelected)
         keep(app, visible ? "editor-shown" : "editor-hidden")
         app.buttons["editorSave"].tap()
         XCTAssertFalse(app.switches["editorVisible"].waitForExistence(timeout: 2))

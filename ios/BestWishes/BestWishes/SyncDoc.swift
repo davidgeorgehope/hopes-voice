@@ -13,6 +13,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
 
     struct Overlays: Codable, Equatable, Sendable {
         var hidden: [String] = []
+        var comingSoon: [String] = []
         var order: [String: [String]] = [:]
         var labels: [String: String] = [:]
         var positions: [String: [String: GridCoord]] = [:]
@@ -23,7 +24,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
         var recordings: [String: String] = [:]
 
         enum CodingKeys: String, CodingKey {
-            case hidden, order, labels, positions, speak, styles, followUps, recordings
+            case hidden, comingSoon, order, labels, positions, speak, styles, followUps, recordings
         }
 
         init() {}
@@ -31,6 +32,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
+            comingSoon = try c.decodeIfPresent([String].self, forKey: .comingSoon) ?? []
             order = try c.decodeIfPresent([String: [String]].self, forKey: .order) ?? [:]
             labels = try c.decodeIfPresent([String: String].self, forKey: .labels) ?? [:]
             positions = try c.decodeIfPresent([String: [String: GridCoord]].self, forKey: .positions) ?? [:]
@@ -72,6 +74,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
             out.board = remote.board ?? local.board
         }
         out.overlays.hidden = mergeSet(base.overlays.hidden, local.overlays.hidden, remote.overlays.hidden)
+        out.overlays.comingSoon = mergeSet(base.overlays.comingSoon, local.overlays.comingSoon, remote.overlays.comingSoon)
         out.overlays.order = mergeMap(base.overlays.order, local.overlays.order, remote.overlays.order)
         out.overlays.labels = mergeMap(base.overlays.labels, local.overlays.labels, remote.overlays.labels)
         out.overlays.speak = mergeMap(base.overlays.speak, local.overlays.speak, remote.overlays.speak)

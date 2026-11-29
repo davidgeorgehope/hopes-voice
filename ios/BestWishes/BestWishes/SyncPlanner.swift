@@ -59,6 +59,7 @@ nonisolated enum SyncPlanner {
     static func snapshot(_ cache: AssetCache, _ profile: KidProfile, state: inout SyncState) -> SyncDoc {
         var doc = SyncDoc()
         doc.overlays.hidden = cache.loadHiddenSlugs(for: profile).sorted()
+        doc.overlays.comingSoon = cache.loadComingSoonSlugs(for: profile).sorted()
         doc.overlays.order = cache.loadOrderOverlays(for: profile)
         doc.overlays.labels = cache.loadLabelOverlays(for: profile)
         doc.overlays.positions = cache.loadPositionOverlays(for: profile)
@@ -178,6 +179,7 @@ nonisolated enum SyncPlanner {
     static func writeOverlays(_ overlays: SyncDoc.Overlays, cache: AssetCache, profile: KidProfile) {
         cache.withoutChangeNotifications {
             cache.saveHiddenSlugs(Set(overlays.hidden), for: profile)
+            cache.saveComingSoonSlugs(Set(overlays.comingSoon), for: profile)
             cache.saveOrderOverlays(overlays.order, for: profile)
             cache.saveLabelOverlays(overlays.labels, for: profile)
             cache.savePositionOverlays(overlays.positions, for: profile)

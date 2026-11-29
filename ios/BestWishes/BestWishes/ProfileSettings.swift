@@ -34,6 +34,14 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var selectOnRelease: Bool? = nil
     /// How to open word forms. Nil means hold, the current default.
     var extraActionGesture: ExtraActionGesture? = nil
+    /// Starting size of the core-word home. Nil means "Core words and folders"
+    /// (today's full board), and nothing is applied until a caregiver picks one.
+    var starterBoard: StarterBoard? = nil
+    /// How words not in the starting board look. Nil means Coming soon.
+    var notReadyStyle: NotReadyStyle? = nil
+    /// How many leading core-word-home seats are shown. Nil follows `starterBoard`.
+    /// Needed because "Show a few more words" can land between named levels (12 → 24 → 36).
+    var starterShownCount: Int? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -41,6 +49,8 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var resolvedHoldToSelectSeconds: Double { holdToSelectSeconds ?? 0 }
     var selectsOnRelease: Bool { selectOnRelease ?? false }
     var resolvedExtraAction: ExtraActionGesture { extraActionGesture ?? .hold }
+    var resolvedStarterBoard: StarterBoard { starterBoard ?? .coreAndFolders }
+    var resolvedNotReadyStyle: NotReadyStyle { notReadyStyle ?? .comingSoon }
     /// When true, the board uses the custom touch path instead of a plain tap.
     var usesCustomTouch: Bool {
         resolvedHoldToSelectSeconds > 0 || selectsOnRelease || resolvedExtraAction == .doubleTap

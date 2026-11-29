@@ -18,7 +18,7 @@ final class HideShowTests: XCTestCase {
     private func slot(_ store: CardStore, _ id: String, editing: Bool) -> BoardSlot? {
         store.slots(rows: 3, columns: 4, editing: editing).first { slot in
             switch slot {
-            case .item(let item, _), .hidden(let item, _): return item.id == id
+            case .item(let item, _), .hidden(let item, _), .comingSoon(let item, _): return item.id == id
             case .empty: return false
             }
         }
@@ -28,6 +28,7 @@ final class HideShowTests: XCTestCase {
         for slot in store.slots(rows: 3, columns: 4, editing: true) {
             if case .item(let item, let c) = slot, item.id == id { return c }
             if case .hidden(let item, let c) = slot, item.id == id { return c }
+            if case .comingSoon(let item, let c) = slot, item.id == id { return c }
         }
         throw XCTSkip("no seat for \(id)")
     }

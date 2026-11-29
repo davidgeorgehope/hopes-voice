@@ -47,6 +47,7 @@
 		D10000000000000000000062 /* AfterWord.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000062 /* AfterWord.swift */; };
 		D10000000000000000000064 /* BoardMultiEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000064 /* BoardMultiEdit.swift */; };
 		D10000000000000000000066 /* RecordedVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000066 /* RecordedVoice.swift */; };
+		C1F768D46341AA07141DB8FE /* StarterVocab.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2F768D46341AA07141DB8FE /* StarterVocab.swift */; };
 		A10000000000000000000035 /* CardStore+Import.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000035 /* CardStore+Import.swift */; };
 		A10000000000000000000036 /* BoardSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000036 /* BoardSettingsSheet.swift */; };
 		A10000000000000000000037 /* BoardImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000037 /* BoardImportTests.swift */; };
@@ -83,6 +84,7 @@
 		D10000000000000000000063 /* AfterWordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000063 /* AfterWordTests.swift */; };
 		D10000000000000000000065 /* BoardMultiEditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000065 /* BoardMultiEditTests.swift */; };
 		D10000000000000000000067 /* RecordedVoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000067 /* RecordedVoiceTests.swift */; };
+		C13BDCEACA7766F68045B84A /* StarterVocabTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23BDCEACA7766F68045B84A /* StarterVocabTests.swift */; };
 		A10000000000000000000017 /* BoardContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* BoardContractTests.swift */; };
 		C1766951E5FB401198553DF2 /* PhotoPrepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */; };
 		A10000000000000000000018 /* CoreVocabulary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* CoreVocabulary.swift */; };
@@ -116,6 +118,7 @@
 		C1211A288A42B1AE42CB0362 /* AfterWordUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2211A288A42B1AE42CB0362 /* AfterWordUITests.swift */; };
 		C1211A288A42B1AE42CB0364 /* MultiEditUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2211A288A42B1AE42CB0364 /* MultiEditUITests.swift */; };
 		C1211A288A42B1AE42CB0366 /* RecordedVoiceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2211A288A42B1AE42CB0366 /* RecordedVoiceUITests.swift */; };
+		C1A809C1C5AD40605A664855 /* StarterVocabUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A809C1C5AD40605A664855 /* StarterVocabUITests.swift */; };
 		C1A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */; };
 		C1F0652EAEF44B877C491A3A /* IgnoreRepeatUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2F0652EAEF44B877C491A3A /* IgnoreRepeatUITests.swift */; };
 		B10000000000000000000010 /* PerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000010 /* PerformanceTests.swift */; };
@@ -183,6 +186,7 @@
 		D20000000000000000000062 /* AfterWord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterWord.swift; sourceTree = "<group>"; };
 		D20000000000000000000064 /* BoardMultiEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardMultiEdit.swift; sourceTree = "<group>"; };
 		D20000000000000000000066 /* RecordedVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordedVoice.swift; sourceTree = "<group>"; };
+		C2F768D46341AA07141DB8FE /* StarterVocab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarterVocab.swift; sourceTree = "<group>"; };
 		A20000000000000000000035 /* CardStore+Import.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CardStore+Import.swift"; sourceTree = "<group>"; };
 		A20000000000000000000036 /* BoardSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardSettingsSheet.swift; sourceTree = "<group>"; };
 		A20000000000000000000037 /* BoardImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardImportTests.swift; sourceTree = "<group>"; };
@@ -221,6 +225,7 @@
 		D20000000000000000000063 /* AfterWordTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterWordTests.swift; sourceTree = "<group>"; };
 		D20000000000000000000065 /* BoardMultiEditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardMultiEditTests.swift; sourceTree = "<group>"; };
 		D20000000000000000000067 /* RecordedVoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordedVoiceTests.swift; sourceTree = "<group>"; };
+		C23BDCEACA7766F68045B84A /* StarterVocabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarterVocabTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000017 /* BoardContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardContractTests.swift; sourceTree = "<group>"; };
 		C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPrepTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000018 /* CoreVocabulary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabulary.swift; sourceTree = "<group>"; };
@@ -254,6 +259,7 @@
 		C2211A288A42B1AE42CB0362 /* AfterWordUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterWordUITests.swift; sourceTree = "<group>"; };
 		C2211A288A42B1AE42CB0364 /* MultiEditUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiEditUITests.swift; sourceTree = "<group>"; };
 		C2211A288A42B1AE42CB0366 /* RecordedVoiceUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordedVoiceUITests.swift; sourceTree = "<group>"; };
+		C2A809C1C5AD40605A664855 /* StarterVocabUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarterVocabUITests.swift; sourceTree = "<group>"; };
 		C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSettingsUITests.swift; sourceTree = "<group>"; };
 		C2F0652EAEF44B877C491A3A /* IgnoreRepeatUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IgnoreRepeatUITests.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 /* BestWishesUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BestWishesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -334,6 +340,7 @@
 				D20000000000000000000062 /* AfterWord.swift */,
 				D20000000000000000000064 /* BoardMultiEdit.swift */,
 				D20000000000000000000066 /* RecordedVoice.swift */,
+				C2F768D46341AA07141DB8FE /* StarterVocab.swift */,
 				A20000000000000000000035 /* CardStore+Import.swift */,
 				A20000000000000000000036 /* BoardSettingsSheet.swift */,
 				A20000000000000000000004 /* Card.swift */,
@@ -411,6 +418,7 @@
 				D20000000000000000000063 /* AfterWordTests.swift */,
 				D20000000000000000000065 /* BoardMultiEditTests.swift */,
 				D20000000000000000000067 /* RecordedVoiceTests.swift */,
+				C23BDCEACA7766F68045B84A /* StarterVocabTests.swift */,
 				A20000000000000000000017 /* BoardContractTests.swift */,
 				C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */,
 				A20000000000000000000019 /* CoreVocabularyTests.swift */,
@@ -450,6 +458,7 @@
 				C2211A288A42B1AE42CB0362 /* AfterWordUITests.swift */,
 				C2211A288A42B1AE42CB0364 /* MultiEditUITests.swift */,
 				C2211A288A42B1AE42CB0366 /* RecordedVoiceUITests.swift */,
+				C2A809C1C5AD40605A664855 /* StarterVocabUITests.swift */,
 				C2A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift */,
 				C2F0652EAEF44B877C491A3A /* IgnoreRepeatUITests.swift */,
 			);
@@ -614,6 +623,7 @@
 				D10000000000000000000062 /* AfterWord.swift in Sources */,
 				D10000000000000000000064 /* BoardMultiEdit.swift in Sources */,
 				D10000000000000000000066 /* RecordedVoice.swift in Sources */,
+				C1F768D46341AA07141DB8FE /* StarterVocab.swift in Sources */,
 				A10000000000000000000035 /* CardStore+Import.swift in Sources */,
 				A10000000000000000000036 /* BoardSettingsSheet.swift in Sources */,
 				A10000000000000000000004 /* Card.swift in Sources */,
@@ -675,6 +685,7 @@
 				D10000000000000000000063 /* AfterWordTests.swift in Sources */,
 				D10000000000000000000065 /* BoardMultiEditTests.swift in Sources */,
 				D10000000000000000000067 /* RecordedVoiceTests.swift in Sources */,
+				C13BDCEACA7766F68045B84A /* StarterVocabTests.swift in Sources */,
 				A10000000000000000000017 /* BoardContractTests.swift in Sources */,
 				C1766951E5FB401198553DF2 /* PhotoPrepTests.swift in Sources */,
 				A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */,
@@ -710,6 +721,7 @@
 				C1211A288A42B1AE42CB0362 /* AfterWordUITests.swift in Sources */,
 				C1211A288A42B1AE42CB0364 /* MultiEditUITests.swift in Sources */,
 				C1211A288A42B1AE42CB0366 /* RecordedVoiceUITests.swift in Sources */,
+				C1A809C1C5AD40605A664855 /* StarterVocabUITests.swift in Sources */,
 				C1A08040B2F85C113A0CD665 /* VoiceSettingsUITests.swift in Sources */,
 				C1F0652EAEF44B877C491A3A /* IgnoreRepeatUITests.swift in Sources */,
 			);

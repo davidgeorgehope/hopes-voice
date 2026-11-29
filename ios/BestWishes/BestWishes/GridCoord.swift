@@ -25,6 +25,8 @@ enum BoardSlot: Identifiable, Hashable {
     case empty(GridCoord)
     /// A hidden item still owns this coordinate so Unhide returns to the same cell.
     case hidden(BoardItem, GridCoord)
+    /// Dimmed on the child's board, and not tappable, so the seats stay put.
+    case comingSoon(BoardItem, GridCoord)
     case item(BoardItem, GridCoord)
 
     var id: String {
@@ -33,6 +35,8 @@ enum BoardSlot: Identifiable, Hashable {
             return "empty-\(coord.row)-\(coord.col)"
         case .hidden(let item, _):
             return "hidden-\(item.id)"
+        case .comingSoon(let item, _):
+            return "coming-\(item.id)"
         case .item(let item, _):
             return item.id
         }
@@ -40,7 +44,7 @@ enum BoardSlot: Identifiable, Hashable {
 
     var coord: GridCoord {
         switch self {
-        case .empty(let coord), .hidden(_, let coord), .item(_, let coord):
+        case .empty(let coord), .hidden(_, let coord), .comingSoon(_, let coord), .item(_, let coord):
             return coord
         }
     }
@@ -49,7 +53,7 @@ enum BoardSlot: Identifiable, Hashable {
         switch self {
         case .empty:
             return nil
-        case .hidden(let item, _), .item(let item, _):
+        case .hidden(let item, _), .comingSoon(let item, _), .item(let item, _):
             return item
         }
     }
@@ -61,6 +65,11 @@ enum BoardSlot: Identifiable, Hashable {
 
     var isHidden: Bool {
         if case .hidden = self { return true }
+        return false
+    }
+
+    var isComingSoon: Bool {
+        if case .comingSoon = self { return true }
         return false
     }
 }
