@@ -544,7 +544,43 @@ final class CardStore {
 
     /// Forms offered on long-press for a word button (the word itself first).
     func wordForms(for card: Card) -> [String] {
-        WordForms.forms(for: displayLabel(for: card), as: wordClass(for: card))
+        wordFormLayout(for: card).flatMap(\.forms)
+    }
+
+    func wordFormLayout(for card: Card) -> [WordForms.Row] {
+        WordForms.layout(
+            for: displayLabel(for: card),
+            as: wordClass(for: card),
+            kinds: settings.wordFormKinds,
+            verbLevel: settings.resolvedVerbFormLevel,
+            agreeingPronoun: lastPronounOnBar
+        )
+    }
+
+    /// Last pronoun on the message bar, if there is one, so verb forms can match "I" / "he".
+    var lastPronounOnBar: String? {
+        for chip in strip.chips.reversed() {
+            let label = chipLabel(chip)
+            if WordForms.isPronoun(label) { return label }
+        }
+        return nil
+    }
+
+    func wordFormLayout(forChip chip: SentenceChip) -> [WordForms.Row] {
+        guard !Self.isTextChip(chip.card.slug) else { return [] }
+        return wordFormLayout(for: chip.card)
+    }
+
+    /// Speak a form without adding it (Preview in the forms popup).
+    func previewForm(_ card: Card, form: String) {
+        player.speak(card: card, spokenText: form, cache: cache, api: api)
+    }
+
+    func setPreviewWordForms(_ on: Bool) {
+        var next = settings
+        next.previewWordForms = on ? true : nil
+        settings = next
+        cache.saveProfileSettings(settings, for: activeProfile)
     }
 
     // MARK: Keyboard page

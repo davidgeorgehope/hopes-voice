@@ -182,28 +182,34 @@ struct ContentView: View {
         .sheet(item: $formsChip) { chip in
             WordFormsSheet(
                 word: store.displayLabel(for: chip.card),
-                forms: store.wordForms(forChip: chip),
+                rows: store.wordFormLayout(forChip: chip),
                 image: store.image(for: chip.card),
                 remoteURL: chip.card.imageURL.isEmpty ? nil : store.remoteImageURL(for: chip.card),
+                previewEnabled: store.settings.previewsWordForms,
+                onPreviewToggle: { store.setPreviewWordForms($0) },
+                onHear: { store.previewForm(chip.card, form: $0) },
                 onPick: { form in
                     store.changeChipForm(chip.id, form: form)
                     formsChip = nil
                 }
             )
-            .presentationDetents([.height(chrome.isCompact ? 400 : 460)])
+            .presentationDetents([.height(chrome.isCompact ? 580 : 620)])
         }
         .sheet(item: $formsCard) { card in
             WordFormsSheet(
                 word: store.displayLabel(for: card),
-                forms: store.wordForms(for: card),
+                rows: store.wordFormLayout(for: card),
                 image: store.image(for: card),
                 remoteURL: card.imageURL.isEmpty ? nil : store.remoteImageURL(for: card),
+                previewEnabled: store.settings.previewsWordForms,
+                onPreviewToggle: { store.setPreviewWordForms($0) },
+                onHear: { store.previewForm(card, form: $0) },
                 onPick: { form in
                     store.tapForm(card, form: form)
                     formsCard = nil
                 }
             )
-            .presentationDetents([.height(chrome.isCompact ? 400 : 460)])
+            .presentationDetents([.height(chrome.isCompact ? 580 : 620)])
         }
         .sheet(isPresented: editorPresented) {
             if editorDraft != nil {
@@ -2330,6 +2336,7 @@ struct ContentView: View {
             }
         }
         if args.contains("-ClearHistory") { store.clearMessageHistory() }
+        if args.contains("-WordFormPreview") { store.setPreviewWordForms(true) }
         if let idx = args.firstIndex(of: "-ImportBoard"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
             Task { @MainActor in
@@ -2956,48 +2963,4 @@ private struct BoardReorderDropDelegate: DropDelegate {
 
 #Preview("iPad") {
     ContentView(store: CardStore())
-}
-
-/// Long-press word forms: big buttons for each form, each with the word's own picture;
-/// tapping one adds it to the message bar.
-struct WordFormsSheet: View {
-    let word: String
-    let forms: [String]
-    var image: UIImage? = nil
-    var remoteURL: URL? = nil
-    let onPick: (String) -> Void
-    @Environment(\.boardChrome) private var chrome
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Text("Forms of “\(word)”")
-                .font(.system(.headline, design: .rounded).weight(.heavy))
-                .foregroundStyle(Theme.ink)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: min(forms.count, 3)), spacing: 12) {
-                ForEach(forms, id: \.self) { form in
-                    Button { onPick(form) } label: {
-                        VStack(spacing: 0) {
-                            PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 22)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: chrome.isCompact ? 72 : 96)
-                            Text(form)
-                                .font(.system(size: chrome.isCompact ? 22 : 26, weight: .heavy, design: .rounded))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                                .frame(maxWidth: .infinity, minHeight: chrome.isCompact ? 48 : 56)
-                                .foregroundStyle(Theme.cream)
-                                .background(Theme.labelWell)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.cardStroke, lineWidth: 3))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("wordForm-\(form)")
-                }
-            }
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.cream)
-    }
 }

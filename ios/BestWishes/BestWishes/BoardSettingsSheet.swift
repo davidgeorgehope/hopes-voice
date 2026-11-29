@@ -135,6 +135,36 @@ struct BoardSettingsSheet: View {
         )
     }
 
+    private var previewFormsBinding: Binding<Bool> {
+        Binding(
+            get: { draft.previewsWordForms },
+            set: { draft.previewWordForms = $0 ? true : nil }
+        )
+    }
+
+    private var showNounFormsBinding: Binding<Bool> {
+        Binding(get: { draft.showNounForms ?? true }, set: { draft.showNounForms = $0 ? nil : false })
+    }
+
+    private var showVerbFormsBinding: Binding<Bool> {
+        Binding(get: { draft.showVerbForms ?? true }, set: { draft.showVerbForms = $0 ? nil : false })
+    }
+
+    private var showPronounFormsBinding: Binding<Bool> {
+        Binding(get: { draft.showPronounForms ?? true }, set: { draft.showPronounForms = $0 ? nil : false })
+    }
+
+    private var showAdjectiveFormsBinding: Binding<Bool> {
+        Binding(get: { draft.showAdjectiveForms ?? true }, set: { draft.showAdjectiveForms = $0 ? nil : false })
+    }
+
+    private var verbLevelBinding: Binding<WordForms.VerbLevel> {
+        Binding(
+            get: { draft.resolvedVerbFormLevel },
+            set: { draft.verbFormLevel = $0 == .more ? nil : $0 }
+        )
+    }
+
     private var extraGestureBinding: Binding<ExtraActionGesture> {
         Binding(
             get: { draft.resolvedExtraAction },
@@ -274,6 +304,30 @@ struct BoardSettingsSheet: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     TouchTryIt(logic: TouchSelectLogic(settings: draft))
+                }
+                Section("Word forms") {
+                    Toggle("Preview (hear first)", isOn: previewFormsBinding)
+                        .accessibilityIdentifier("settingsWordFormPreview")
+                    Text("Tap a form to hear it. Use this adds the last one you heard.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Toggle("Nouns", isOn: showNounFormsBinding)
+                        .accessibilityIdentifier("settingsShowNounForms")
+                    Toggle("Verbs", isOn: showVerbFormsBinding)
+                        .accessibilityIdentifier("settingsShowVerbForms")
+                    Toggle("Pronouns", isOn: showPronounFormsBinding)
+                        .accessibilityIdentifier("settingsShowPronounForms")
+                    Toggle("Describing words", isOn: showAdjectiveFormsBinding)
+                        .accessibilityIdentifier("settingsShowAdjectiveForms")
+                    Picker("Verbs show", selection: verbLevelBinding) {
+                        ForEach(WordForms.VerbLevel.allCases, id: \.self) { level in
+                            Text(level.title).tag(level)
+                        }
+                    }
+                    .accessibilityIdentifier("settingsVerbFormLevel")
+                    Text("Now is go, goes, going. Each step adds the next time: did, will, then gone.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 Section("Folders") {
                     Toggle("Return home after a selection", isOn: $draft.returnHomeAfterSelection)

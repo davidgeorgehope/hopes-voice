@@ -88,4 +88,64 @@ final class WordFormsTests: XCTestCase {
         store.addTypedToMessageBar("zebra")
         XCTAssertEqual(store.wordForms(forChip: store.strip.chips.last!), [], "typed words have no forms")
     }
+
+    func testVerbLadderAddsOneTimeAtATime() {
+        XCTAssertEqual(WordForms.visibleForms(for: "go", as: .verb, verbLevel: .now), ["go", "goes", "going"])
+        XCTAssertEqual(WordForms.visibleForms(for: "go", as: .verb, verbLevel: .did), ["go", "goes", "going", "went"])
+        XCTAssertEqual(WordForms.visibleForms(for: "go", as: .verb, verbLevel: .will), ["go", "goes", "going", "went", "will go"])
+        XCTAssertEqual(WordForms.visibleForms(for: "go", as: .verb, verbLevel: .more), ["go", "goes", "going", "went", "will go", "gone"])
+    }
+
+    func testKindSwitchesHideAFamily() {
+        let noNouns = WordForms.Kinds(nouns: false, verbs: true, pronouns: true, adjectives: true)
+        XCTAssertEqual(WordForms.visibleForms(for: "car", as: .noun, kinds: noNouns), ["car"])
+        let noVerbs = WordForms.Kinds(nouns: true, verbs: false, pronouns: true, adjectives: true)
+        XCTAssertEqual(WordForms.visibleForms(for: "go", as: .verb, kinds: noVerbs), ["go"])
+        let noPronouns = WordForms.Kinds(nouns: true, verbs: true, pronouns: false, adjectives: true)
+        XCTAssertEqual(WordForms.visibleForms(for: "I", kinds: noPronouns), ["I"])
+        let noAdj = WordForms.Kinds(nouns: true, verbs: true, pronouns: true, adjectives: false)
+        XCTAssertEqual(WordForms.visibleForms(for: "big", as: .adjective, kinds: noAdj), ["big"])
+    }
+
+    func testVerbFormAgreesWithAPronounOnTheBar() {
+        XCTAssertEqual(WordForms.agreeingPresent(verb: "go", pronoun: "I"), "go")
+        XCTAssertEqual(WordForms.agreeingPresent(verb: "go", pronoun: "we"), "go")
+        XCTAssertEqual(WordForms.agreeingPresent(verb: "go", pronoun: "he"), "goes")
+        XCTAssertEqual(WordForms.agreeingPresent(verb: "go", pronoun: "she"), "goes")
+        let now = WordForms.layout(for: "go", as: .verb, verbLevel: .now, agreeingPronoun: "he").first?.forms
+        XCTAssertEqual(now, ["goes", "go", "going"])
+    }
+
+    @MainActor
+    func testPreviewIsOffAndTheVerbLadderHonoursSettings() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-forms-settings-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = CardStore(api: APIClient(baseURL: APIClient.unreachableBaseURL), cache: AssetCache(root: root), player: SpeechPlayer())
+        store.messageBar.speakOnTap = false
+        XCTAssertFalse(store.settings.previewsWordForms)
+        XCTAssertTrue(store.settings.wordFormKinds.nouns)
+        XCTAssertTrue(store.settings.wordFormKinds.verbs)
+        XCTAssertEqual(store.settings.resolvedVerbFormLevel, .more)
+
+        let i = Card(word: "I", slug: "i", imageURL: "", audioURL: "")
+        let he = Card(word: "he", slug: "he", imageURL: "", audioURL: "")
+        let go = Card(word: "go", slug: "go", imageURL: "", audioURL: "")
+        store.seedLocalBoard(cards: [i, he, go], folders: [])
+        XCTAssertTrue(store.wordForms(for: go).contains("will go"))
+        XCTAssertTrue(store.wordForms(for: go).contains("gone"))
+
+        var next = store.settings
+        next.verbFormLevel = .now
+        store.settings = next
+        XCTAssertEqual(store.wordForms(for: go), ["go", "goes", "going"])
+
+        store.tap(i)
+        XCTAssertEqual(store.lastPronounOnBar, "I")
+        XCTAssertEqual(store.wordFormLayout(for: go).first?.forms.first, "go")
+        store.clearStrip()
+        store.tap(he)
+        XCTAssertEqual(store.lastPronounOnBar, "he")
+        XCTAssertEqual(store.wordFormLayout(for: go).first?.forms, ["goes", "go", "going"])
+    }
 }
