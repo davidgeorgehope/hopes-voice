@@ -44,6 +44,8 @@ struct ButtonEditorDraft: Equatable, Identifiable {
     var removeRecordedVoice: Bool = false
     /// True when this button already has a caregiver recording (for the editor mark).
     var hasRecordedVoice: Bool = false
+    /// Nil means follow Settings › Show on buttons.
+    var contentMode: ButtonContentMode? = nil
 
     var isNew: Bool { existingID == nil }
 
@@ -117,6 +119,7 @@ struct ButtonEditorSheet: View {
                         recordedVoiceSection
                     }
                     pictureSection
+                    displaySection
                     colorSection
                     if draft.kind == .word {
                         afterWordSection
@@ -479,6 +482,25 @@ struct ButtonEditorSheet: View {
             previousPictures = loaded
         } catch {
             previousPictures = []
+        }
+    }
+
+    private var displaySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Show on this button")
+                .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                .foregroundStyle(Theme.muted)
+            Picker("Show on this button", selection: $draft.contentMode) {
+                Text("Same as settings").tag(Optional<ButtonContentMode>.none)
+                ForEach(ButtonContentMode.allCases) { mode in
+                    Text(mode.title).tag(Optional(mode))
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("editorButtonContent")
+            Text("Use Picture only for a photo that should not show a word.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 

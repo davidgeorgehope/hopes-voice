@@ -56,6 +56,14 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var verbFormLevel: WordForms.VerbLevel? = nil
     /// Kid mode can use the Find a word box. Nil means off.
     var childCanSearch: Bool? = nil
+    /// What board buttons show. Nil means picture and word.
+    var buttonContent: ButtonContentMode? = nil
+    /// Word at the top of the button. Nil follows the message-bar "Picture under the label" switch.
+    var buttonWordAbove: Bool? = nil
+    /// Size of the word on buttons and the message bar. Nil means medium.
+    var buttonTextSize: ButtonTextSize? = nil
+    /// Typeface for those words. Nil means rounded, today's look.
+    var buttonFont: ButtonFontChoice? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -78,6 +86,18 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     }
     var resolvedVerbFormLevel: WordForms.VerbLevel { verbFormLevel ?? .more }
     var childCanSearchEnabled: Bool { childCanSearch ?? false }
+    var resolvedButtonContent: ButtonContentMode { buttonContent ?? .pictureAndWord }
+    var resolvedButtonWordAbove: Bool { buttonWordAbove ?? messageBar.textAboveImage }
+    var resolvedButtonTextSize: ButtonTextSize { buttonTextSize ?? .medium }
+    var resolvedButtonFont: ButtonFontChoice { buttonFont ?? .rounded }
+    var resolvedButtonDisplay: ButtonDisplay {
+        ButtonDisplay(
+            content: resolvedButtonContent,
+            wordAbovePicture: resolvedButtonWordAbove,
+            textSize: resolvedButtonTextSize,
+            font: resolvedButtonFont
+        )
+    }
     /// When true, the board uses the custom touch path instead of a plain tap.
     var usesCustomTouch: Bool {
         resolvedHoldToSelectSeconds > 0 || selectsOnRelease || resolvedExtraAction == .doubleTap

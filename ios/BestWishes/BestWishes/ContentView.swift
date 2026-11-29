@@ -315,7 +315,8 @@ struct ContentView: View {
             Text(importError ?? "")
         }
         .environment(\.boardChrome, chrome)
-        .environment(\.pictureUnderLabel, store.settings.messageBar.textAboveImage)
+        .environment(\.buttonDisplay, store.settings.resolvedButtonDisplay)
+        .environment(\.pictureUnderLabel, store.settings.resolvedButtonDisplay.wordAbovePicture)
         .task {
             await store.bootstrap()
             applyStarterLaunchHookIfNeeded()
@@ -1876,7 +1877,8 @@ struct ContentView: View {
                     backgroundColor: background,
                     borderColor: border,
                     fillHex: style.backgroundHex,
-                    hasRecordedVoice: store.hasRecordedVoice(card.slug)
+                    hasRecordedVoice: store.hasRecordedVoice(card.slug),
+                    contentMode: style.contentMode
                 )
             }
             .opacity((dimmed || store.isGuideDimmed(item.id)) ? 0.45 : 1)
@@ -1915,7 +1917,8 @@ struct ContentView: View {
                     revision: store.imageRevision[folder.id, default: 0],
                     backgroundColor: background,
                     borderColor: border,
-                    fillHex: style.backgroundHex
+                    fillHex: style.backgroundHex,
+                    contentMode: style.contentMode
                 )
             }
             .opacity((dimmed || store.isGuideDimmed(item.id)) ? 0.45 : 1)
@@ -2080,7 +2083,8 @@ struct ContentView: View {
             fillHex: store.style(forCard: card.slug).backgroundHex,
             remoteURL: store.remoteImageURL(for: card),
             revision: store.imageRevision[card.slug, default: 0],
-            highlighted: store.lastSpokenSlug == card.slug
+            highlighted: store.lastSpokenSlug == card.slug,
+            contentMode: store.style(forCard: card.slug).contentMode
         )
         .frame(width: chrome.coreCellWidth)
         .touchSelectTarget(id)
@@ -2416,6 +2420,17 @@ struct ContentView: View {
         }
         if args.contains("-ClearHistory") { store.clearMessageHistory() }
         if args.contains("-WordFormPreview") { store.setPreviewWordForms(true) }
+        if let idx = args.firstIndex(of: "-ButtonContent"),
+           args.indices.contains(idx + 1),
+           let mode = ButtonContentMode(rawValue: args[idx + 1]) {
+            store.setButtonContent(mode)
+        }
+        if let idx = args.firstIndex(of: "-ButtonTextSize"),
+           args.indices.contains(idx + 1),
+           let size = ButtonTextSize(rawValue: args[idx + 1]) {
+            store.setButtonTextSize(size)
+        }
+        if args.contains("-ButtonWordAbove") { store.setButtonWordAbove(true) }
         if let idx = args.firstIndex(of: "-ImportBoard"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
             Task { @MainActor in
@@ -2733,21 +2748,26 @@ struct CoreWordCell: View {
     let remoteURL: URL?
     let revision: Int
     let highlighted: Bool
+    var contentMode: ButtonContentMode? = nil
     @Environment(\.boardChrome) private var chrome
-    @Environment(\.pictureUnderLabel) private var pictureUnderLabel
+    @Environment(\.buttonDisplay) private var display
 
     private var shown: String { label ?? card.word }
     private var paper: Color { PecsCard.paper(backgroundColor, hex: fillHex) }
     private var rim: Color { PecsCard.rim(fill: backgroundColor, fillHex: fillHex, border: Theme.cardStroke, highlighted: highlighted) }
+    private var showsPicture: Bool { display.showsPicture(contentMode) }
+    private var showsWord: Bool { display.showsWord(contentMode) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if pictureUnderLabel { coreLabel }
-            PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 28)
-                .padding(3)
-                .frame(maxWidth: .infinity)
-                .frame(height: chrome.coreImageHeight)
-            if !pictureUnderLabel { coreLabel }
+            if display.wordAbovePicture, showsWord { coreLabel }
+            if showsPicture {
+                PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 28)
+                    .padding(3)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: showsWord ? chrome.coreImageHeight : chrome.coreRowHeight)
+            }
+            if !display.wordAbovePicture, showsWord { coreLabel }
         }
         .frame(maxWidth: .infinity)
         .frame(height: chrome.coreRowHeight)
@@ -2763,7 +2783,7 @@ struct CoreWordCell: View {
 
     private var coreLabel: some View {
         Text(shown)
-            .font(.system(size: chrome.coreTitleSize, weight: .heavy, design: .rounded))
+            .font(display.labelFont(size: chrome.coreTitleSize))
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.55)
@@ -2780,11 +2800,14 @@ struct StripChipView: View {
     let image: UIImage?
     var remoteURL: URL? = nil
     @Environment(\.boardChrome) private var chrome
+    @Environment(\.buttonDisplay) private var display
+    @Environment(\.pictureUnderLabel) private var pictureUnderLabel
 
     private var shown: String { label ?? card.word }
 
     var body: some View {
         VStack(spacing: 0) {
+            if pictureUnderLabel { chipLabel }
             Group {
                 if CardStore.isTextChip(card.slug), image == nil, remoteURL == nil {
                     // A typed word, or a phrase with no pictured word, has no button of its own.
@@ -2798,13 +2821,7 @@ struct StripChipView: View {
                 }
             }
             .frame(width: chrome.chipWidth, height: chrome.chipImageHeight)
-
-            Text(shown)
-                .font(.system(size: chrome.stripLabelSize, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-                .frame(width: chrome.chipWidth, height: chrome.chipLabelHeight)
+            if !pictureUnderLabel { chipLabel }
         }
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -2813,6 +2830,15 @@ struct StripChipView: View {
                 .stroke(Theme.cardStroke, lineWidth: 2)
         )
         .accessibilityLabel(shown)
+    }
+
+    private var chipLabel: some View {
+        Text(shown)
+            .font(display.labelFont(size: chrome.stripLabelSize))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            .frame(width: chrome.chipWidth, height: chrome.chipLabelHeight)
     }
 }
 
@@ -2879,31 +2905,36 @@ struct FolderCell: View {
     var backgroundColor: Color? = nil
     var borderColor: Color? = nil
     var fillHex: String? = nil
+    var contentMode: ButtonContentMode? = nil
     @Environment(\.boardChrome) private var chrome
     @Environment(\.boardCellExpands) private var expands
-    @Environment(\.pictureUnderLabel) private var pictureUnderLabel
+    @Environment(\.buttonDisplay) private var display
 
     private var shown: String { label ?? folder.name }
+    private var showsPicture: Bool { display.showsPicture(contentMode) }
+    private var showsWord: Bool { display.showsWord(contentMode) }
     private var lineWidth: CGFloat { chrome.isCompact ? 3 : 5 }
     private var paper: Color { PecsCard.paper(backgroundColor, hex: fillHex) }
     private var rim: Color { PecsCard.rim(fill: backgroundColor, fillHex: fillHex, border: borderColor, highlighted: false) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if pictureUnderLabel { folderLabel }
-            ZStack {
-                if image != nil || remoteURL != nil {
-                    PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 44)
-                } else {
-                    folderFallbackIcon
+            if display.wordAbovePicture, showsWord { folderLabel }
+            if showsPicture {
+                ZStack {
+                    if image != nil || remoteURL != nil {
+                        PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 44)
+                    } else {
+                        folderFallbackIcon
+                    }
                 }
+                .padding(6)
+                .frame(maxWidth: .infinity)
+                .frame(maxHeight: expands ? .infinity : nil)
+                .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
+                .padding(.top, display.wordAbovePicture ? 0 : 12)
             }
-            .padding(6)
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: expands ? .infinity : nil)
-            .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
-            .padding(.top, pictureUnderLabel ? 0 : 12)
-            if !pictureUnderLabel { folderLabel }
+            if !display.wordAbovePicture, showsWord { folderLabel }
         }
         .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
         .background(paper)
@@ -2918,7 +2949,7 @@ struct FolderCell: View {
     }
 
     private var folderLabel: some View {
-        PecsCardLabel(text: shown, size: chrome.cellTitleSize, compact: chrome.isCompact)
+        PecsCardLabel(text: shown, size: chrome.cellTitleSize * display.textSize.scale, compact: chrome.isCompact, design: display.font.design)
     }
 
     private var folderFallbackIcon: some View {
@@ -2940,11 +2971,14 @@ struct CardCell: View {
     var borderColor: Color? = nil
     var fillHex: String? = nil
     var hasRecordedVoice: Bool = false
+    var contentMode: ButtonContentMode? = nil
     @Environment(\.boardChrome) private var chrome
     @Environment(\.boardCellExpands) private var expands
-    @Environment(\.pictureUnderLabel) private var pictureUnderLabel
+    @Environment(\.buttonDisplay) private var display
 
     private var shown: String { label ?? card.word }
+    private var showsPicture: Bool { display.showsPicture(contentMode) }
+    private var showsWord: Bool { display.showsWord(contentMode) }
     private var corner: CGFloat { chrome.isCompact ? 16 : 22 }
     private var lineWidth: CGFloat {
         highlighted ? chrome.highlightStroke : (chrome.isCompact ? 3 : 5)
@@ -2954,13 +2988,15 @@ struct CardCell: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if pictureUnderLabel { cardLabel }
-            PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 36)
-                .padding(5)
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: expands ? .infinity : nil)
-                .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
-            if !pictureUnderLabel { cardLabel }
+            if display.wordAbovePicture, showsWord { cardLabel }
+            if showsPicture {
+                PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 36)
+                    .padding(5)
+                    .frame(maxWidth: .infinity)
+                    .frame(maxHeight: expands ? .infinity : nil)
+                    .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
+            }
+            if !display.wordAbovePicture, showsWord { cardLabel }
         }
         .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
         .background(paper)
@@ -2985,7 +3021,7 @@ struct CardCell: View {
     }
 
     private var cardLabel: some View {
-        PecsCardLabel(text: shown, size: chrome.cellTitleSize, compact: chrome.isCompact)
+        PecsCardLabel(text: shown, size: chrome.cellTitleSize * display.textSize.scale, compact: chrome.isCompact, design: display.font.design)
     }
 }
 

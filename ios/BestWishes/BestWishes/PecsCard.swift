@@ -43,10 +43,11 @@ struct PecsCardLabel: View {
     let text: String
     var size: CGFloat
     var compact: Bool
+    var design: Font.Design = .rounded
 
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .font(.system(size: size, weight: .heavy, design: design))
             .foregroundStyle(Theme.ink)
             .lineLimit(text.contains(" ") ? 2 : 1)
             .minimumScaleFactor(0.5)

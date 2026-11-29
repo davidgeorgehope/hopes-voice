@@ -73,6 +73,10 @@ final class SettingsPersistenceTests: XCTestCase {
         draft.voice.pitch = 1.25
         draft.voice.voiceId = "com.apple.voice.enhanced.en-GB.Serena"
         draft.voice.buttonsUseDeviceVoice = true
+        draft.buttonContent = .pictureOnly
+        draft.buttonWordAbove = true
+        draft.buttonTextSize = .large
+        draft.buttonFont = .plain
 
         BoardSettingsSheet.apply(draft, store: store, grid: grid, profiles: profiles, displayName: "Star")
 
@@ -97,6 +101,10 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(revived.store.settings.voice.pitch, 1.25, accuracy: 0.001)
         XCTAssertEqual(revived.store.settings.voice.voiceId, "com.apple.voice.enhanced.en-GB.Serena")
         XCTAssertTrue(revived.store.settings.voice.speaksButtonsWithDevice)
+        XCTAssertEqual(revived.store.settings.resolvedButtonContent, .pictureOnly)
+        XCTAssertTrue(revived.store.settings.resolvedButtonWordAbove)
+        XCTAssertEqual(revived.store.settings.resolvedButtonTextSize, .large)
+        XCTAssertEqual(revived.store.settings.resolvedButtonFont, .plain)
         XCTAssertFalse(revived.store.hasImportedBoard)
         XCTAssertEqual(revived.profiles.displayName(for: .child1), "Star")
     }

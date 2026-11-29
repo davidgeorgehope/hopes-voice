@@ -21,6 +21,7 @@
 		A10000000000000000000003 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* Theme.swift */; };
 		A10000000000000000000023 /* PecsImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000023 /* PecsImage.swift */; };
 		C14857EE3F779695BE782EE5 /* PecsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24857EE3F779695BE782EE5 /* PecsCard.swift */; };
+		C1F330DED89C826AF9A45004 /* ButtonDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2F330DED89C826AF9A45004 /* ButtonDisplay.swift */; };
 		A10000000000000000000024 /* BoardChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000024 /* BoardChrome.swift */; };
 		A10000000000000000000025 /* PecsImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000025 /* PecsImageTests.swift */; };
 		A10000000000000000000026 /* BoardChromeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000026 /* BoardChromeTests.swift */; };
@@ -101,6 +102,7 @@
 		A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019 /* CoreVocabularyTests.swift */; };
 		A1000000000000000000001A /* ProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001A /* ProfileStore.swift */; };
 		A1000000000000000000001B /* ProfileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001B /* ProfileStoreTests.swift */; };
+		C1431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift */; };
 		A10000000000000000000038 /* SettingsPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000038 /* SettingsPersistenceTests.swift */; };
 		A1000000000000000000001C /* ReorderRenameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001C /* ReorderRenameTests.swift */; };
 		A1000000000000000000001D /* RecentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001D /* RecentsTests.swift */; };
@@ -115,6 +117,7 @@
 		C1BE88367BCD5506251B4F99 /* CoreWordsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BE88367BCD5506251B4F99 /* CoreWordsUITests.swift */; };
 		C1C5B5F3188EAC5741C4E245 /* WordFormsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2C5B5F3188EAC5741C4E245 /* WordFormsUITests.swift */; };
 		C1351049F270FC0CF6A0EADD /* ProfilesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2351049F270FC0CF6A0EADD /* ProfilesUITests.swift */; };
+		C1B2DA474862262D950A8131 /* ButtonDisplayUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B2DA474862262D950A8131 /* ButtonDisplayUITests.swift */; };
 		C1A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */; };
 		C1B113A980D73C38D0FB264E /* BackupUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B113A980D73C38D0FB264E /* BackupUITests.swift */; };
 		C118C7A4E6461E6049241E4C /* HideShowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C218C7A4E6461E6049241E4C /* HideShowUITests.swift */; };
@@ -172,6 +175,7 @@
 		A20000000000000000000003 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		A20000000000000000000023 /* PecsImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PecsImage.swift; sourceTree = "<group>"; };
 		C24857EE3F779695BE782EE5 /* PecsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PecsCard.swift; sourceTree = "<group>"; };
+		C2F330DED89C826AF9A45004 /* ButtonDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonDisplay.swift; sourceTree = "<group>"; };
 		A20000000000000000000024 /* BoardChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardChrome.swift; sourceTree = "<group>"; };
 		A20000000000000000000025 /* PecsImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PecsImageTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000026 /* BoardChromeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardChromeTests.swift; sourceTree = "<group>"; };
@@ -254,6 +258,7 @@
 		A20000000000000000000019 /* CoreVocabularyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabularyTests.swift; sourceTree = "<group>"; };
 		A2000000000000000000001A /* ProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileStore.swift; sourceTree = "<group>"; };
 		A2000000000000000000001B /* ProfileStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileStoreTests.swift; sourceTree = "<group>"; };
+		C2431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonDisplayTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000038 /* SettingsPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPersistenceTests.swift; sourceTree = "<group>"; };
 		A2000000000000000000001C /* ReorderRenameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderRenameTests.swift; sourceTree = "<group>"; };
 		A2000000000000000000001D /* RecentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentsTests.swift; sourceTree = "<group>"; };
@@ -268,6 +273,7 @@
 		C2BE88367BCD5506251B4F99 /* CoreWordsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreWordsUITests.swift; sourceTree = "<group>"; };
 		C2C5B5F3188EAC5741C4E245 /* WordFormsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordFormsUITests.swift; sourceTree = "<group>"; };
 		C2351049F270FC0CF6A0EADD /* ProfilesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfilesUITests.swift; sourceTree = "<group>"; };
+		C2B2DA474862262D950A8131 /* ButtonDisplayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonDisplayUITests.swift; sourceTree = "<group>"; };
 		C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedSearchUITests.swift; sourceTree = "<group>"; };
 		C2B113A980D73C38D0FB264E /* BackupUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupUITests.swift; sourceTree = "<group>"; };
 		C218C7A4E6461E6049241E4C /* HideShowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HideShowUITests.swift; sourceTree = "<group>"; };
@@ -341,6 +347,7 @@
 				B20000000000000000000011 /* ThumbnailCache.swift */,
 				A20000000000000000000023 /* PecsImage.swift */,
 				C24857EE3F779695BE782EE5 /* PecsCard.swift */,
+				C2F330DED89C826AF9A45004 /* ButtonDisplay.swift */,
 				A20000000000000000000024 /* BoardChrome.swift */,
 				A20000000000000000000027 /* GridCoord.swift */,
 				C2ED94DFC55BD121B6A844F2 /* WordClass.swift */,
@@ -455,6 +462,7 @@
 				C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */,
 				A20000000000000000000019 /* CoreVocabularyTests.swift */,
 				A2000000000000000000001B /* ProfileStoreTests.swift */,
+				C2431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift */,
 				A20000000000000000000038 /* SettingsPersistenceTests.swift */,
 				A2000000000000000000001C /* ReorderRenameTests.swift */,
 				A2000000000000000000001D /* RecentsTests.swift */,
@@ -479,6 +487,7 @@
 				C2BE88367BCD5506251B4F99 /* CoreWordsUITests.swift */,
 				C2C5B5F3188EAC5741C4E245 /* WordFormsUITests.swift */,
 				C2351049F270FC0CF6A0EADD /* ProfilesUITests.swift */,
+				C2B2DA474862262D950A8131 /* ButtonDisplayUITests.swift */,
 				C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */,
 				C2B113A980D73C38D0FB264E /* BackupUITests.swift */,
 				C218C7A4E6461E6049241E4C /* HideShowUITests.swift */,
@@ -636,6 +645,7 @@
 				B10000000000000000000011 /* ThumbnailCache.swift in Sources */,
 				A10000000000000000000023 /* PecsImage.swift in Sources */,
 				C14857EE3F779695BE782EE5 /* PecsCard.swift in Sources */,
+				C1F330DED89C826AF9A45004 /* ButtonDisplay.swift in Sources */,
 				A10000000000000000000024 /* BoardChrome.swift in Sources */,
 				A10000000000000000000027 /* GridCoord.swift in Sources */,
 				C1ED94DFC55BD121B6A844F2 /* WordClass.swift in Sources */,
@@ -734,6 +744,7 @@
 				C1766951E5FB401198553DF2 /* PhotoPrepTests.swift in Sources */,
 				A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */,
 				A1000000000000000000001B /* ProfileStoreTests.swift in Sources */,
+				C1431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift in Sources */,
 				A10000000000000000000038 /* SettingsPersistenceTests.swift in Sources */,
 				A1000000000000000000001C /* ReorderRenameTests.swift in Sources */,
 				A1000000000000000000001D /* RecentsTests.swift in Sources */,
@@ -754,6 +765,7 @@
 				C1BE88367BCD5506251B4F99 /* CoreWordsUITests.swift in Sources */,
 				C1C5B5F3188EAC5741C4E245 /* WordFormsUITests.swift in Sources */,
 				C1351049F270FC0CF6A0EADD /* ProfilesUITests.swift in Sources */,
+				C1B2DA474862262D950A8131 /* ButtonDisplayUITests.swift in Sources */,
 				C1A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift in Sources */,
 				C1B113A980D73C38D0FB264E /* BackupUITests.swift in Sources */,
 				C118C7A4E6461E6049241E4C /* HideShowUITests.swift in Sources */,
