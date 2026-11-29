@@ -2,6 +2,7 @@
 
 [![backend](https://github.com/davidgeorgehope/hopes-voice/actions/workflows/backend.yml/badge.svg)](https://github.com/davidgeorgehope/hopes-voice/actions/workflows/backend.yml)
 [![ios](https://github.com/davidgeorgehope/hopes-voice/actions/workflows/ios.yml/badge.svg)](https://github.com/davidgeorgehope/hopes-voice/actions/workflows/ios.yml)
+[![android](https://github.com/davidgeorgehope/hopes-voice/actions/workflows/android.yml/badge.svg)](https://github.com/davidgeorgehope/hopes-voice/actions/workflows/android.yml)
 
 A free, open-source AAC (augmentative and alternative communication) app for families. Hope's Voice is a $0 alternative to paid AAC apps, which can cost hundreds of dollars. A child who needs a talking board should not have to wait on a paid license.
 
@@ -29,8 +30,8 @@ The live API at [hopesvoice.davidgeorgehope.com](https://hopesvoice.davidgeorgeh
 ## Architecture
 
 ```
-[ iOS SwiftUI app ]  --HTTPS--  [ backend (FastAPI) ]  --  [ xAI API, Grok models ]
-[ Android (planned) ]              generates pictures + TTS
+[ iOS SwiftUI app ]      --HTTPS--  [ backend (FastAPI) ]  --  [ xAI API, Grok models ]
+[ Android Compose app ]              generates pictures + TTS
 ```
 
 The apps never call an AI provider and never hold a key. When a caregiver adds a word, the app `POST`s `{ "word": "bananas" }` to the backend. The server creates an original picture and a spoken MP3, then the app caches those files on the device so Speak still works offline.
@@ -42,7 +43,7 @@ Self-hosters run `backend/` themselves and bring their own `XAI_API_KEY`. The ke
 This is decided, not under consideration:
 
 - **iPhone and iPad:** the existing **SwiftUI** app, kept native. Today it is iPad-only; iPhone is a universal-target and small-screen layout pass.
-- **Android:** a **separate native** app in **Kotlin and Jetpack Compose**, talking to the same backend API in [`docs/CONTRACT.md`](docs/CONTRACT.md). There is no React Native or Expo rewrite.
+- **Android:** a **separate native** app in **Kotlin and Jetpack Compose** in [`android/`](android/), talking to the same backend API in [`docs/CONTRACT.md`](docs/CONTRACT.md). There is no React Native or Expo rewrite. Layout notes and the v0 feature list are in [`docs/ANDROID.md`](docs/ANDROID.md) and [`docs/ANDROID_PARITY.md`](docs/ANDROID_PARITY.md).
 - **Backend:** FastAPI on `hopesvoice.davidgeorgehope.com` (or your own host).
 
 ## How to run
@@ -67,6 +68,18 @@ xcodebuild test \
 ```
 
 The Simulator has no microphone, so live caregiver dictation needs a real iPad. USB install notes are in [`docs/DEVICE.md`](docs/DEVICE.md).
+
+### Android
+
+On a machine with JDK 17+ and an Android SDK (platform 35):
+
+```bash
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools   # or your SDK path
+cd android
+./gradlew testDebugUnitTest assembleDebug
+```
+
+The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The app talks to `https://hopesvoice.davidgeorgehope.com` and falls back to a bundled public starter board if the server does not answer. Unit tests run on the JVM and do not need an emulator. More detail is in [`docs/ANDROID.md`](docs/ANDROID.md).
 
 ### Backend locally
 
@@ -96,8 +109,8 @@ Work is tracked as GitHub issues. The near-term list:
 
 1. **Milestone 1** — configurable settings, a `bestwishes.board/v1` importer, and using a *private* import file (never in this repo) to recreate one child's existing setup for the first family.
 2. **iPhone support** in the SwiftUI app (universal target, layouts for small screens).
-3. **Android** scaffold in Kotlin / Compose against the same API, then feature parity.
-4. **CI** is in the tree for backend `pytest` and iOS `xcodebuild test` (see the badges above). An Android build job will join once that app is scaffolded.
+3. **Android** feature parity with iOS (the v0 scaffold, core-word board, on-device speech, and Android CI job are in the tree; see [`docs/ANDROID_PARITY.md`](docs/ANDROID_PARITY.md)).
+4. **CI** is in the tree for backend `pytest`, iOS `xcodebuild test`, and Android unit tests plus a debug APK (see the badges above).
 5. **Store readiness** for a free App Store and Google Play listing (privacy policy, COPPA / kid-safe data handling, accessibility, signing). Paid fees need the owner's approval.
 6. Folder-from-prompt generation, rate limits so free AI stays sustainable, open-symbol fallbacks, on-device TTS, localization, and an auto-push-to-device watcher.
 

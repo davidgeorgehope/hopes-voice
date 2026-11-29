@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "kind": "folder",
+      "word": "Food",
+      "slug": "food",
+      "name": "Food",
+      "image_url": "/system/folder.png",
+      "folder_id": null,
+      "children": ["juice", "ice-cream"]
+    },
+    {
+      "kind": "word",
+      "word": "want",
+      "slug": "want",
+      "image_url": "/assets/want/image.png",
+      "audio_url": "/assets/want/audio.mp3",
+      "folder_id": null
+    }
+  ],
+  "folder_id": null,
+  "count": 2
+}
