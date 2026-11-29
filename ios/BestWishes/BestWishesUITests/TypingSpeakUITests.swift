@@ -14,29 +14,39 @@ final class TypingSpeakUITests: XCTestCase {
         add(shot)
     }
 
+    private func settingsForm(_ app: XCUIApplication) -> XCUIElement {
+        if app.collectionViews.firstMatch.exists { return app.collectionViews.firstMatch }
+        return app.scrollViews.firstMatch
+    }
+
+    /// Settings is a long form. Swipe until `id` is actually on screen, not just in the tree.
+    @discardableResult
     private func scrollTo(_ app: XCUIApplication, id: String) -> XCUIElement {
-        let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+        let form = settingsForm(app)
         var found = app.descendants(matching: .any)[id]
-        if !found.waitForExistence(timeout: 6) {
-            for _ in 0..<10 {
+        if !found.waitForExistence(timeout: 4) || !found.isHittable {
+            for _ in 0..<16 {
                 form.swipeUp()
-                if app.descendants(matching: .any)[id].exists { break }
+                found = app.descendants(matching: .any)[id]
+                if found.exists, found.isHittable { break }
             }
         }
-        found = app.descendants(matching: .any)[id]
-        return found
+        return app.descendants(matching: .any)[id]
     }
 
     func testSettingsTypingDefaults() {
         let app = XCUIApplication()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
+        // Keep scrolling until the last Typing switch is on screen. On a tall Settings
+        // sheet, finding "Each sentence" can leave Punctuation and Big keys just below.
         let sentences = scrollTo(app, id: "settingsSpeakSentences")
         XCTAssertTrue(sentences.waitForExistence(timeout: 5), "Typing settings should include Each sentence")
+        let punctuation = scrollTo(app, id: "settingsSpeakPunctuation")
+        XCTAssertTrue(punctuation.waitForExistence(timeout: 5), "Typing settings should include Punctuation")
+        XCTAssertTrue(scrollTo(app, id: "settingsBigKeys").waitForExistence(timeout: 4), "Typing settings should include Big keys")
         XCTAssertTrue(app.descendants(matching: .any)["settingsSpeakLetters"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["settingsSpeakWords"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["settingsSpeakPunctuation"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["settingsBigKeys"].exists)
         // Sentence and big keys are on by default; the others are off.
         XCTAssertEqual(sentences.value as? String, "1")
         XCTAssertEqual(app.descendants(matching: .any)["settingsSpeakLetters"].value as? String, "0")
