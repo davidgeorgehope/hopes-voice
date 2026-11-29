@@ -54,6 +54,8 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var showPronounForms: Bool? = nil
     var showAdjectiveForms: Bool? = nil
     var verbFormLevel: WordForms.VerbLevel? = nil
+    /// Kid mode can use the Find a word box. Nil means off.
+    var childCanSearch: Bool? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -75,6 +77,7 @@ struct ProfileSettings: Equatable, Codable, Sendable {
         )
     }
     var resolvedVerbFormLevel: WordForms.VerbLevel { verbFormLevel ?? .more }
+    var childCanSearchEnabled: Bool { childCanSearch ?? false }
     /// When true, the board uses the custom touch path instead of a plain tap.
     var usesCustomTouch: Bool {
         resolvedHoldToSelectSeconds > 0 || selectsOnRelease || resolvedExtraAction == .doubleTap

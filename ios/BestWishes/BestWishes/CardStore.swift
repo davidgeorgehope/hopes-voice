@@ -66,6 +66,10 @@ final class CardStore {
     var quickPhrases = QuickPhrases.starters
     /// Caregiver search text. Filter is a view over `currentItems`; not persisted.
     var searchQuery: String = ""
+    /// Past search queries for this profile, newest first.
+    var recentSearches: [String] = []
+    /// Step-by-step "Guide me" walk to a search hit. Session only, not persisted.
+    var searchGuide: SearchGuide? = nil
     /// Active kid overlay. Board cards and PECS/MP3 cache are shared.
     private(set) var activeProfile: KidProfile
     /// Last `GET /v1/board` succeeded. Core POST bootstrap only runs after a live fetch.
@@ -249,6 +253,7 @@ final class CardStore {
         messageHistory = cache.loadMessageHistory(for: profile)
         storedHomeLayout = cache.loadHomeLayout(for: profile)
         quickPhrases = cache.loadQuickPhrases(for: profile)
+        recentSearches = cache.loadRecentSearches(for: profile)
         folderPath = clampedFolderPath(cache.loadFolderPath(for: profile))
         loadImportedBoardIfPresent()
         if hasImportedBoard {
@@ -300,6 +305,7 @@ final class CardStore {
         recentSlugs = Self.sanitizedRecents(cache.loadRecents(for: activeProfile))
         messageHistory = cache.loadMessageHistory(for: activeProfile)
         quickPhrases = cache.loadQuickPhrases(for: activeProfile)
+        recentSearches = cache.loadRecentSearches(for: activeProfile)
         strip.clear()
         banner = "Restored the backup from \(backup.createdAt.formatted(date: .abbreviated, time: .shortened))."
         return backup
@@ -323,6 +329,7 @@ final class CardStore {
         messageHistory = cache.loadMessageHistory(for: profile)
         storedHomeLayout = cache.loadHomeLayout(for: profile)
         quickPhrases = cache.loadQuickPhrases(for: profile)
+        recentSearches = cache.loadRecentSearches(for: profile)
         folderPath = clampedFolderPath(cache.loadFolderPath(for: profile))
         loadImportedBoardIfPresent()
         if hasImportedBoard {

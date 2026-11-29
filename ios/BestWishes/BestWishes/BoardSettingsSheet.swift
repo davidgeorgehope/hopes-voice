@@ -135,6 +135,13 @@ struct BoardSettingsSheet: View {
         )
     }
 
+    private var childSearchBinding: Binding<Bool> {
+        Binding(
+            get: { draft.childCanSearchEnabled },
+            set: { draft.childCanSearch = $0 ? true : nil }
+        )
+    }
+
     private var previewFormsBinding: Binding<Bool> {
         Binding(
             get: { draft.previewsWordForms },
@@ -326,6 +333,13 @@ struct BoardSettingsSheet: View {
                     }
                     .accessibilityIdentifier("settingsVerbFormLevel")
                     Text("Now is go, goes, going. Each step adds the next time: did, will, then gone.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Section("Search") {
+                    Toggle("Child can search", isOn: childSearchBinding)
+                        .accessibilityIdentifier("settingsChildCanSearch")
+                    Text("The Find a word box is always there in caregiver mode. Turn this on so a child can look a word up too.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

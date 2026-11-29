@@ -399,14 +399,19 @@ struct ContentView: View {
                 .accessibilityIdentifier("showMoreWords")
             }
             sentenceStrip
-            if !store.coreCards.isEmpty {
+            if !store.coreCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
                 coreRow
             }
-            if !store.recentCards.isEmpty {
+            if !store.recentCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
                 recentsRow
             }
             if mode.showsHiddenList && showingHidden {
                 hiddenList
+            } else if let guide = store.searchGuide, !guide.isFinished {
+                board
+                    .overlay(alignment: .top) {
+                        SearchGuideBanner(guide: guide, onCancel: { store.cancelGuide() })
+                    }
             } else {
                 board
             }
@@ -579,7 +584,7 @@ struct ContentView: View {
             if mode.showsAddChrome, !isSelecting {
                 addChrome
             }
-            if mode.showsSearchChrome, !isSelecting {
+            if showsSearchChrome {
                 searchChrome
             }
         }
@@ -742,6 +747,8 @@ struct ContentView: View {
     private var folderNav: some View {
         HStack(spacing: chrome.isCompact ? 6 : 10) {
             Button {
+                if store.advanceGuide(ifMatching: "folderHome") { return }
+                if store.isGuidingSearch { return }
                 store.goHome()
                 Task { await store.refresh() }
             } label: {
@@ -758,13 +765,14 @@ struct ContentView: View {
                         .stroke(Theme.cream.opacity(store.isAtRoot ? 0.28 : 0.75), lineWidth: 3)
                 )
             }
-            .disabled(store.isAtRoot)
-            .opacity(store.isAtRoot ? 0.45 : 1)
+            .disabled(store.isAtRoot && !store.isGuideHighlighted("folderHome"))
+            .opacity(store.isGuideDimmed("folderHome") ? 0.3 : (store.isAtRoot ? 0.45 : 1))
             .accessibilityIdentifier("folderHome")
             .accessibilityLabel("Home")
             .accessibilityHint("Returns to the first board")
 
             Button {
+                if store.isGuidingSearch { return }
                 store.goBack()
                 Task { await store.refresh() }
             } label: {
@@ -1018,7 +1026,18 @@ struct ContentView: View {
         .disabled(store.isAdding)
     }
 
-    /// Caregiver-only current-board filter. Separate from Add so a query cannot POST a card.
+    /// Caregiver search, or the child if the caregiver has turned that on.
+    private var showsSearchChrome: Bool {
+        !isSelecting && (mode.showsSearchChrome || store.settings.childCanSearchEnabled)
+    }
+
+    /// Results (or past searches) replace the board, so the core and recents rows step aside.
+    private var isShowingSearchResults: Bool {
+        showsSearchChrome && !store.isGuidingSearch
+            && (!store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || searchFieldFocused)
+    }
+
+    /// Find a word on any board or folder. Separate from Add so a query cannot POST a card.
     private var searchChrome: some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass")
@@ -1026,15 +1045,15 @@ struct ContentView: View {
                 .foregroundStyle(Theme.ink.opacity(0.5))
                 .accessibilityHidden(true)
 
-            TextField("search this board", text: searchQueryBinding)
+            TextField("Find a word", text: searchQueryBinding)
                 .font(.system(size: 28, weight: .bold, design: .rounded))
                 .foregroundStyle(Theme.ink)
                 .focused($searchFieldFocused)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
-                .onSubmit { searchFieldFocused = false }
-                .accessibilityLabel("Search this board")
+                .onSubmit { store.recordRecentSearch(); searchFieldFocused = false }
+                .accessibilityLabel("Find a word")
                 .accessibilityIdentifier("boardSearchField")
 
             if !store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1124,17 +1143,9 @@ struct ContentView: View {
                     emptyBoard
                         .padding(.top, 48)
                 }
-            } else if mode.showsSearchChrome && !store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                ScrollView {
-                    LazyVGrid(columns: chrome.gridItems, spacing: chrome.gridSpacing) {
-                        ForEach(store.filteredCurrentItems) { item in
-                            boardCell(item)
-                        }
-                    }
-                    .padding(.horizontal, chrome.gridPadding)
-                    .padding(.vertical, chrome.gridPadding + chrome.highlightStroke)
-                    .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
-                }
+            } else if isShowingSearchResults {
+                SearchResultsView(store: store)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if store.hasImportedBoard {
                 // Imported boards fill the remaining space with equal cells so a
                 // 4×6 page fits (including empty rows, which keeps short folders
@@ -1814,14 +1825,15 @@ struct ContentView: View {
                     image: store.image(for: card),
                     remoteURL: store.remoteImageURL(for: card),
                     revision: store.imageRevision[card.slug, default: 0],
-                    highlighted: store.lastSpokenSlug == card.slug,
+                    highlighted: store.lastSpokenSlug == card.slug || store.isGuideHighlighted(item.id),
                     backgroundColor: background,
                     borderColor: border,
                     fillHex: style.backgroundHex,
                     hasRecordedVoice: store.hasRecordedVoice(card.slug)
                 )
             }
-            .opacity(dimmed ? 0.45 : 1)
+            .opacity((dimmed || store.isGuideDimmed(item.id)) ? 0.45 : 1)
+            .allowsHitTesting(!store.isGuideDimmed(item.id))
             .touchSelectTarget(item.id)
             .optionalLongPress(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleWordHold(card) }
             .overlay(alignment: .topTrailing) {
@@ -1859,11 +1871,19 @@ struct ContentView: View {
                     fillHex: style.backgroundHex
                 )
             }
-            .opacity(dimmed ? 0.45 : 1)
+            .opacity((dimmed || store.isGuideDimmed(item.id)) ? 0.45 : 1)
+            .allowsHitTesting(!store.isGuideDimmed(item.id))
             .touchSelectTarget(item.id)
             .overlay(alignment: .topTrailing) {
                 if comingSoon { comingSoonBadge }
                 else if dimmed { hiddenBadge }
+            }
+            .overlay {
+                if store.isGuideHighlighted(item.id) {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Theme.coral, lineWidth: 5)
+                        .allowsHitTesting(false)
+                }
             }
             .overlay(alignment: .topLeading) {
                 if isSelecting, selectedIDs.contains(item.id) { selectedBadge }
@@ -2114,6 +2134,12 @@ struct ContentView: View {
     }
 
     private func handleBoardTap(_ item: BoardItem, at coord: GridCoord?) {
+        if store.isGuidingSearch {
+            if store.advanceGuide(ifMatching: item.id), case .folder = item {
+                Task { await store.refresh() }
+            }
+            return
+        }
         if !mode.isEditing, store.isComingSoon(item.id) { return }
         if mode.isEditing {
             if isSelecting {
@@ -2427,6 +2453,8 @@ struct ContentView: View {
         if args.contains("-TapSlugs") || args.contains("-TapRecent") {
             Task { await runRecentsLaunchHooks() }
         }
+        if args.contains("-SeedSearchTree") { store.seedSearchTreeForTests() }
+        if args.contains("-ChildSearch") { store.setChildCanSearch(true) }
         if let idx = args.firstIndex(of: "-SearchQuery"), args.indices.contains(idx + 1) {
             let query = args[idx + 1]
             Task { await runSearchLaunchHooks(query: query) }
