@@ -22,6 +22,8 @@ data class BoardUiState(
     val source: BoardSource = BoardSource.FIXTURE,
     val error: String? = null,
     val lastSpoken: String? = null,
+    /** Absolute paths of cached button pictures, keyed by the original slug. */
+    val imagePaths: Map<String, String> = emptyMap(),
 ) {
     val isHome: Boolean get() = folderId == null
     val spokenSentence: String get() = strip.spokenSentence

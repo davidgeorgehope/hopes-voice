@@ -11,6 +11,9 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Board fetch (`GET /v1/board` and `GET /v1/board?folder_id=`)
 - [x] Grid + message-bar shell (documented in [`ANDROID.md`](ANDROID.md))
 - [x] Bundled fixture fallback when the API is unreachable
+- [x] Persist the last API board and restore it offline on cold start (before the fixture)
+- [x] Disk cache for button pictures, with a letter placeholder when none is saved
+- [x] PECS-style card framing (white paper, ink rim, picture above a dark label, large hit targets)
 - [x] Android CI: unit tests + debug APK (`.github/workflows/android.yml`)
 
 ## Communication

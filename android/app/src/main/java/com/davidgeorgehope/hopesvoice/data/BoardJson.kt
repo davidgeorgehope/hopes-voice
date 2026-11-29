@@ -31,6 +31,31 @@ object BoardJson {
     fun decodeItem(text: String): BoardPayloadItem =
         decodeItem(json.parseToJsonElement(text).jsonObject)
 
+    fun encodeBoard(board: BoardResponse): String {
+        val items = JsonArray(board.items.map { encodeItem(it) })
+        val contents = buildMap<String, JsonElement> {
+            put("items", items)
+            put("folder_id", board.folderId?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("count", JsonPrimitive(board.count))
+        }
+        return JsonObject(contents).toString()
+    }
+
+    fun encodeItem(item: BoardPayloadItem): JsonObject {
+        val contents = buildMap<String, JsonElement> {
+            put("kind", JsonPrimitive(if (item.kind == BoardItemKind.FOLDER) "folder" else "word"))
+            put("slug", JsonPrimitive(item.slug))
+            put("word", JsonPrimitive(item.word))
+            put("image_url", JsonPrimitive(item.imageUrl))
+            item.audioUrl?.let { put("audio_url", JsonPrimitive(it)) }
+            put("folder_id", item.folderId?.let { JsonPrimitive(it) } ?: JsonNull)
+            item.children?.let { put("children", JsonArray(it.map { c -> JsonPrimitive(c) })) }
+            item.name?.let { put("name", JsonPrimitive(it)) }
+            item.createdAt?.let { put("created_at", JsonPrimitive(it)) }
+        }
+        return JsonObject(contents)
+    }
+
     internal fun decodeItem(raw: JsonObject): BoardPayloadItem {
         val container = unwrap(raw)
         val kind = when (container.stringOrNull("kind")?.lowercase()) {

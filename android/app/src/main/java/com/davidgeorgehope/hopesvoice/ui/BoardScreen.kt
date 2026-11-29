@@ -48,6 +48,7 @@ import com.davidgeorgehope.hopesvoice.ui.theme.Cream
 import com.davidgeorgehope.hopesvoice.ui.theme.FolderFill
 import com.davidgeorgehope.hopesvoice.ui.theme.Ink
 import com.davidgeorgehope.hopesvoice.ui.theme.Outline
+import com.davidgeorgehope.hopesvoice.ui.theme.Paper
 import com.davidgeorgehope.hopesvoice.ui.theme.SpeakGreen
 import com.davidgeorgehope.hopesvoice.ui.theme.Tile
 
@@ -86,13 +87,20 @@ fun BoardScreen(
                 .padding(bottom = 4.dp)
                 .testTag("boardTitle"),
         )
-        if (state.source == BoardSource.FIXTURE) {
-            Text(
+        when (state.source) {
+            BoardSource.FIXTURE -> Text(
                 text = "Using the built-in starter board (offline or the server did not answer).",
                 style = MaterialTheme.typography.bodySmall,
                 color = Ink.copy(alpha = 0.7f),
                 modifier = Modifier.testTag("fixtureBanner"),
             )
+            BoardSource.CACHE -> Text(
+                text = "Showing the last board saved on this device (offline).",
+                style = MaterialTheme.typography.bodySmall,
+                color = Ink.copy(alpha = 0.7f),
+                modifier = Modifier.testTag("cacheBanner"),
+            )
+            BoardSource.API -> Unit
         }
         MessageBarRow(
             state = state,
@@ -119,6 +127,7 @@ fun BoardScreen(
             BoardGrid(
                 items = state.items,
                 isHome = state.isHome,
+                imagePaths = state.imagePaths,
                 onTapItem = onTapItem,
                 modifier = Modifier
                     .weight(1f)
@@ -176,18 +185,30 @@ private fun MessageBarRow(
                 )
             } else {
                 state.strip.chips.forEach { chip ->
-                    Text(
-                        text = chip.spokenText,
+                    Column(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Cream)
-                            .border(1.dp, Outline, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .background(Paper)
+                            .border(2.dp, Outline, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                             .testTag("chip-${chip.id}"),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Ink,
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val chipPath = state.imagePaths[chip.card.slug]
+                        if (chipPath != null) {
+                            CachedPecsImage(
+                                path = chipPath,
+                                label = chip.spokenText,
+                                modifier = Modifier.height(28.dp).width(28.dp),
+                            )
+                        }
+                        Text(
+                            text = chip.spokenText,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Ink,
+                        )
+                    }
                 }
             }
         }
@@ -216,6 +237,7 @@ private fun BarButton(label: String, color: androidx.compose.ui.graphics.Color, 
 private fun BoardGrid(
     items: List<BoardItem>,
     isHome: Boolean,
+    imagePaths: Map<String, String>,
     onTapItem: (BoardItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -234,8 +256,9 @@ private fun BoardGrid(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     row.forEach { item ->
-                        BoardTile(
+                        PecsBoardTile(
                             item = item,
+                            imagePath = imagePaths[item.slug],
                             onClick = { onTapItem(item) },
                             modifier = Modifier.weight(1f),
                         )
@@ -245,52 +268,6 @@ private fun BoardGrid(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun BoardTile(
-    item: BoardItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isFolder = item is BoardItem.Folder
-    val background = if (isFolder) FolderFill else Tile
-    val kind = if (isFolder) "Folder" else "Word"
-    Box(
-        modifier = modifier
-            .aspectRatio(1f, matchHeightConstraintsFirst = false)
-            .heightIn(min = 72.dp)
-            .clip(RoundedCornerShape(if (isFolder) 10.dp else 14.dp))
-            .background(background)
-            .border(2.dp, Outline, RoundedCornerShape(if (isFolder) 10.dp else 14.dp))
-            .clickable(onClick = onClick)
-            .padding(6.dp)
-            .testTag("tile-${item.slug}")
-            .semantics { contentDescription = "$kind ${item.displayName}" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (isFolder) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.45f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                        .background(Outline.copy(alpha = 0.35f)),
-                )
-                Spacer(Modifier.height(4.dp))
-            }
-            Text(
-                text = item.displayName,
-                color = Ink,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
