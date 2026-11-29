@@ -193,6 +193,26 @@ struct BoardSettingsSheet: View {
         )
     }
 
+    private var speakLettersBinding: Binding<Bool> {
+        Binding(get: { draft.speaksTypedLetters }, set: { draft.speakTypedLetters = $0 })
+    }
+
+    private var speakWordsBinding: Binding<Bool> {
+        Binding(get: { draft.speaksTypedWords }, set: { draft.speakTypedWords = $0 })
+    }
+
+    private var speakSentencesBinding: Binding<Bool> {
+        Binding(get: { draft.speaksTypedSentences }, set: { draft.speakTypedSentences = $0 })
+    }
+
+    private var speakPunctuationBinding: Binding<Bool> {
+        Binding(get: { draft.speaksTypedPunctuation }, set: { draft.speakTypedPunctuation = $0 })
+    }
+
+    private var bigKeysBinding: Binding<Bool> {
+        Binding(get: { draft.usesBigKeyboardKeys }, set: { draft.bigKeyboardKeys = $0 })
+    }
+
     private var previewFormsBinding: Binding<Bool> {
         Binding(
             get: { draft.previewsWordForms },
@@ -436,6 +456,39 @@ struct BoardSettingsSheet: View {
         }
     }
 
+    @ViewBuilder private var settingsTyping: some View {
+        Section("Typing") {
+            Text("Speak as I type")
+                .font(.headline)
+                .accessibilityIdentifier("settingsTypingHeader")
+            Toggle("Each letter", isOn: speakLettersBinding)
+                .accessibilityIdentifier("settingsSpeakLetters")
+            Text("Says c, then a, then t.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Toggle("Each word", isOn: speakWordsBinding)
+                .accessibilityIdentifier("settingsSpeakWords")
+            Text("Says cat when you type a space.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Toggle("Each sentence", isOn: speakSentencesBinding)
+                .accessibilityIdentifier("settingsSpeakSentences")
+            Text("Says “The cat sat.” when you type a period. On by default.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Toggle("Punctuation", isOn: speakPunctuationBinding)
+                .accessibilityIdentifier("settingsSpeakPunctuation")
+            Text("Says “period” or “question mark” when you type it.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Toggle("Big keys", isOn: bigKeysBinding)
+                .accessibilityIdentifier("settingsBigKeys")
+            Text("Large letter tiles, easy to press. On by default.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     @ViewBuilder private var settingsTouchAndWords: some View {
                 Section("Touch") {
                     Picker("Ignore repeated taps", selection: ignoreRepeatBinding) {
@@ -611,6 +664,7 @@ struct BoardSettingsSheet: View {
                 settingsButtons
                 settingsProfileBoard
                 settingsPages
+                settingsTyping
                 settingsTouchAndWords
                 settingsVoiceAndData
             }

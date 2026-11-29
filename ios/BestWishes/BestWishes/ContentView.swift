@@ -2519,6 +2519,21 @@ struct ContentView: View {
            let rows = Int(args[idx + 1]) {
             forceRowsPerPage = max(rows, 1)
         }
+        func hookFlag(_ name: String) -> Bool? {
+            guard let idx = args.firstIndex(of: name), args.indices.contains(idx + 1) else {
+                return args.contains(name) ? true : nil
+            }
+            switch args[idx + 1].lowercased() {
+            case "0", "false", "off", "no": return false
+            case "1", "true", "on", "yes": return true
+            default: return true
+            }
+        }
+        if let on = hookFlag("-SpeakLetters") { store.settings.speakTypedLetters = on }
+        if let on = hookFlag("-SpeakWords") { store.settings.speakTypedWords = on }
+        if let on = hookFlag("-SpeakSentences") { store.settings.speakTypedSentences = on }
+        if let on = hookFlag("-SpeakPunctuation") { store.settings.speakTypedPunctuation = on }
+        if let on = hookFlag("-BigKeys") { store.settings.bigKeyboardKeys = on }
         if args.contains("-OpenHistory") { showingHistory = true }
         if args.contains("-OpenProfiles") { showingProfiles = true }
         if args.contains("-AddProfile") { _ = profiles.addProfile() }
