@@ -34,6 +34,7 @@ final class CardStore {
     var importAddToMessage: [String: Bool] = [:]
     /// Spoken slugs, most-recent-first, unique, capped at `recentsLimit`.
     private(set) var recentSlugs: [String] = []
+    private(set) var messageHistory: [MessageHistoryItem] = []
     /// Folder ids from root to the open board. Empty means the root board.
     var folderPath: [String] = []
     var isLoading = false
@@ -245,6 +246,7 @@ final class CardStore {
         messageBar = cache.loadMessageBarSettings(for: profile)
         settings = cache.loadProfileSettings(for: profile)
         recentSlugs = Self.sanitizedRecents(cache.loadRecents(for: profile))
+        messageHistory = cache.loadMessageHistory(for: profile)
         storedHomeLayout = cache.loadHomeLayout(for: profile)
         quickPhrases = cache.loadQuickPhrases(for: profile)
         folderPath = clampedFolderPath(cache.loadFolderPath(for: profile))
@@ -268,6 +270,7 @@ final class CardStore {
         styleOverlays = cache.loadStyleOverlays(for: activeProfile)
         followUps = cache.loadFollowUps(for: activeProfile)
         folderPath = clampedFolderPath(folderPath)
+        messageHistory = cache.loadMessageHistory(for: activeProfile)
     }
 
     /// Replace this device's boards, edits, on-device pictures, and settings (every profile)
@@ -295,6 +298,7 @@ final class CardStore {
         messageBar = hasImportedBoard ? settings.messageBar : cache.loadMessageBarSettings(for: activeProfile)
         applyVoiceSettings()
         recentSlugs = Self.sanitizedRecents(cache.loadRecents(for: activeProfile))
+        messageHistory = cache.loadMessageHistory(for: activeProfile)
         quickPhrases = cache.loadQuickPhrases(for: activeProfile)
         strip.clear()
         banner = "Restored the backup from \(backup.createdAt.formatted(date: .abbreviated, time: .shortened))."
@@ -316,6 +320,7 @@ final class CardStore {
         messageBar = cache.loadMessageBarSettings(for: profile)
         settings = cache.loadProfileSettings(for: profile)
         recentSlugs = Self.sanitizedRecents(cache.loadRecents(for: profile))
+        messageHistory = cache.loadMessageHistory(for: profile)
         storedHomeLayout = cache.loadHomeLayout(for: profile)
         quickPhrases = cache.loadQuickPhrases(for: profile)
         folderPath = clampedFolderPath(cache.loadFolderPath(for: profile))
@@ -572,6 +577,7 @@ final class CardStore {
     func speakPhrase(_ phrase: String) {
         onInteraction?()
         player.speakText(phrase)
+        recordSpokenMessage(parts: [MessageHistoryItem.Part(slug: Self.phraseSlugPrefix + phrase.lowercased(), text: phrase)])
     }
 
     /// Phrases page: put the whole sentence on the message bar as one chip.
@@ -885,6 +891,7 @@ final class CardStore {
         let texts = strip.chips.map { $0.text ?? speakText(for: $0.card) }
         player.speakSequence(strip.cards, spokenTexts: texts, cache: cache, api: api)
         recordSpoken(slugs: strip.cards.map(\.slug).filter { !Self.isTextChip($0) })
+        recordSpokenMessage(from: strip.chips)
         if messageBar.clearAfterSpeak {
             clearStrip()
         }
@@ -1184,6 +1191,97 @@ final class CardStore {
         }
         recentSlugs = Self.sanitizedRecents(next)
         persistRecents()
+    }
+
+    func recordSpokenMessage(from chips: [SentenceChip]) {
+        let parts = chips.map { MessageHistoryItem.Part(slug: $0.card.slug, text: chipLabel($0)) }
+            .filter { !$0.text.isEmpty }
+        recordSpokenMessage(parts: parts)
+    }
+
+    func recordSpokenMessage(parts: [MessageHistoryItem.Part]) {
+        guard settings.keepsMessageHistory, !parts.isEmpty else { return }
+        var next = messageHistory
+        next.insert(MessageHistoryItem(parts: parts), at: 0)
+        messageHistory = MessageHistory.sanitized(next)
+        persistMessageHistory()
+    }
+
+    func clearMessageHistory() {
+        messageHistory = []
+        persistMessageHistory()
+    }
+
+    private func persistMessageHistory() {
+        cache.saveMessageHistory(messageHistory, for: activeProfile)
+    }
+
+    /// Put a history row back on the message bar, and say it if `speak` is true.
+    func replayHistory(_ item: MessageHistoryItem, speak: Bool) {
+        onInteraction?()
+        strip.clear()
+        for part in item.parts where !part.text.isEmpty {
+            if let card = cards.first(where: { $0.slug == part.slug }) {
+                let base = displayLabel(for: card)
+                strip.append(card, text: part.text == base ? nil : part.text)
+            } else {
+                let slug = part.slug.isEmpty ? Self.typedSlugPrefix + part.text.lowercased() : part.slug
+                strip.append(Card(word: part.text, slug: slug, imageURL: "", audioURL: ""), text: part.text)
+            }
+        }
+        if speak, !strip.isEmpty {
+            lastSpokenSlug = strip.cards.first?.slug
+            let texts = strip.chips.map { $0.text ?? speakText(for: $0.card) }
+            player.speakSequence(strip.cards, spokenTexts: texts, cache: cache, api: api)
+            recordSpoken(slugs: strip.cards.map(\.slug).filter { !Self.isTextChip($0) })
+            recordSpokenMessage(from: strip.chips)
+        }
+    }
+
+    /// Picture for a history chip: the button if we still have it, else a word in the phrase.
+    func historyPictureCard(for part: MessageHistoryItem.Part) -> Card? {
+        if let card = cards.first(where: { $0.slug == part.slug }), !card.imageURL.isEmpty || image(for: card) != nil {
+            return card
+        }
+        if let card = cards.first(where: { $0.slug == part.slug }) { return card }
+        return pictureCards(forPhrase: part.text).first
+    }
+
+    /// Add each word that is not already a button. Existing cards are left alone, so we
+    /// do not pay for a new picture of a word the board already has.
+    @discardableResult
+    func addMissingHistoryWords(_ item: MessageHistoryItem) async -> [Card] {
+        var added: [Card] = []
+        for part in item.parts {
+            let text = part.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            if cards.contains(where: { displayLabel(for: $0).caseInsensitiveCompare(text) == .orderedSame }) {
+                continue
+            }
+            if let card = await addWord(text) { added.append(card) }
+        }
+        return added
+    }
+
+    /// Test hook: a Today row so History UI can open with a known sentence.
+    func seedMessageHistoryForTests(textWords: [String] = ["I", "want", "more"], spokenAt: Date = Date()) {
+        let parts: [MessageHistoryItem.Part] = textWords.map { word in
+            if let card = cards.first(where: { displayLabel(for: $0).caseInsensitiveCompare(word) == .orderedSame }) {
+                return .init(slug: card.slug, text: displayLabel(for: card))
+            }
+            return .init(slug: Self.typedSlugPrefix + word.lowercased(), text: word)
+        }
+        var next = messageHistory.filter { $0.id.uuidString != "00000000-0000-0000-0000-000000000001" }
+        next.insert(
+            MessageHistoryItem(
+                id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+                spokenAt: spokenAt,
+                parts: parts
+            ),
+            at: 0
+        )
+        messageHistory = MessageHistory.sanitized(next)
+        persistMessageHistory()
     }
 
     func persistFolderPath() {

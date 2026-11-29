@@ -15,6 +15,7 @@ struct BoardSettingsSheet: View {
     @State private var draft: ProfileSettings
     @State private var profileName: String
     @State private var confirmClear = false
+    @State private var confirmClearHistory = false
     @State private var backupDocument: BackupFileDocument?
     @State private var showingBackupExporter = false
     @State private var showingBackupImporter = false
@@ -115,6 +116,22 @@ struct BoardSettingsSheet: View {
         Binding(
             get: { draft.selectOnRelease ?? false },
             set: { draft.selectOnRelease = $0 ? true : nil }
+        )
+    }
+
+    private var keepHistoryBinding: Binding<Bool> {
+        Binding(
+            get: { draft.keepMessageHistory ?? true },
+            set: { draft.keepMessageHistory = $0 ? nil : false
+                if !$0 { draft.syncMessageHistory = nil }
+            }
+        )
+    }
+
+    private var syncHistoryBinding: Binding<Bool> {
+        Binding(
+            get: { draft.syncMessageHistory ?? false },
+            set: { draft.syncMessageHistory = $0 ? true : nil }
         )
     }
 
@@ -311,6 +328,19 @@ struct BoardSettingsSheet: View {
                         profileName: profiles?.displayName(for: store.activeProfile) ?? store.activeProfile.displayName
                     )
                 }
+                Section("History") {
+                    Toggle("Keep a history of spoken messages", isOn: keepHistoryBinding)
+                        .accessibilityIdentifier("settingsKeepHistory")
+                    Toggle("Include history when this iPad syncs", isOn: syncHistoryBinding)
+                        .disabled(!(draft.keepMessageHistory ?? true))
+                        .accessibilityIdentifier("settingsSyncHistory")
+                    Button("Clear history", role: .destructive) { confirmClearHistory = true }
+                        .disabled(store.messageHistory.isEmpty)
+                        .accessibilityIdentifier("settingsClearHistory")
+                    Text("History stays on this iPad, and in a backup you save. Turn on sync only if you want the same list on the family's other devices.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Section("Backup") {
                     Button("Save a backup of everything…") {
                         do {
@@ -414,6 +444,13 @@ struct BoardSettingsSheet: View {
                 Button("OK", role: .cancel) { backupMessage = nil }
             } message: {
                 Text(backupMessage ?? "")
+            }
+            .alert("Clear all history?", isPresented: $confirmClearHistory) {
+                Button("Clear", role: .destructive) { store.clearMessageHistory() }
+                    .accessibilityIdentifier("settingsClearHistoryConfirm")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This removes the list of spoken messages on this profile. Phrases and buttons already saved stay.")
             }
             .alert("Remove the imported board?", isPresented: $confirmClear) {
                 Button("Remove", role: .destructive) {

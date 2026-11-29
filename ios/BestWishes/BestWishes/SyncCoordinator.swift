@@ -231,6 +231,7 @@ final class SyncCoordinator {
                 store.applyImportedDocument(document, raw: raw, bundle: nil)
             }
             SyncPlanner.writeOverlays(plan.final.overlays, cache: cache, profile: profile)
+            SyncPlanner.writeHistory(plan.final.history, cache: cache, profile: profile)
         }
         store.reloadOverlaysFromDisk()
         plan.changedImageSlugs.forEach(store.bumpImage)
