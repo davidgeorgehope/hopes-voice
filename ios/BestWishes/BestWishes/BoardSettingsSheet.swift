@@ -179,6 +179,20 @@ struct BoardSettingsSheet: View {
         )
     }
 
+    private var pageButtonsBinding: Binding<Bool> {
+        Binding(
+            get: { draft.showsPageButtons },
+            set: { draft.showPageButtons = $0 }
+        )
+    }
+
+    private var scrollByPageBinding: Binding<Bool> {
+        Binding(
+            get: { draft.scrollsByPage },
+            set: { draft.scrollByPage = $0 }
+        )
+    }
+
     private var previewFormsBinding: Binding<Bool> {
         Binding(
             get: { draft.previewsWordForms },
@@ -407,6 +421,21 @@ struct BoardSettingsSheet: View {
                 }
     }
 
+    @ViewBuilder private var settingsPages: some View {
+        Section("Pages") {
+            Toggle("Page buttons", isOn: pageButtonsBinding)
+                .accessibilityIdentifier("settingsPageButtons")
+            Text("Previous and Next sit in the same two corners, with the page number in the middle. Off by default.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Toggle("Scroll by page", isOn: scrollByPageBinding)
+                .accessibilityIdentifier("settingsScrollByPage")
+            Text("A swipe moves one whole page, so a row is never cut off. Leave this on unless a child needs free scrolling.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     @ViewBuilder private var settingsTouchAndWords: some View {
                 Section("Touch") {
                     Picker("Ignore repeated taps", selection: ignoreRepeatBinding) {
@@ -581,6 +610,7 @@ struct BoardSettingsSheet: View {
                 settingsKidMode
                 settingsButtons
                 settingsProfileBoard
+                settingsPages
                 settingsTouchAndWords
                 settingsVoiceAndData
             }

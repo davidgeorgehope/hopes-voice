@@ -71,8 +71,11 @@
 		A1000000000000000000000D /* CaregiverMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000F /* CaregiverMode.swift */; };
 		C1A68E01CA5E61F1E0000001 /* CaregiverPIN.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000001 /* CaregiverPIN.swift */; };
 		C1A68E01CA5E61F1E0000002 /* CaregiverPINPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000002 /* CaregiverPINPad.swift */; };
+		C1A68E01CA5E61F1E0000005 /* BoardPaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000005 /* BoardPaging.swift */; };
+		C1A68E01CA5E61F1E0000006 /* BoardPageButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000006 /* BoardPageButtons.swift */; };
 		A1000000000000000000000E /* CaregiverModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* CaregiverModeTests.swift */; };
 		C1A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */; };
+		C1A68E01CA5E61F1E0000007 /* BoardPagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000007 /* BoardPagingTests.swift */; };
 		A1000000000000000000000F /* BoardGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* BoardGrouping.swift */; };
 		A10000000000000000000011 /* FolderNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* FolderNavigationTests.swift */; };
 		A10000000000000000000012 /* EditBoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* EditBoardTests.swift */; };
@@ -122,6 +125,7 @@
 		C1351049F270FC0CF6A0EADD /* ProfilesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2351049F270FC0CF6A0EADD /* ProfilesUITests.swift */; };
 		C1B2DA474862262D950A8131 /* ButtonDisplayUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B2DA474862262D950A8131 /* ButtonDisplayUITests.swift */; };
 		C1A68E01CA5E61F1E0000004 /* CaregiverPINUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000004 /* CaregiverPINUITests.swift */; };
+		C1A68E01CA5E61F1E0000008 /* BoardPagingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000008 /* BoardPagingUITests.swift */; };
 		C1A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */; };
 		C1B113A980D73C38D0FB264E /* BackupUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B113A980D73C38D0FB264E /* BackupUITests.swift */; };
 		C118C7A4E6461E6049241E4C /* HideShowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C218C7A4E6461E6049241E4C /* HideShowUITests.swift */; };
@@ -231,8 +235,11 @@
 		A2000000000000000000000F /* CaregiverMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverMode.swift; sourceTree = "<group>"; };
 		C2A68E01CA5E61F1E0000001 /* CaregiverPIN.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverPIN.swift; sourceTree = "<group>"; };
 		C2A68E01CA5E61F1E0000002 /* CaregiverPINPad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverPINPad.swift; sourceTree = "<group>"; };
+		C2A68E01CA5E61F1E0000005 /* BoardPaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPaging.swift; sourceTree = "<group>"; };
+		C2A68E01CA5E61F1E0000006 /* BoardPageButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPageButtons.swift; sourceTree = "<group>"; };
 		A20000000000000000000010 /* CaregiverModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverModeTests.swift; sourceTree = "<group>"; };
 		C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverPINTests.swift; sourceTree = "<group>"; };
+		C2A68E01CA5E61F1E0000007 /* BoardPagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPagingTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000011 /* BoardGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGrouping.swift; sourceTree = "<group>"; };
 		A20000000000000000000012 /* FolderNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderNavigationTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000013 /* EditBoardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditBoardTests.swift; sourceTree = "<group>"; };
@@ -282,6 +289,7 @@
 		C2351049F270FC0CF6A0EADD /* ProfilesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfilesUITests.swift; sourceTree = "<group>"; };
 		C2B2DA474862262D950A8131 /* ButtonDisplayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonDisplayUITests.swift; sourceTree = "<group>"; };
 		C2A68E01CA5E61F1E0000004 /* CaregiverPINUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverPINUITests.swift; sourceTree = "<group>"; };
+		C2A68E01CA5E61F1E0000008 /* BoardPagingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPagingUITests.swift; sourceTree = "<group>"; };
 		C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedSearchUITests.swift; sourceTree = "<group>"; };
 		C2B113A980D73C38D0FB264E /* BackupUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupUITests.swift; sourceTree = "<group>"; };
 		C218C7A4E6461E6049241E4C /* HideShowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HideShowUITests.swift; sourceTree = "<group>"; };
@@ -398,6 +406,8 @@
 				A2000000000000000000000F /* CaregiverMode.swift */,
 				C2A68E01CA5E61F1E0000001 /* CaregiverPIN.swift */,
 				C2A68E01CA5E61F1E0000002 /* CaregiverPINPad.swift */,
+				C2A68E01CA5E61F1E0000005 /* BoardPaging.swift */,
+				C2A68E01CA5E61F1E0000006 /* BoardPageButtons.swift */,
 				A20000000000000000000011 /* BoardGrouping.swift */,
 				A20000000000000000000015 /* GridLayout.swift */,
 				A20000000000000000000018 /* CoreVocabulary.swift */,
@@ -447,6 +457,7 @@
 				A20000000000000000000037 /* BoardImportTests.swift */,
 				A20000000000000000000010 /* CaregiverModeTests.swift */,
 				C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */,
+				C2A68E01CA5E61F1E0000007 /* BoardPagingTests.swift */,
 				A20000000000000000000012 /* FolderNavigationTests.swift */,
 				A20000000000000000000013 /* EditBoardTests.swift */,
 				A20000000000000000000014 /* OfflineBoardTests.swift */,
@@ -500,6 +511,7 @@
 				C2351049F270FC0CF6A0EADD /* ProfilesUITests.swift */,
 				C2B2DA474862262D950A8131 /* ButtonDisplayUITests.swift */,
 				C2A68E01CA5E61F1E0000004 /* CaregiverPINUITests.swift */,
+				C2A68E01CA5E61F1E0000008 /* BoardPagingUITests.swift */,
 				C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */,
 				C2B113A980D73C38D0FB264E /* BackupUITests.swift */,
 				C218C7A4E6461E6049241E4C /* HideShowUITests.swift */,
@@ -700,6 +712,8 @@
 				A1000000000000000000000D /* CaregiverMode.swift in Sources */,
 				C1A68E01CA5E61F1E0000001 /* CaregiverPIN.swift in Sources */,
 				C1A68E01CA5E61F1E0000002 /* CaregiverPINPad.swift in Sources */,
+				C1A68E01CA5E61F1E0000005 /* BoardPaging.swift in Sources */,
+				C1A68E01CA5E61F1E0000006 /* BoardPageButtons.swift in Sources */,
 				A1000000000000000000000F /* BoardGrouping.swift in Sources */,
 				A10000000000000000000014 /* GridLayout.swift in Sources */,
 				A10000000000000000000018 /* CoreVocabulary.swift in Sources */,
@@ -733,6 +747,7 @@
 				A10000000000000000000037 /* BoardImportTests.swift in Sources */,
 				A1000000000000000000000E /* CaregiverModeTests.swift in Sources */,
 				C1A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift in Sources */,
+				C1A68E01CA5E61F1E0000007 /* BoardPagingTests.swift in Sources */,
 				A10000000000000000000011 /* FolderNavigationTests.swift in Sources */,
 				A10000000000000000000012 /* EditBoardTests.swift in Sources */,
 				A10000000000000000000013 /* OfflineBoardTests.swift in Sources */,
@@ -782,6 +797,7 @@
 				C1351049F270FC0CF6A0EADD /* ProfilesUITests.swift in Sources */,
 				C1B2DA474862262D950A8131 /* ButtonDisplayUITests.swift in Sources */,
 				C1A68E01CA5E61F1E0000004 /* CaregiverPINUITests.swift in Sources */,
+				C1A68E01CA5E61F1E0000008 /* BoardPagingUITests.swift in Sources */,
 				C1A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift in Sources */,
 				C1B113A980D73C38D0FB264E /* BackupUITests.swift in Sources */,
 				C118C7A4E6461E6049241E4C /* HideShowUITests.swift in Sources */,
