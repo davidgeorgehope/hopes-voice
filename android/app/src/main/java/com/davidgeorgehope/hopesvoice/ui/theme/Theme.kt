@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 val Cream = Color(0xFFFFF8F0)
+val Paper = Color(0xFFFFFFFF)
 val Ink = Color(0xFF1A1A1A)
 val Tile = Color(0xFFFFFFF8)
 val FolderFill = Color(0xFFFFF3C4)

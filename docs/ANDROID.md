@@ -7,11 +7,11 @@ The product name, home-screen label, and user-facing copy are **Hope's Voice**. 
 ## What v0 does
 
 - Loads `GET /v1/board` (and `GET /v1/board?folder_id=`) from `https://hopesvoice.davidgeorgehope.com`.
-- If the server does not answer, opens a bundled public starter fixture (`android/app/src/main/assets/fixtures/`) so the board still works offline.
+- If the server does not answer, restores the last board saved on this device. If that snapshot is missing too, opens a bundled public starter fixture (`android/app/src/main/assets/fixtures/`).
 - Shows a message bar at the top with **Speak**, **Backspace**, and **Clear**. Tapping a word adds it to the bar and speaks it with the on-device voice. Tapping the bar speaks the sentence. Speak does not clear the bar by default, matching the iOS defaults.
 - Home is the 36 core words in rows of six (same words and order as iOS `CoreWords`), then the family's folders. A core word that already has a board button reuses that button.
 - Opening a folder shows its children. **Home** returns to the core-word grid. The sentence on the bar is kept.
-- Speech in v0 is on-device text-to-speech. Cached recorded voices and pictures come in a later pass.
+- Speech in v0 is on-device text-to-speech. Button pictures are fetched from `image_url`, stored on disk, and reused offline. A letter placeholder is shown when no picture is cached yet. Cached recorded voices come in a later pass.
 
 The apps never call an AI provider and never hold a key.
 
@@ -20,11 +20,11 @@ The apps never call an AI provider and never hold a key.
 Keep this shell stable so later parity work has a predictable place to land:
 
 1. Title (Hope's Voice on home, the folder name inside a folder).
-2. A quiet status line when the bundled fixture is in use.
+2. A quiet status line when the last saved board or the bundled fixture is in use.
 3. Message bar, then Speak / Backspace / Clear. These stay large enough for a finger.
 4. A Home control when a folder is open.
 5. The grid. Home is always six columns. Inside a folder the grid is four columns on a tablet-width screen and three on a phone, as a stand-in for the later per-board column setting.
-6. Folder tiles use a tab-like mark at the top and a cream-yellow fill so they are distinct from word tiles.
+6. Each button is a PECS-style card: white paper, a dark ink rim, the picture (or a letter placeholder) above a heavy dark label, and a large hit target. Folder tiles also have a tab mark at the top.
 
 See [`ANDROID_PARITY.md`](ANDROID_PARITY.md) for the feature checklist.
 
@@ -48,7 +48,7 @@ Install the debug APK on a device or emulator with `adb install -r app/build/out
 adb shell am start -n com.davidgeorgehope.hopesvoice/.MainActivity --es API_BASE_URL http://10.0.2.2:8080
 ```
 
-Unit tests cover board JSON, core words, message-bar behavior, folder navigation, and the API-or-fixture fallback. They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
+Unit tests cover board JSON, core words, message-bar behavior, folder navigation, the picture disk cache, and offline board persistence (saved API board, then fixture). They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
 
 An emulator image is not required to merge v0. When one is installed, a Pixel Tablet or similar API 34+ AVD is a good first target; cheap-tablet checks come later.
 

@@ -69,6 +69,12 @@ sealed class BoardItem {
         override val slug: String get() = folder.slug
         override val displayName: String get() = folder.name
     }
+
+    val imageUrl: String?
+        get() = when (this) {
+            is Word -> card.imageUrl
+            is Folder -> folder.imageUrl
+        }
 }
 
 /** CONTRACT `GET /v1/board` and `GET /v1/board?folder_id=`. */
@@ -80,6 +86,7 @@ data class BoardResponse(
 
 enum class BoardSource {
     API,
+    CACHE,
     FIXTURE,
 }
 

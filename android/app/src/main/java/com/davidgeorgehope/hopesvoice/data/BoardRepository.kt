@@ -62,11 +62,13 @@ class FixtureBoardRepository(
 }
 
 /**
- * Tries the live API first, then a bundled fixture so the board still opens offline.
+ * Tries the live API first, then the last board saved on this device, then
+ * a bundled public fixture so the board still opens on a cold start offline.
  */
 class FallbackBoardRepository(
     private val api: BoardRepository,
     private val fixture: BoardRepository,
+    private val store: AssetStore? = null,
 ) : BoardRepository {
     var lastSource: BoardSource = BoardSource.FIXTURE
         private set
@@ -74,11 +76,18 @@ class FallbackBoardRepository(
     override suspend fun fetchBoard(folderId: String?): BoardResponse {
         return try {
             val board = api.fetchBoard(folderId)
+            store?.saveBoard(board)
             lastSource = BoardSource.API
             board
         } catch (_: Exception) {
-            lastSource = BoardSource.FIXTURE
-            fixture.fetchBoard(folderId)
+            val cached = store?.loadBoard(folderId)
+            if (cached != null) {
+                lastSource = BoardSource.CACHE
+                cached
+            } else {
+                lastSource = BoardSource.FIXTURE
+                fixture.fetchBoard(folderId)
+            }
         }
     }
 }

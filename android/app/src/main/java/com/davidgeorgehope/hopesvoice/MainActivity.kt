@@ -17,7 +17,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var speaker: AndroidTtsSpeaker
 
     private val viewModel: BoardViewModel by viewModels {
-        BoardViewModel.Factory(baseUrl = baseUrl(), speaker = speaker)
+        BoardViewModel.Factory(
+            baseUrl = baseUrl(),
+            speaker = speaker,
+            cacheDir = filesDir.resolve("hopesvoice-cache"),
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
