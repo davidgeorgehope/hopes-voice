@@ -9,6 +9,7 @@ struct BoardSettingsSheet: View {
     var grid: GridLayout
     var sync: SyncCoordinator?
     var profiles: ProfileStore?
+    @Bindable var mode: CaregiverMode
     var onDismiss: () -> Void
     var onImport: () -> Void
 
@@ -23,12 +24,20 @@ struct BoardSettingsSheet: View {
     @State private var backupMessage: String?
     @State private var voiceChoices: [VoiceChoice] = []
     @State private var tryVoice = AVSpeechSynthesizer()
+    @State private var kidKeyboard: Bool
+    @State private var kidPhrases: Bool
+    @State private var kidHistorySearch: Bool
+    @State private var kidHome: Bool
+    @State private var kidSettingsAccess: Bool
+    @State private var autoLockMinutes: Int
+    @State private var pinPurpose: CaregiverPINChallenge?
 
     init(
         store: CardStore,
         grid: GridLayout,
         sync: SyncCoordinator? = nil,
         profiles: ProfileStore? = nil,
+        mode: CaregiverMode = CaregiverMode(),
         onDismiss: @escaping () -> Void,
         onImport: @escaping () -> Void
     ) {
@@ -36,10 +45,17 @@ struct BoardSettingsSheet: View {
         self.grid = grid
         self.sync = sync
         self.profiles = profiles
+        self.mode = mode
         self.onDismiss = onDismiss
         self.onImport = onImport
         _draft = State(initialValue: Self.initialDraft(store: store, grid: grid))
         _profileName = State(initialValue: Self.initialProfileName(store: store, profiles: profiles))
+        _kidKeyboard = State(initialValue: mode.kidShowsKeyboard)
+        _kidPhrases = State(initialValue: mode.kidShowsPhrases)
+        _kidHistorySearch = State(initialValue: mode.kidShowsHistorySearch)
+        _kidHome = State(initialValue: mode.kidShowsHome)
+        _kidSettingsAccess = State(initialValue: mode.kidShowsSettingsAccess)
+        _autoLockMinutes = State(initialValue: mode.autoLockMinutes)
     }
 
     /// Settings the sheet shows. A default board edits the live grid. An import edits the viewport.
@@ -200,6 +216,56 @@ struct BoardSettingsSheet: View {
         )
     }
 
+
+    @ViewBuilder private var settingsKidMode: some View {
+        Section("Kid mode shows") {
+            Text("When a child is using the board, choose which extra buttons they see. Everything off leaves only the board and the message bar.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Toggle("Keyboard", isOn: $kidKeyboard)
+                .accessibilityIdentifier("settingsKidKeyboard")
+            Toggle("Phrases", isOn: $kidPhrases)
+                .accessibilityIdentifier("settingsKidPhrases")
+            Toggle("History and Search", isOn: $kidHistorySearch)
+                .accessibilityIdentifier("settingsKidHistorySearch")
+            Toggle("Home button", isOn: $kidHome)
+                .accessibilityIdentifier("settingsKidHome")
+            Toggle("Settings access", isOn: $kidSettingsAccess)
+                .accessibilityIdentifier("settingsKidSettingsAccess")
+            Text("Settings access is the Edit button a grown-up holds. The title can still be held if this is off.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        Section("Caregiver PIN") {
+            if mode.hasPIN {
+                Button("Change PIN") { pinPurpose = .change }
+                    .accessibilityIdentifier("settingsChangePIN")
+                Button("Remove PIN", role: .destructive) { pinPurpose = .remove }
+                    .accessibilityIdentifier("settingsRemovePIN")
+                Text("A 4-digit PIN is asked when opening caregiver tools.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Button("Add a PIN") { pinPurpose = .create }
+                    .accessibilityIdentifier("settingsAddPIN")
+                Text("Optional. A 4-digit PIN stops a child who finds the hold-to-edit button.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Picker("Return to kid mode", selection: $autoLockMinutes) {
+                Text("Off").tag(0)
+                Text("After 1 minute").tag(1)
+                Text("After 2 minutes").tag(2)
+                Text("After 5 minutes").tag(5)
+                Text("After 10 minutes").tag(10)
+                Text("After 15 minutes").tag(15)
+            }
+            Text("After this long with no touches, the board goes back to kid mode.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("settingsAutoLock")
+        }
+    }
 
     @ViewBuilder private var settingsProfileBoard: some View {
                 Section("Profile") {
@@ -512,6 +578,7 @@ struct BoardSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                settingsKidMode
                 settingsButtons
                 settingsProfileBoard
                 settingsTouchAndWords
@@ -519,6 +586,11 @@ struct BoardSettingsSheet: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $pinPurpose) { purpose in
+                CaregiverPINPad(mode: mode, purpose: purpose) { _ in
+                    pinPurpose = nil
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", action: onDismiss)
@@ -533,6 +605,12 @@ struct BoardSettingsSheet: View {
                             profiles: profiles,
                             displayName: profileName
                         )
+                        mode.kidShowsKeyboard = kidKeyboard
+                        mode.kidShowsPhrases = kidPhrases
+                        mode.kidShowsHistorySearch = kidHistorySearch
+                        mode.kidShowsHome = kidHome
+                        mode.kidShowsSettingsAccess = kidSettingsAccess
+                        mode.autoLockMinutes = autoLockMinutes
                         onDismiss()
                     }
                     .accessibilityIdentifier("settingsSave")

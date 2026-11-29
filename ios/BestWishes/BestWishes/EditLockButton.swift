@@ -8,6 +8,7 @@ struct EditLockButton: View {
     @Bindable var mode: CaregiverMode
     var isCompact: Bool = false
     var onLock: () -> Void = {}
+    var onRequestUnlock: (() -> Void)? = nil
 
     var body: some View {
         if mode.showsEditChrome {
@@ -58,8 +59,14 @@ struct EditLockButton: View {
 
     private func unlock() {
         isPressing = false
-        mode.unlockAndEdit()
-        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        if let onRequestUnlock {
+            onRequestUnlock()
+        } else {
+            _ = mode.requestUnlock(enterEdit: true)
+        }
+        if mode.isCaregiver {
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        }
     }
 
     private func label(
