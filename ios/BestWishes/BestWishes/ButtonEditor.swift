@@ -8,6 +8,8 @@ enum ButtonImageChoice: Equatable {
     case photo(UIImage)
     /// A picture we already have, found with Find picture.
     case library(slug: String, image: UIImage)
+    /// A previous generated picture already paid for, picked from history.
+    case history(revision: Int, image: UIImage)
 }
 
 /// Caregiver draft for a new or existing board button. Saved in one shot from the sheet.
@@ -70,10 +72,12 @@ struct ButtonEditorSheet: View {
     var onCancel: () -> Void
     var onDelete: (() -> Void)? = nil
     var pictureLibrary: PictureLibrary? = nil
+    var api: APIClient? = nil
 
     @State private var photoItem: PhotosPickerItem?
     @State private var showingCamera = false
     @State private var photoFromCamera = false
+    @State private var previousPictures: [(revision: Int, image: UIImage)] = []
 
     private var isPhoto: Bool {
         if case .photo = draft.imageChoice { return true }
@@ -162,6 +166,9 @@ struct ButtonEditorSheet: View {
                     usePhoto(image)
                 }
             }
+        }
+        .task(id: draft.existingID) {
+            await loadPreviousPictures()
         }
     }
 
@@ -288,6 +295,40 @@ struct ButtonEditorSheet: View {
                 }
                 .accessibilityIdentifier("editorChoosePhoto")
             }
+            if !previousPictures.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Pictures you already have")
+                        .font(.system(.caption, design: .rounded).weight(.heavy))
+                        .foregroundStyle(Theme.muted)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(previousPictures, id: \.revision) { item in
+                                Button {
+                                    draft.imageChoice = .history(revision: item.revision, image: item.image)
+                                    draft.currentImage = item.image
+                                } label: {
+                                    Image(uiImage: PecsImage.fillingSubject(item.image))
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 64, height: 64)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(historySelected(item.revision) ? Theme.ink : Theme.cardStroke, lineWidth: historySelected(item.revision) ? 3 : 1)
+                                        )
+                                }
+                                .accessibilityLabel("Previous picture \(item.revision)")
+                                .accessibilityIdentifier("pictureHistory-\(item.revision)")
+                                .accessibilityAddTraits(historySelected(item.revision) ? .isSelected : [])
+                            }
+                        }
+                    }
+                    Text("Tap one instead of making a new picture.")
+                        .font(.system(.caption, design: .rounded).weight(.medium))
+                        .foregroundStyle(Theme.muted)
+                }
+                .accessibilityIdentifier("pictureHistory")
+            }
             if draft.kind == .word, draft.imageChoice == .generate {
                 VStack(alignment: .leading, spacing: 4) {
                     TextField("What it means (optional)", text: $draft.hint)
@@ -304,6 +345,36 @@ struct ButtonEditorSheet: View {
             Text("Photos are saved small and square. With Sync on, they reach your other devices privately.")
                 .font(.system(.caption, design: .rounded).weight(.medium))
                 .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func historySelected(_ revision: Int) -> Bool {
+        if case .history(let chosen, _) = draft.imageChoice {
+            return chosen == revision
+        }
+        return false
+    }
+
+    private func loadPreviousPictures() async {
+        guard draft.kind == .word,
+              let slug = draft.existingID,
+              let api,
+              !slug.contains(":") else {
+            previousPictures = []
+            return
+        }
+        do {
+            let listed = try await api.listPictures(slug: slug)
+            var loaded: [(revision: Int, image: UIImage)] = []
+            for item in listed where !item.current {
+                if let data = try? await api.downloadImageData(path: item.url),
+                   let image = UIImage(data: data) {
+                    loaded.append((revision: item.revision, image: image))
+                }
+            }
+            previousPictures = loaded
+        } catch {
+            previousPictures = []
         }
     }
 

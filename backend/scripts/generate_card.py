@@ -17,7 +17,7 @@ import httpx
 
 from app.main import (
     DATA_DIR,
-    generate_image,
+    get_or_create_picture,
     generate_tts,
     public_urls,
     slugify,
@@ -38,8 +38,9 @@ async def main(word: str) -> int:
     print(f"Generating PECS card for {word!r} (slug={slug}) ...")
     async with httpx.AsyncClient() as client:
         try:
-            img_info = await generate_image(client, word, image_file)
-            print(f"  image OK: {image_file} ({img_info['bytes']} bytes)")
+            img_info = await get_or_create_picture(client, word, image_file, None)
+            reused = " (reused library picture)" if img_info.get("reused") else ""
+            print(f"  image OK: {image_file} ({img_info['bytes']} bytes){reused}")
         except Exception as e:
             print(f"  image FAILED: {e}", file=sys.stderr)
             return 1

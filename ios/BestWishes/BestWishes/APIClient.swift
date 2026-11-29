@@ -173,6 +173,34 @@ struct APIClient: Sendable {
         return try decodeCard(data)
     }
 
+    /// Previous pictures kept on the server, cheapest option before a new generation.
+    func listPictures(slug: String) async throws -> [PictureRevision] {
+        let url = baseURL.appending(path: "v1/cards/\(slug)/pictures")
+        let (data, response) = try await data(for: getRequest(url))
+        try throwIfNeeded(response, data: data)
+        do {
+            return try JSONDecoder().decode(PicturesResponse.self, from: data).pictures
+        } catch {
+            throw APIError.decode(error)
+        }
+    }
+
+    /// Put a previous picture back on the card. The voice is unchanged, and no new image is generated.
+    func restorePicture(slug: String, revision: Int) async throws -> Card {
+        let url = baseURL.appending(path: "v1/cards/\(slug)/image")
+        let body: [String: Any] = ["restore": revision]
+        let (data, response) = try await data(for: jsonRequest(url: url, method: "POST", body: body, timeout: Self.getTimeout))
+        try throwIfNeeded(response, data: data)
+        return try decodeCard(data)
+    }
+
+    func downloadImageData(path: String) async throws -> Data {
+        guard let url = absoluteURL(for: path) else { throw APIError.badURL }
+        let (data, response) = try await data(for: getRequest(url))
+        try throwIfNeeded(response, data: data)
+        return data
+    }
+
     /// One line, single spaces; blank means no hint.
     static func cleanHint(_ hint: String?) -> String? {
         guard let hint else { return nil }
