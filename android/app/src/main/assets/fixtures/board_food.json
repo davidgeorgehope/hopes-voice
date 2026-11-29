@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "word": "juice",
+      "slug": "juice",
+      "image_url": "/assets/juice/image.png",
+      "audio_url": "/assets/juice/audio.mp3",
+      "kind": "word",
+      "folder_id": "food"
+    },
+    {
+      "word": "ice cream",
+      "slug": "ice-cream",
+      "image_url": "/assets/ice-cream/image.png",
+      "audio_url": "/assets/ice-cream/audio.mp3",
+      "kind": "word",
+      "folder_id": "food"
+    }
+  ],
+  "folder_id": "food",
+  "count": 2
+}

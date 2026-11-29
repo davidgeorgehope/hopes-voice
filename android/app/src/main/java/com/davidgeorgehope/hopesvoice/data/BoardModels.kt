@@ -1,0 +1,119 @@
+package com.davidgeorgehope.hopesvoice.data
+
+/** One cell from CONTRACT `GET /v1/board` (`kind` word|folder). */
+enum class BoardItemKind {
+    WORD,
+    FOLDER,
+}
+
+data class BoardPayloadItem(
+    val kind: BoardItemKind,
+    val slug: String,
+    val word: String,
+    val imageUrl: String,
+    val audioUrl: String?,
+    val folderId: String?,
+    val children: List<String>?,
+    val name: String?,
+    val createdAt: String?,
+) {
+    val displayName: String get() = name ?: word
+
+    fun asWord(): WordCard = WordCard(
+        word = word,
+        slug = slug,
+        imageUrl = imageUrl,
+        audioUrl = audioUrl.orEmpty(),
+        createdAt = createdAt,
+    )
+
+    fun asFolder(): FolderCard = FolderCard(
+        slug = slug,
+        name = displayName,
+        imageUrl = imageUrl.ifEmpty { null },
+        folderId = folderId,
+        children = children.orEmpty(),
+        createdAt = createdAt,
+    )
+}
+
+data class WordCard(
+    val word: String,
+    val slug: String,
+    val imageUrl: String,
+    val audioUrl: String = "",
+    val createdAt: String? = null,
+) {
+    val displayName: String get() = word
+}
+
+data class FolderCard(
+    val slug: String,
+    val name: String,
+    val imageUrl: String? = null,
+    val folderId: String? = null,
+    val children: List<String> = emptyList(),
+    val createdAt: String? = null,
+)
+
+sealed class BoardItem {
+    abstract val slug: String
+    abstract val displayName: String
+
+    data class Word(val card: WordCard) : BoardItem() {
+        override val slug: String get() = card.slug
+        override val displayName: String get() = card.displayName
+    }
+
+    data class Folder(val folder: FolderCard) : BoardItem() {
+        override val slug: String get() = folder.slug
+        override val displayName: String get() = folder.name
+    }
+}
+
+/** CONTRACT `GET /v1/board` and `GET /v1/board?folder_id=`. */
+data class BoardResponse(
+    val items: List<BoardPayloadItem>,
+    val folderId: String?,
+    val count: Int,
+)
+
+enum class BoardSource {
+    API,
+    FIXTURE,
+}
+
+data class MessageChip(
+    val id: Long,
+    val card: WordCard,
+    /** A spoken form that differs from the button label. Null means the button's own word. */
+    val text: String? = null,
+) {
+    val spokenText: String get() = text ?: card.word
+}
+
+data class MessageBarSettings(
+    val speakOnTap: Boolean = true,
+    val speakOnBarTap: Boolean = true,
+    val clearAfterSpeak: Boolean = false,
+) {
+    companion object {
+        val DEFAULT = MessageBarSettings()
+    }
+}
+
+/** Ordered AAC message window. */
+data class SentenceStrip(
+    val chips: List<MessageChip> = emptyList(),
+) {
+    val isEmpty: Boolean get() = chips.isEmpty()
+    val spokenSentence: String get() = chips.joinToString(" ") { it.spokenText }
+
+    fun append(card: WordCard, text: String? = null, id: Long): SentenceStrip =
+        copy(chips = chips + MessageChip(id = id, card = card, text = text))
+
+    fun backspace(): SentenceStrip =
+        if (chips.isEmpty()) this else copy(chips = chips.dropLast(1))
+
+    fun clear(): SentenceStrip = copy(chips = emptyList())
+}

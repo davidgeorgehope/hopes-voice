@@ -4,7 +4,7 @@
 !.env.example
 
 # Generated card assets (pictures, audio, board JSON)
-data/
+/data/
 backend/data/
 
 # Private family boards, photos, and import files

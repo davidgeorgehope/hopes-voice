@@ -26,13 +26,15 @@ Short note for weekly check-ins. Agents should update this when something ships.
 
 - Closes [#1](https://github.com/davidgeorgehope/hopes-voice/issues/1) (configurable settings). Edit → Settings now has a Profile name field: a caregiver can rename each profile on this device (defaults stay Child 1 / Child 2, blank resets, up to 24 characters), and the profile switcher shows the name. Child 1 / Child 2 remain the identity for launch arguments, accessibility identifiers, and saved keys. The Settings sheet now opens with the board's real rows × columns and Save applies both (before, it could show the 6-column import default on a 4-column board and save 6 columns). A new `SettingsPersistenceTests` suite proves that grid size, background color, color mode, core row / recents, message-bar style and toggles, folder behavior, voice engine / rate / pitch, and profile names survive a relaunch and stay separate per profile, and that an imported board's per-board rows / columns survive a relaunch.
 
+- Android v0: a native Kotlin/Jetpack Compose app in `android/` (application id `com.davidgeorgehope.hopesvoice`) that loads `GET /v1/board`, falls back to a public starter fixture offline, shows the 36 core words plus folders, and speaks from on-device text-to-speech. Unit tests and a debug APK run in `.github/workflows/android.yml`. Layout and the parity checklist are in `docs/ANDROID.md` and `docs/ANDROID_PARITY.md`.
+
 ## What's next
 
 - Performance: the iPad auto-push builds Debug, which is several times slower than Release for Swift. Switching `bestwishes-autopush.sh` to `-configuration Release` would make the family's iPad feel faster still (not changed here, it is outside the repo).
 - Settings follow-ups: a caregiver control to set a size for one folder on the default (non-imported) board; today per-board sizes come from an imported board file.
 - Remaining familiar-AAC polish: Folder buttons use a tab silhouette, short folders keep empty rows so cells on the last rows sit at the bottom, and the kid-mode Edit control no longer shows on-screen hint text. See issue #3, and `docs/REQUIREMENTS.md`.
 - Finish recreating the first family's existing setup from the *private* import file (held outside this repo): generate original pictures for the remaining stock-symbol cells (after owner approval of the remaining batch), and close any layout differences found in side-by-side screenshots.
-- An Android app scaffold and an Android CI build job once the Kotlin/Compose scaffold exists.
+- Continue Android parity (kid/caregiver mode, pictures and cached voices, profiles, sync) from `docs/ANDROID_PARITY.md`. Play signing is blocked on owner approval of the Play developer fee.
 - Store-readiness work for a free App Store and Google Play listing (privacy policy, COPPA / kid-safe handling, accessibility, signing). Paid fees need owner approval.
 
 ## One small thing David could contribute
