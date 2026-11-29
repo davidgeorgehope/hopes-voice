@@ -18,6 +18,8 @@ final class CardStore {
     var positionOverlays: [String: [String: GridCoord]] = [:]
     var speakOverlays: [String: String] = [:]
     var styleOverlays: [String: CellStyle] = [:]
+    /// Per-button "after this word" and optional hold follow-up.
+    var followUps: [String: ButtonFollowUp] = [:]
     var messageBar: MessageBarSettings = .default
     var settings: ProfileSettings = .default
     var importedDocument: BoardImportDocument?
@@ -226,6 +228,7 @@ final class CardStore {
         positionOverlays = cache.loadPositionOverlays(for: profile)
         speakOverlays = cache.loadSpeakOverlays(for: profile)
         styleOverlays = cache.loadStyleOverlays(for: profile)
+        followUps = cache.loadFollowUps(for: profile)
         messageBar = cache.loadMessageBarSettings(for: profile)
         settings = cache.loadProfileSettings(for: profile)
         recentSlugs = Self.sanitizedRecents(cache.loadRecents(for: profile))
@@ -240,7 +243,7 @@ final class CardStore {
         }
     }
 
-    /// Re-read this profile's hide, order, label, position, spoken-text and color overlays.
+    /// Re-read this profile's hide, order, label, position, spoken-text, color and follow-up overlays.
     /// Sync calls this after it writes an update from another device.
     func reloadOverlaysFromDisk() {
         hiddenSlugs = cache.loadHiddenSlugs(for: activeProfile)
@@ -249,6 +252,7 @@ final class CardStore {
         positionOverlays = cache.loadPositionOverlays(for: activeProfile)
         speakOverlays = cache.loadSpeakOverlays(for: activeProfile)
         styleOverlays = cache.loadStyleOverlays(for: activeProfile)
+        followUps = cache.loadFollowUps(for: activeProfile)
         folderPath = clampedFolderPath(folderPath)
     }
 
@@ -624,12 +628,14 @@ final class CardStore {
     func tapCore(_ card: Card) {
         onInteraction?()
         tap(card)
+        applyAfterWord(for: card.slug)
     }
 
     /// Same path a board/core tap uses: append to the strip and play cached MP3.
     func tapRecent(_ card: Card) {
         onInteraction?()
         tap(card)
+        applyAfterWord(for: card.slug)
     }
 
     /// Every button needs a picture: a word added offline is queued, and made for real here.
@@ -716,6 +722,7 @@ final class CardStore {
         switch item {
         case .word(let card):
             tap(card)
+            applyAfterWord(for: card.slug)
         case .folder(let folder):
             openFolder(folder)
         }

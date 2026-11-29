@@ -116,6 +116,11 @@ extension CardStore {
     func draftForExisting(_ item: BoardItem, at coord: GridCoord) -> ButtonEditorDraft {
         var draft = baseDraftForExisting(item, at: coord)
         draft.isHidden = hiddenSlugs.contains(item.id)
+        if case .word(let card) = item {
+            let follow = followUp(for: card.slug)
+            draft.afterWord = follow.after
+            draft.holdAfterWord = follow.onHold
+        }
         return draft
     }
 
@@ -159,6 +164,9 @@ extension CardStore {
         setSpeakText(speak, for: editorSlug(itemID))
         setStyle(CellStyle(backgroundHex: draft.backgroundHex, borderHex: draft.borderHex), for: itemID)
         place(id: itemID, at: draft.coord)
+        if draft.kind == .word {
+            setFollowUp(ButtonFollowUp(after: draft.afterWord, onHold: draft.holdAfterWord), for: editorSlug(itemID))
+        }
         if draft.existingID != nil {
             if draft.isHidden, !hiddenSlugs.contains(itemID) {
                 hideAfterConfirm(itemID)
@@ -257,6 +265,56 @@ extension CardStore {
 
     func persistStyles() {
         cache.saveStyleOverlays(styleOverlays, for: activeProfile)
+    }
+
+    func persistFollowUps() {
+        cache.saveFollowUps(followUps, for: activeProfile)
+    }
+
+    func followUp(for slug: String) -> ButtonFollowUp {
+        followUps[slug] ?? ButtonFollowUp()
+    }
+
+    func setFollowUp(_ value: ButtonFollowUp, for slug: String) {
+        var next = followUps
+        if value.isEmpty {
+            next.removeValue(forKey: slug)
+        } else {
+            next[slug] = value
+        }
+        followUps = next
+        persistFollowUps()
+    }
+
+    /// Run the after-word destination. The tap has already been accepted, so
+    /// ignore-repeated-taps already covered this jump.
+    func applyAfterWord(for slug: String) {
+        apply(followUp(for: slug).after, defaultHome: true)
+    }
+
+    func applyHoldFollowUp(for slug: String) -> Bool {
+        guard let value = followUp(for: slug).onHold else { return false }
+        apply(value, defaultHome: false)
+        return true
+    }
+
+    private func apply(_ value: AfterWord?, defaultHome: Bool) {
+        switch value?.kind {
+        case .stay:
+            return
+        case .home:
+            goHome()
+        case .back:
+            goBack()
+        case .folder:
+            if let id = value?.folderID, !id.isEmpty {
+                openFolder(id: id)
+            }
+        case nil:
+            if defaultHome, settings.returnHomeAfterSelection, !isAtRoot {
+                goHome()
+            }
+        }
     }
 
     func persistMessageBar() {

@@ -64,6 +64,7 @@ nonisolated enum SyncPlanner {
         doc.overlays.positions = cache.loadPositionOverlays(for: profile)
         doc.overlays.speak = cache.loadSpeakOverlays(for: profile)
         doc.overlays.styles = cache.loadStyleOverlays(for: profile)
+        doc.overlays.followUps = cache.loadFollowUps(for: profile)
         if let raw = cache.loadImportedBoard(for: profile),
            let object = try? JSONSerialization.jsonObject(with: raw),
            let value = JSONValue.from(object) {
@@ -146,6 +147,7 @@ nonisolated enum SyncPlanner {
             cache.savePositionOverlays(overlays.positions, for: profile)
             cache.saveSpeakOverlays(overlays.speak, for: profile)
             cache.saveStyleOverlays(overlays.styles, for: profile)
+            cache.saveFollowUps(overlays.followUps, for: profile)
         }
     }
 }

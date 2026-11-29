@@ -18,6 +18,24 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
         var positions: [String: [String: GridCoord]] = [:]
         var speak: [String: String] = [:]
         var styles: [String: CellStyle] = [:]
+        var followUps: [String: ButtonFollowUp] = [:]
+
+        enum CodingKeys: String, CodingKey {
+            case hidden, order, labels, positions, speak, styles, followUps
+        }
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
+            order = try c.decodeIfPresent([String: [String]].self, forKey: .order) ?? [:]
+            labels = try c.decodeIfPresent([String: String].self, forKey: .labels) ?? [:]
+            positions = try c.decodeIfPresent([String: [String: GridCoord]].self, forKey: .positions) ?? [:]
+            speak = try c.decodeIfPresent([String: String].self, forKey: .speak) ?? [:]
+            styles = try c.decodeIfPresent([String: CellStyle].self, forKey: .styles) ?? [:]
+            followUps = try c.decodeIfPresent([String: ButtonFollowUp].self, forKey: .followUps) ?? [:]
+        }
     }
 
     static let empty = SyncDoc()
@@ -55,6 +73,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
         out.overlays.labels = mergeMap(base.overlays.labels, local.overlays.labels, remote.overlays.labels)
         out.overlays.speak = mergeMap(base.overlays.speak, local.overlays.speak, remote.overlays.speak)
         out.overlays.styles = mergeMap(base.overlays.styles, local.overlays.styles, remote.overlays.styles)
+        out.overlays.followUps = mergeMap(base.overlays.followUps, local.overlays.followUps, remote.overlays.followUps)
         out.images = mergeMap(base.images, local.images, remote.images)
         var positions: [String: [String: GridCoord]] = [:]
         let keys = Set(base.overlays.positions.keys).union(local.overlays.positions.keys).union(remote.overlays.positions.keys)

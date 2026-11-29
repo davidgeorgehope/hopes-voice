@@ -121,6 +121,7 @@ extension CardStore {
         positionOverlays = nextPositions
         speakOverlays = nextSpeak
         styleOverlays = nextStyles
+        followUps = [:]
         labelOverlays = nextLabels
         orderOverlays = [:]
         folderPath = []
@@ -130,6 +131,7 @@ extension CardStore {
         persistPositions()
         persistSpeak()
         persistStyles()
+        persistFollowUps()
         persistLabels()
         cache.saveHiddenSlugs(hiddenSlugs, for: activeProfile)
         cache.saveFolderPath(folderPath, for: activeProfile)
@@ -183,10 +185,12 @@ extension CardStore {
         positionOverlays = [:]
         speakOverlays = [:]
         styleOverlays = [:]
+        followUps = [:]
         labelOverlays = [:]
         persistPositions()
         persistSpeak()
         persistStyles()
+        persistFollowUps()
         persistLabels()
         persistFolderPath()
         if let root = cache.loadBoard(folderId: nil) {
@@ -306,9 +310,7 @@ extension CardStore {
                 preview(card)
                 recordSpoken(slugs: [card.slug])
             }
-            if settings.returnHomeAfterSelection, !isAtRoot {
-                goHome()
-            }
+            applyAfterWord(for: card.slug)
             return true
         case .folder(let folder):
             let itemID = "folder:\(folder.id)"
