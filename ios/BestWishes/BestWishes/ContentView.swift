@@ -38,6 +38,8 @@ struct ContentView: View {
     @State private var showingImporter = false
     @State private var importError: String?
     @State private var boardPage = 0
+    @State private var boardPageCount = 1
+    @State private var forceRowsPerPage: Int?
     @FocusState private var fieldFocused: Bool
     @FocusState private var searchFieldFocused: Bool
     @State private var voice = VoiceRecognizer()
@@ -1244,6 +1246,15 @@ struct ContentView: View {
             }
         }
         .refreshable { await store.refresh() }
+        .onPreferenceChange(BoardPageCountKey.self) { boardPageCount = max($0, 1) }
+        .onChange(of: boardPageCount) { _, count in
+            boardPage = BoardPaging.clamp(boardPage, count: count)
+        }
+        .overlay(alignment: .bottom) {
+            if store.settings.showsPageButtons, boardPageCount > 1 {
+                BoardPageButtons(page: $boardPage, count: boardPageCount, isCompact: chrome.isCompact)
+            }
+        }
     }
 
     /// The default board: exactly `columnCount` columns across the width and `rowCount`
@@ -1274,8 +1285,8 @@ struct ContentView: View {
                 verticalPadding: verticalPadding,
                 spacing: chrome.gridSpacing
             )
-            let rowsPerPage = max(visibleRows, 1)
-            let pageCount = max((totalRows + rowsPerPage - 1) / rowsPerPage, 1)
+            let rowsPerPage = max(forceRowsPerPage ?? visibleRows, 1)
+            let pageCount = BoardPaging.pageCount(totalRows: totalRows, rowsPerPage: rowsPerPage)
             let pageHeight = geo.size.height
             ScrollView(.vertical) {
                 // A regular VStack + a hard frame, so a page is exactly the board
@@ -1306,15 +1317,19 @@ struct ContentView: View {
                         }
                         .frame(width: geo.size.width, height: pageHeight, alignment: .top)
                         .clipped()
+                        .id(page)
                     }
                 }
+                .scrollTargetLayout()
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: boardPageBinding)
+            .modifier(BoardScrollPaging(enabled: store.settings.scrollsByPage))
             .accessibilityIdentifier("boardScroll")
             .contentMargins(.bottom, 0, for: .scrollContent)
             .frame(width: geo.size.width, height: pageHeight)
             .clipped()
+            .preference(key: BoardPageCountKey.self, value: pageCount)
             .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
         }
     }
@@ -1355,7 +1370,8 @@ struct ContentView: View {
                 .tag(page)
             }
         }
-        .tabViewStyle(.page(indexDisplayMode: .automatic))
+        .tabViewStyle(.page(indexDisplayMode: store.settings.showsPageButtons ? .never : .automatic))
+        .preference(key: BoardPageCountKey.self, value: max(pages, 1))
         .onChange(of: store.folderPath) { old, new in if old != new { boardPage = 0 } }
     }
 
@@ -1387,8 +1403,8 @@ struct ContentView: View {
                 verticalPadding: verticalPadding,
                 spacing: chrome.gridSpacing
             )
-            let rowsPerPage = max(visibleRows, 1)
-            let pageCount = max((rows + rowsPerPage - 1) / rowsPerPage, 1)
+            let rowsPerPage = max(forceRowsPerPage ?? visibleRows, 1)
+            let pageCount = BoardPaging.pageCount(totalRows: rows, rowsPerPage: rowsPerPage)
             let pageHeight = geo.size.height
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
@@ -1418,15 +1434,19 @@ struct ContentView: View {
                         }
                         .frame(width: geo.size.width, height: pageHeight, alignment: .top)
                         .clipped()
+                        .id(page)
                     }
                 }
+                .scrollTargetLayout()
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: boardPageBinding)
+            .modifier(BoardScrollPaging(enabled: store.settings.scrollsByPage))
             .accessibilityIdentifier("boardScroll")
             .contentMargins(.bottom, 0, for: .scrollContent)
             .frame(width: geo.size.width, height: pageHeight)
             .clipped()
+            .preference(key: BoardPageCountKey.self, value: pageCount)
             .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
         }
     }
@@ -2099,6 +2119,13 @@ struct ContentView: View {
         .accessibilityLabel("Caregiver mode is on")
     }
 
+    private var boardPageBinding: Binding<Int?> {
+        Binding(
+            get: { boardPage },
+            set: { boardPage = BoardPaging.clamp($0 ?? 0, count: boardPageCount) }
+        )
+    }
+
     private var pinSheetBinding: Binding<CaregiverPINChallenge?> {
         Binding(
             get: { pinSheetPurpose ?? mode.pinChallenge },
@@ -2478,6 +2505,20 @@ struct ContentView: View {
             try? store.makeBackupData().write(to: URL(fileURLWithPath: args[idx + 1]), options: .atomic)
         }
         if args.contains("-OpenSettings") { showingSettings = true }
+        if args.contains("-PageButtons") {
+            store.settings.showPageButtons = true
+        }
+        if let idx = args.firstIndex(of: "-ScrollByPage"), args.indices.contains(idx + 1) {
+            switch args[idx + 1].lowercased() {
+            case "0", "false", "off", "no": store.settings.scrollByPage = false
+            case "1", "true", "on", "yes": store.settings.scrollByPage = true
+            default: break
+            }
+        }
+        if let idx = args.firstIndex(of: "-ForceRowsPerPage"), args.indices.contains(idx + 1),
+           let rows = Int(args[idx + 1]) {
+            forceRowsPerPage = max(rows, 1)
+        }
         if args.contains("-OpenHistory") { showingHistory = true }
         if args.contains("-OpenProfiles") { showingProfiles = true }
         if args.contains("-AddProfile") { _ = profiles.addProfile() }

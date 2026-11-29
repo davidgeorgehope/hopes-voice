@@ -64,6 +64,10 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var buttonTextSize: ButtonTextSize? = nil
     /// Typeface for those words. Nil means rounded, today's look.
     var buttonFont: ButtonFontChoice? = nil
+    /// Show Previous / Next page buttons. Nil means off.
+    var showPageButtons: Bool? = nil
+    /// Swipe moves one whole page. Nil means on, matching today's snap-to-page board.
+    var scrollByPage: Bool? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -97,6 +101,11 @@ struct ProfileSettings: Equatable, Codable, Sendable {
             textSize: resolvedButtonTextSize,
             font: resolvedButtonFont
         )
+    }
+    var showsPageButtons: Bool { showPageButtons ?? false }
+    var scrollsByPage: Bool { scrollByPage ?? true }
+    var boardPaging: BoardPaging {
+        BoardPaging(showButtons: showsPageButtons, scrollByPage: scrollsByPage)
     }
     /// When true, the board uses the custom touch path instead of a plain tap.
     var usesCustomTouch: Bool {
