@@ -56,12 +56,24 @@ struct ContentView: View {
         horizontalSizeClass != .compact && viewWidth >= 600 && viewWidth > viewHeight
     }
 
+    /// Core-word home is laid out in fixed rows of six. The family's Columns setting is
+    /// for their own board and must not wrap those rows (on a 3-column phone, "you" sat
+    /// alone in the first row between "I" and "want").
+    private var showsCoreWordHome: Bool {
+        store.isAtRoot && !store.hasImportedBoard && store.homeLayout == .coreWords
+    }
+
     private var defaultBoardColumns: Int {
-        turnsDefaultBoard ? max(grid.columnCount, grid.rowCount) : grid.columnCount
+        if showsCoreWordHome { return CoreWords.columnsPerRow }
+        return turnsDefaultBoard ? max(grid.columnCount, grid.rowCount) : grid.columnCount
     }
 
     private var defaultBoardRows: Int {
-        turnsDefaultBoard ? min(grid.columnCount, grid.rowCount) : grid.rowCount
+        if showsCoreWordHome {
+            let count = store.coreHomeItems.count
+            return max((count + CoreWords.columnsPerRow - 1) / CoreWords.columnsPerRow, 1)
+        }
+        return turnsDefaultBoard ? min(grid.columnCount, grid.rowCount) : grid.rowCount
     }
 
     init(
@@ -709,7 +721,17 @@ struct ContentView: View {
             .accessibilityLabel("Add button")
             .accessibilityIdentifier("addButton")
 
-            gridPicker
+            if showsCoreWordHome {
+                Text("6 across")
+                    .font(.system(size: chrome.isCompact ? 16 : 22, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Theme.cream)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: chrome.isCompact ? 52 : 64)
+                    .accessibilityLabel("Core words always sit 6 across, in the same rows on every device")
+                    .accessibilityIdentifier("coreWordsSixAcross")
+            } else {
+                gridPicker
+            }
 
             TextField("type a word", text: $draft)
                 .font(.system(size: 28, weight: .bold, design: .rounded))

@@ -16,6 +16,11 @@ enum CoreWords {
     /// Server folder that holds the core words' own buttons (picture + voice).
     static let storeFolderId = "core-words"
 
+    /// How many words sit in one row. The home grid always uses this many columns so the
+    /// rows stay in the same order on every phone and iPad; the family's Columns setting is
+    /// for their own board.
+    static let columnsPerRow = 6
+
     /// Fixed order. Read in rows of six: people and wanting, then actions, describing words,
     /// little words, and questions.
     static let words: [String] = [
