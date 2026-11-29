@@ -292,6 +292,22 @@ extension CardStore {
         return nil
     }
 
+    /// Put a previous picture back on the card without spending a new generation.
+    @discardableResult
+    func restorePicture(for slug: String, revision: Int) async -> Bool {
+        do {
+            let card = try await api.restorePicture(slug: slug, revision: revision)
+            cache.dropImageForRefetch(slug)
+            await cache.ensureAssets(for: card, api: api, revalidate: true)
+            bumpImage(slug)
+            banner = "Using a picture you already have for “\(displayLabel(for: card))”."
+            return true
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
+    }
+
     /// "New picture" on an existing server word: the server makes a new original picture
     /// (same URL, new ETag); this device drops its copy, downloads the new one, and redraws.
     @discardableResult
@@ -316,6 +332,13 @@ extension CardStore {
         errorMessage = nil
         if let existingID = draft.existingID {
             applyEditorMetadata(draft, itemID: existingID)
+            if case .history(let revision, _) = draft.imageChoice, draft.kind == .word {
+                banner = "Using a picture you already have for “\(draft.trimmedLabel)”…"
+                if !hasImportedBoard, cards.contains(where: { $0.slug == existingID }) {
+                    await restorePicture(for: existingID, revision: revision)
+                }
+                return existingID
+            }
             if draft.kind == .word, draft.imageChoice == .generate {
                 banner = "Making a new picture for “\(draft.trimmedLabel)”…"
                 if !hasImportedBoard, cards.contains(where: { $0.slug == existingID }) {

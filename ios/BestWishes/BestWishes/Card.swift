@@ -200,3 +200,16 @@ struct BoardResponse: Codable, Sendable {
         count = try container.decodeIfPresent(Int.self, forKey: .count) ?? items.count
     }
 }
+
+
+/// One saved picture for a card, from GET /v1/cards/{slug}/pictures.
+struct PictureRevision: Equatable, Identifiable, Sendable, Decodable {
+    var revision: Int
+    var url: String
+    var current: Bool
+    var id: Int { revision }
+}
+
+struct PicturesResponse: Decodable, Sendable {
+    var pictures: [PictureRevision]
+}

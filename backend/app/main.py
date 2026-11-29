@@ -22,6 +22,13 @@ import httpx
 
 from app.http_cache import conditional_json
 from app.image_trim import trim_and_pad_file
+from app.picture_library import (
+    PictureLibrary,
+    archive_card_picture,
+    history_file,
+    list_card_pictures,
+    normalize_word,
+)
 from app.sync import router as sync_router
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
@@ -48,6 +55,11 @@ XAI_BASE = "https://api.x.ai/v1"
 IMAGE_MODEL = "grok-imagine-image"
 TTS_VOICE = "eve"
 TTS_LANGUAGE = "en"
+
+#: Seconds before the same card can get another new picture.
+REGEN_COOLDOWN_SECONDS = int(os.environ.get("HOPESVOICE_REGEN_COOLDOWN_SECONDS", "20"))
+#: New pictures allowed per UTC day (first pictures and rerolls share this budget).
+REGEN_DAILY_CAP = int(os.environ.get("HOPESVOICE_IMAGE_DAILY_CAP") or os.environ.get("HOPESVOICE_REGEN_DAILY_CAP", "40"))
 
 # PECS-style prompt: one clear concept, no text/letters in the image.
 # The word label is rendered separately in the AAC app UI.
@@ -469,6 +481,11 @@ class RegenerateImageRequest(BaseModel):
         max_length=200,
         description="Optional meaning for the new picture; omit to reuse the card's saved hint",
     )
+    restore: int | None = Field(
+        default=None,
+        ge=1,
+        description="Reuse a previous picture by revision number (no generation)",
+    )
 
 
 class CreateFolderRequest(BaseModel):
@@ -503,6 +520,7 @@ app = FastAPI(
 @app.on_event("startup")
 async def _startup_seed() -> None:
     ensure_seed_board()
+    PictureLibrary(SYSTEM_DIR, DATA_DIR).seed_from_cards(utc_now())
 
 
 @app.get("/health")
@@ -626,13 +644,140 @@ async def _generate_image(client: httpx.AsyncClient, word: str, dest: Path, hint
     return await generate_image(client, word, dest)
 
 
+async def _generate_tts(client: httpx.AsyncClient, word: str, dest: Path) -> dict[str, Any]:
+    info = await generate_tts(client, word, dest)
+    _record_voice_spend()
+    return info
+
+
+def _spend_path() -> Path:
+    return SYSTEM_DIR / "spend.json"
+
+
+def _legacy_regen_path() -> Path:
+    return SYSTEM_DIR / "regen-counter.json"
+
+
+def _load_spend() -> dict[str, Any]:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    state: dict[str, Any] = {}
+    for path in (_spend_path(), _legacy_regen_path()):
+        try:
+            loaded = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if loaded.get("date") == today:
+            state = loaded
+            break
+    if state.get("date") != today:
+        return {"date": today, "images": 0, "voices": 0}
+    images = state.get("images")
+    if images is None:
+        images = state.get("count", 0)
+    return {"date": today, "images": int(images or 0), "voices": int(state.get("voices") or 0)}
+
+
+def _save_spend(state: dict[str, Any]) -> None:
+    SYSTEM_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "date": state["date"],
+        "images": int(state.get("images") or 0),
+        "voices": int(state.get("voices") or 0),
+    }
+    _spend_path().write_text(json.dumps(payload) + "\n")
+    # Keep the older counter file in sync for any ops that still read it.
+    _legacy_regen_path().write_text(
+        json.dumps({"date": payload["date"], "count": payload["images"]}) + "\n"
+    )
+
+
+def _take_regen_budget() -> None:
+    """Count one new picture against today's cap, or raise 429."""
+    state = _load_spend()
+    if state["images"] >= REGEN_DAILY_CAP:
+        raise HTTPException(status_code=429, detail="Too many new pictures today. Try again tomorrow.")
+    state["images"] += 1
+    _save_spend(state)
+
+
+def _record_voice_spend() -> None:
+    state = _load_spend()
+    state["voices"] += 1
+    _save_spend(state)
+
+
+def _regen_counter_path() -> Path:
+    """Compatibility alias used by older tests and ops scripts."""
+    return _legacy_regen_path()
+
+
+def card_slug_for(word: str, hint: str | None) -> str:
+    """Reuse the word slug unless that card already has a different meaning."""
+    base = slugify(word)
+    if hint is None:
+        return base
+    image = DATA_DIR / base / "image.png"
+    if not card_exists(base) or not image.is_file():
+        return base
+    existing = clean_hint((read_meta(base) or {}).get("hint"))
+    if existing == hint:
+        return base
+    suffix = slugify(hint)
+    return f"{base}--{suffix}" if suffix else base
+
+
+async def get_or_create_picture(
+    client: httpx.AsyncClient, word: str, dest: Path, hint: str | None
+) -> dict[str, Any]:
+    """Return a picture from the library when we already have one; otherwise generate once."""
+    lib = PictureLibrary(SYSTEM_DIR, DATA_DIR)
+    hit = lib.find(word, hint)
+    if hit is not None:
+        src = lib.image_path(hit)
+        if src is not None:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if src.resolve() != dest.resolve():
+                shutil.copyfile(src, dest)
+            same = normalize_word(str(hit.get("word") or "")) == normalize_word(word) and (
+                (hit.get("hint") or "") == (hint or "")
+            )
+            tag = f"library:{hit['id']}" if same else f"close:{hit['id']}"
+            return {
+                "bytes": dest.stat().st_size,
+                "model": tag,
+                "prompt": None,
+                "reused": True,
+            }
+    _take_regen_budget()
+    img_info = await _generate_image(client, word, dest, hint)
+    lib.record(word, hint, dest, utc_now())
+    img_info["reused"] = False
+    return img_info
+
+
+def _card_response(slug: str, meta: dict[str, Any], folder_id: str | None) -> CardResponse:
+    return CardResponse(
+        word=meta.get("word") or slug,
+        slug=slug,
+        image_path=meta["image_path"],
+        audio_path=meta["audio_path"],
+        image_url=meta["image_url"],
+        audio_url=meta["audio_url"],
+        created_at=meta["created_at"],
+        image_bytes=meta.get("image_bytes"),
+        audio_bytes=meta.get("audio_bytes"),
+        kind="word",
+        folder_id=folder_id,
+    )
+
+
 @app.post("/v1/cards", response_model=CardResponse)
 async def create_card(body: CreateCardRequest) -> CardResponse:
     word = body.word.strip()
     if not word:
         raise HTTPException(status_code=400, detail="word is required")
-    slug = slugify(word)
     hint = clean_hint(body.hint)
+    slug = card_slug_for(word, hint)
     folder_id = body.folder_id.strip() if body.folder_id else None
     if folder_id == "":
         folder_id = None
@@ -650,10 +795,16 @@ async def create_card(body: CreateCardRequest) -> CardResponse:
     image_file = card_dir / "image.png"
     audio_file = card_dir / "audio.mp3"
 
-    # Existing card: do not re-spend xAI; just update membership if requested
-    if card_exists(slug) and image_file.is_file() and audio_file.is_file():
+    # Existing card with a picture: never re-spend an image call. If only the
+    # voice is missing, make the voice and leave the picture alone.
+    if card_exists(slug) and image_file.is_file():
         meta = read_meta(slug) or {}
         urls = public_urls(slug)
+        if not audio_file.is_file():
+            async with httpx.AsyncClient() as client:
+                tts_info = await _generate_tts(client, word, audio_file)
+            meta["audio_bytes"] = tts_info["bytes"]
+            meta["tts_voice"] = tts_info["voice_id"]
         meta.setdefault("word", word)
         meta.setdefault("slug", slug)
         meta.setdefault("image_path", str(image_file))
@@ -661,22 +812,12 @@ async def create_card(body: CreateCardRequest) -> CardResponse:
         meta.setdefault("image_url", urls["image_url"])
         meta.setdefault("audio_url", urls["audio_url"])
         meta.setdefault("created_at", utc_now())
+        if hint and "hint" not in meta:
+            meta["hint"] = hint
         write_meta(slug, meta)
         _set_card_folder(board, slug, folder_id)
         save_board(reconcile_board(board))
-        return CardResponse(
-            word=meta["word"],
-            slug=slug,
-            image_path=meta["image_path"],
-            audio_path=meta["audio_path"],
-            image_url=meta["image_url"],
-            audio_url=meta["audio_url"],
-            created_at=meta["created_at"],
-            image_bytes=meta.get("image_bytes"),
-            audio_bytes=meta.get("audio_bytes"),
-            kind="word",
-            folder_id=folder_id,
-        )
+        return _card_response(slug, meta, folder_id)
 
     source_image: Path | None = None
     if body.image_from:
@@ -697,8 +838,8 @@ async def create_card(body: CreateCardRequest) -> CardResponse:
                 "prompt": None,
             }
         else:
-            img_info = await _generate_image(client, word, image_file, hint)
-        tts_info = await generate_tts(client, word, audio_file)
+            img_info = await get_or_create_picture(client, word, image_file, hint)
+        tts_info = await _generate_tts(client, word, audio_file)
 
     now = utc_now()
     urls = public_urls(slug)
@@ -722,63 +863,79 @@ async def create_card(body: CreateCardRequest) -> CardResponse:
 
     _set_card_folder(board, slug, folder_id)
     save_board(reconcile_board(board))
-
-    return CardResponse(
-        word=meta["word"],
-        slug=slug,
-        image_path=meta["image_path"],
-        audio_path=meta["audio_path"],
-        image_url=meta["image_url"],
-        audio_url=meta["audio_url"],
-        created_at=meta["created_at"],
-        image_bytes=meta["image_bytes"],
-        audio_bytes=meta["audio_bytes"],
-        kind="word",
-        folder_id=folder_id,
-    )
+    return _card_response(slug, meta, folder_id)
 
 
 # ---------------------------------------------------------------------------
 # Regenerate one card's picture (caregiver "New picture")
 # ---------------------------------------------------------------------------
 
-#: Seconds before the same card can get another new picture.
-REGEN_COOLDOWN_SECONDS = int(os.environ.get("HOPESVOICE_REGEN_COOLDOWN_SECONDS", "20"))
-#: New pictures allowed per UTC day across all cards (each costs one image generation).
-REGEN_DAILY_CAP = int(os.environ.get("HOPESVOICE_REGEN_DAILY_CAP", "40"))
+
+@app.get("/v1/ops/spend")
+async def get_spend() -> dict[str, Any]:
+    """UTC-day image and voice counts, for ops. Does not include API keys or card text."""
+    state = _load_spend()
+    cap = REGEN_DAILY_CAP
+    return {
+        "date": state["date"],
+        "images": state["images"],
+        "voices": state["voices"],
+        "image_cap": cap,
+        "images_remaining": max(0, cap - state["images"]),
+    }
 
 
-def _regen_counter_path() -> Path:
-    return DATA_DIR.parent / "system" / "regen-counter.json"
-
-
-def _take_regen_budget() -> None:
-    """Count one regeneration against today's cap, or raise 429."""
-    path = _regen_counter_path()
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    try:
-        state = json.loads(path.read_text())
-    except (OSError, ValueError):
-        state = {}
-    count = state.get("count", 0) if state.get("date") == today else 0
-    if count >= REGEN_DAILY_CAP:
-        raise HTTPException(status_code=429, detail="Too many new pictures today. Try again tomorrow.")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"date": today, "count": count + 1}))
+@app.get("/v1/cards/{slug}/pictures")
+async def list_pictures(slug: str) -> dict[str, Any]:
+    """Every saved picture for this card, so a caregiver can pick one already paid for."""
+    meta = read_meta(slug)
+    card_dir = DATA_DIR / slug
+    if not meta or not card_dir.is_dir():
+        raise HTTPException(status_code=404, detail=f"card '{slug}' not found")
+    pictures = list_card_pictures(slug, card_dir)
+    return {"slug": slug, "pictures": pictures, "count": len(pictures)}
 
 
 @app.post("/v1/cards/{slug}/image", response_model=CardResponse)
 async def regenerate_card_image(slug: str, body: RegenerateImageRequest | None = None) -> CardResponse:
-    """Make a new original picture for an existing card. Audio is kept.
+    """Make a new original picture, or restore one from history. Audio is kept.
 
-    The previous picture is kept next to it as ``image.prev.png``. The asset URL does not
-    change; its ETag / Last-Modified do, so devices re-download it on their next check.
+    Previous pictures are kept under ``history/`` and also as ``image.prev.png``.
+    The asset URL does not change; its ETag / Last-Modified do, so devices
+    re-download it on their next check.
     """
     meta = read_meta(slug)
     card_dir = DATA_DIR / slug
     image_file = card_dir / "image.png"
     if not meta or not card_dir.is_dir():
         raise HTTPException(status_code=404, detail=f"card '{slug}' not found")
+
+    word = meta.get("word") or slug
+    restore = body.restore if body else None
+    if restore is not None:
+        src = history_file(card_dir, restore)
+        if src is None:
+            raise HTTPException(status_code=404, detail=f"no picture revision {restore}")
+        if image_file.is_file() and image_file.read_bytes() != src.read_bytes():
+            archive_card_picture(card_dir)
+        shutil.copy2(src, image_file)
+        urls = public_urls(slug)
+        meta.update(
+            {
+                "image_path": str(image_file),
+                "image_url": urls["image_url"],
+                "image_bytes": image_file.stat().st_size,
+                "image_model": f"history:{restore}",
+                "image_revision": int(meta.get("image_revision", 0)) + 1,
+            }
+        )
+        meta.setdefault("audio_path", str(card_dir / "audio.mp3"))
+        meta.setdefault("audio_url", urls["audio_url"])
+        meta.setdefault("created_at", utc_now())
+        write_meta(slug, meta)
+        board = reconcile_board(load_board())
+        return _card_response(slug, meta, board["card_folder"].get(slug))
+
     last = meta.get("image_regenerated_at")
     if last:
         try:
@@ -787,17 +944,20 @@ async def regenerate_card_image(slug: str, body: RegenerateImageRequest | None =
             elapsed = REGEN_COOLDOWN_SECONDS
         if elapsed < REGEN_COOLDOWN_SECONDS:
             raise HTTPException(status_code=429, detail="That button just got a new picture. Wait a moment.")
-    _take_regen_budget()
 
-    word = meta.get("word") or slug
     # A new hint replaces the saved one; no hint reuses it.
     hint = clean_hint(body.hint if body else None) or meta.get("hint")
     fresh = card_dir / "image.new.png"
     async with httpx.AsyncClient() as client:
+        # Rerolls always generate a new original — but only after the budget check
+        # inside get_or_create? No: a reroll is an explicit "new picture" request,
+        # so it must not reuse the current library current. It still records history
+        # so a later pick is free.
+        _take_regen_budget()
         img_info = await _generate_image(client, word, fresh, hint)
-    if image_file.is_file():
-        shutil.copy2(image_file, card_dir / "image.prev.png")
+    archive_card_picture(card_dir)
     os.replace(fresh, image_file)
+    PictureLibrary(SYSTEM_DIR, DATA_DIR).record(word, hint, image_file, utc_now())
 
     urls = public_urls(slug)
     meta.update(
@@ -818,19 +978,7 @@ async def regenerate_card_image(slug: str, body: RegenerateImageRequest | None =
     meta.setdefault("created_at", utc_now())
     write_meta(slug, meta)
     board = reconcile_board(load_board())
-    return CardResponse(
-        word=word,
-        slug=slug,
-        image_path=meta["image_path"],
-        audio_path=meta["audio_path"],
-        image_url=meta["image_url"],
-        audio_url=meta["audio_url"],
-        created_at=meta["created_at"],
-        image_bytes=meta.get("image_bytes"),
-        audio_bytes=meta.get("audio_bytes"),
-        kind="word",
-        folder_id=board["card_folder"].get(slug),
-    )
+    return _card_response(slug, meta, board["card_folder"].get(slug))
 
 
 @app.get("/v1/cards")
