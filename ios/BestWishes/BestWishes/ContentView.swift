@@ -40,6 +40,7 @@ struct ContentView: View {
     @State private var showingFolderShareReview = false
     @State private var pendingFolderShare: PendingFolderShare?
     @State private var help = CaregiverHelp()
+    @State private var scanner = SwitchScanner()
     @State private var boardPage = 0
     @State private var boardPageCount = 1
     @State private var forceRowsPerPage: Int?
@@ -349,6 +350,22 @@ struct ContentView: View {
         .sheet(isPresented: caregiverHelpPresented) {
             CaregiverHelpSheet { help.showingHelp = false }
         }
+        .sheet(isPresented: $scanner.showingSetup) {
+            SwitchScanSetupSheet(
+                settings: Binding(
+                    get: { store.settings.resolvedSwitchScan },
+                    set: { store.settings.switchScan = $0 }
+                ),
+                onClose: { scanner.showingSetup = false }
+            )
+        }
+        .environment(\.scanHighlightID, scanner.currentID)
+        .background {
+            if scanner.isOn {
+                SwitchKeyCatcher(enabled: true, onKey: { scanner.handleKey($0) })
+                    .frame(width: 0, height: 0)
+            }
+        }
         .environment(\.boardChrome, chrome)
         .environment(\.buttonDisplay, store.settings.resolvedButtonDisplay)
         .environment(\.pictureUnderLabel, store.settings.resolvedButtonDisplay.wordAbovePicture)
@@ -358,8 +375,25 @@ struct ContentView: View {
         }
         .onAppear {
             consumeLaunchArguments()
+            scanner.onActivate = { target in activateScanTarget(target) }
+            scanner.onCue = { name in store.speakTypingCue(name) }
+            scanner.apply(store.settings.resolvedSwitchScan)
+            refreshScanTargets()
             help.offerChecklistIfNeeded(isCaregiver: mode.isCaregiver, isKidMode: !mode.isCaregiver)
             help.offerNextHint(isCaregiver: mode.isCaregiver, isKidMode: !mode.isCaregiver)
+        }
+        .onChange(of: store.settings.switchScan) { _, _ in
+            scanner.apply(store.settings.resolvedSwitchScan)
+            refreshScanTargets()
+        }
+        .onChange(of: store.strip.chips.count) { _, _ in
+            refreshScanTargets()
+        }
+        .onChange(of: store.folderPath) { _, _ in
+            refreshScanTargets()
+        }
+        .onChange(of: store.currentItems.count) { _, _ in
+            refreshScanTargets()
         }
         .onChange(of: mode.isCaregiver) { _, isCaregiver in
             help.offerChecklistIfNeeded(isCaregiver: isCaregiver, isKidMode: !isCaregiver)
@@ -909,6 +943,7 @@ struct ContentView: View {
             .disabled(store.isAtRoot && !store.isGuideHighlighted("folderHome"))
             .opacity(store.isGuideDimmed("folderHome") ? 0.3 : (store.isAtRoot ? 0.45 : 1))
             .accessibilityIdentifier("folderHome")
+            .scanTarget("folderHome")
             .accessibilityLabel("Home")
             .accessibilityHint("Returns to the first board")
             }
@@ -935,6 +970,7 @@ struct ContentView: View {
             .disabled(store.isAtRoot)
             .opacity(store.isAtRoot ? 0.45 : 1)
             .accessibilityIdentifier("folderBack")
+            .scanTarget("folderBack")
             .accessibilityLabel("Folder back")
             .accessibilityHint("Returns to the parent board")
         }
@@ -1591,6 +1627,7 @@ struct ContentView: View {
             }
             .disabled(store.strip.isEmpty)
             .accessibilityIdentifier("speakSentence")
+            .scanTarget("speakSentence")
             .accessibilityLabel("Speak sentence")
 
             ScrollViewReader { proxy in
@@ -1673,6 +1710,7 @@ struct ContentView: View {
             }
             .disabled(store.strip.isEmpty)
             .accessibilityIdentifier("backspaceSentence")
+            .scanTarget("backspaceSentence")
             .accessibilityLabel("Backspace")
 
             Button {
@@ -1693,6 +1731,7 @@ struct ContentView: View {
             }
             .disabled(store.strip.isEmpty)
             .accessibilityIdentifier("clearSentence")
+            .scanTarget("clearSentence")
             .accessibilityLabel("Clear sentence")
         }
         .padding(.horizontal, chrome.stripPadding)
@@ -1760,6 +1799,7 @@ struct ContentView: View {
                 }
                 .disabled(store.strip.isEmpty)
                 .accessibilityIdentifier("backspaceSentence")
+                .scanTarget("backspaceSentence")
                 .accessibilityLabel("Delete last")
                 .padding(.trailing, 8)
             }
@@ -2024,6 +2064,7 @@ struct ContentView: View {
             .accessibilityValue(comingSoon ? "Coming soon" : (dimmed ? "Hidden" : ""))
             .accessibilityHint("Adds this word to the sentence")
             .accessibilityIdentifier("card-\(card.slug)")
+            .scanTarget("card-\(card.slug)")
         case .folder(let folder):
             ZStack(alignment: .topTrailing) {
                 FolderCell(
@@ -2069,6 +2110,7 @@ struct ContentView: View {
             .accessibilityValue(comingSoon ? "Coming soon" : (dimmed ? "Hidden" : ""))
             .accessibilityHint("Opens this folder")
             .accessibilityIdentifier("folder-\(folder.id)")
+            .scanTarget("folder-\(folder.id)")
         }
     }
 
@@ -2257,6 +2299,7 @@ struct ContentView: View {
                 .accessibilityLabel(label ?? card.word)
                 .accessibilityHint("Adds this word to the sentence")
                 .accessibilityIdentifier(identifier)
+                .scanTarget(identifier)
                 .accessibilityAction { action() }
                 .accessibilityAction(named: "Word forms") { showForms(card) }
         } else {
@@ -2266,6 +2309,7 @@ struct ContentView: View {
                 .accessibilityLabel(label ?? card.word)
                 .accessibilityHint("Adds this word to the sentence")
                 .accessibilityIdentifier(identifier)
+                .scanTarget(identifier)
                 .optionalLongPress(enabled: true) { handleWordHold(card) }
                 .accessibilityAction(named: "Word forms") { showForms(card) }
         }
@@ -2766,6 +2810,142 @@ struct ContentView: View {
         if args.contains("-VoiceListen") {
             Task { await runVoiceListenLaunchHooks() }
         }
+        applySwitchScanLaunchHooks(args)
+    }
+
+    private func applySwitchScanLaunchHooks(_ args: [String]) {
+        var scan = store.settings.switchScan ?? .default
+        var changed = false
+        if let idx = args.firstIndex(of: "-SwitchScan"), args.indices.contains(idx + 1) {
+            switch args[idx + 1].lowercased() {
+            case "auto": scan.mode = .auto; changed = true
+            case "step": scan.mode = .step; changed = true
+            case "off": scan.mode = .off; changed = true
+            default: break
+            }
+        }
+        if let idx = args.firstIndex(of: "-ScanSpeed"), args.indices.contains(idx + 1) {
+            if let speed = SwitchScanSpeed(rawValue: args[idx + 1].lowercased()) {
+                scan.speed = speed
+                changed = true
+            }
+        }
+        if changed {
+            store.settings.switchScan = scan
+            scanner.apply(scan)
+        }
+        if args.contains("-OpenScanSetup") {
+            scanner.showingSetup = true
+        }
+        let actions: [String]
+        if let idx = args.firstIndex(of: "-ScanActions"), args.indices.contains(idx + 1) {
+            actions = args[idx + 1]
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                .filter { !$0.isEmpty }
+        } else {
+            var list: [String] = []
+            if args.contains("-ScanNext") { list.append("next") }
+            if args.contains("-ScanSelect") { list.append("select") }
+            actions = list
+        }
+        if !actions.isEmpty || changed {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                refreshScanTargets()
+                if scanner.isOn, scanner.currentID == nil {
+                    scanner.moveToStart()
+                }
+                for action in actions {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    switch action {
+                    case "next": scanner.moveNext()
+                    case "select": scanner.select()
+                    default: break
+                    }
+                }
+            }
+        }
+    }
+
+    private func refreshScanTargets() {
+        var list: [SwitchScanTarget] = []
+        if !store.strip.isEmpty {
+            list.append(SwitchScanTarget(id: "speakSentence", name: "Speak", group: .bar))
+            list.append(SwitchScanTarget(id: "backspaceSentence", name: "Back", group: .bar))
+            list.append(SwitchScanTarget(id: "clearSentence", name: "Clear", group: .bar))
+        }
+        if !store.isAtRoot {
+            if mode.showsHomeButton {
+                list.append(SwitchScanTarget(id: "folderHome", name: "Home", group: .folders))
+            }
+            list.append(SwitchScanTarget(id: "folderBack", name: "Back", group: .folders))
+        }
+        if !store.coreCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
+            for card in store.coreCards {
+                list.append(SwitchScanTarget(id: "coreWord-\(card.slug)", name: store.displayLabel(for: card), group: .core))
+            }
+        }
+        if !store.recentCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
+            for card in store.recentCards {
+                list.append(SwitchScanTarget(id: "recentWord-\(card.slug)", name: store.displayLabel(for: card), group: .recents))
+            }
+        }
+        for item in visibleBoardItems {
+            if store.isComingSoon(item.id) { continue }
+            switch item {
+            case .word(let card):
+                list.append(SwitchScanTarget(id: "card-\(card.slug)", name: store.displayLabel(for: card), group: .board))
+            case .folder(let folder):
+                list.append(SwitchScanTarget(id: "folder-\(folder.id)", name: store.displayLabel(for: folder), group: .board))
+            }
+        }
+        scanner.setTargets(list)
+    }
+
+    private func activateScanTarget(_ target: SwitchScanTarget) {
+        mode.noteInteraction()
+        switch target.id {
+        case "speakSentence":
+            store.speakStrip()
+        case "backspaceSentence":
+            store.backspaceStrip()
+        case "clearSentence":
+            store.clearStrip()
+        case "folderHome":
+            store.goHome()
+            Task { await store.refresh() }
+        case "folderBack":
+            store.goBack()
+            Task { await store.refresh() }
+        default:
+            if target.id.hasPrefix("coreWord-") {
+                let slug = String(target.id.dropFirst("coreWord-".count))
+                if let card = store.coreCards.first(where: { $0.slug == slug }) {
+                    store.tapCore(card)
+                }
+            } else if target.id.hasPrefix("recentWord-") {
+                let slug = String(target.id.dropFirst("recentWord-".count))
+                if let card = store.recentCards.first(where: { $0.slug == slug }) {
+                    store.tapRecent(card)
+                }
+            } else if target.id.hasPrefix("card-") {
+                let slug = String(target.id.dropFirst("card-".count))
+                if let item = visibleBoardItems.first(where: { $0.id == slug }) {
+                    handleBoardTap(item, at: nil)
+                }
+            } else if target.id.hasPrefix("folder-") {
+                let id = String(target.id.dropFirst("folder-".count))
+                if let item = visibleBoardItems.first(where: {
+                    if case .folder(let folder) = $0 { return folder.id == id }
+                    return false
+                }) {
+                    handleBoardTap(item, at: nil)
+                }
+            }
+        }
+        refreshScanTargets()
+        scanner.moveToStart()
     }
 
     private func consumeVoiceTranscript(_ transcript: String?) {
