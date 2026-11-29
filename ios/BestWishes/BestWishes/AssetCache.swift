@@ -301,7 +301,26 @@ final class AssetCache: Sendable {
         return (try? JSONDecoder().decode([String].self, from: data)) ?? []
     }
 
-    func hiddenFileURL(for profile: KidProfile) -> URL {
+    
+    func saveRecentSearches(_ queries: [String], for profile: KidProfile) {
+        do {
+            let data = try JSONEncoder().encode(queries)
+            try data.write(to: recentSearchesFileURL(for: profile), options: .atomic)
+        } catch {
+            print("BestWishes: failed to persist recent searches: \(error)")
+        }
+    }
+
+    func loadRecentSearches(for profile: KidProfile) -> [String] {
+        guard let data = try? Data(contentsOf: recentSearchesFileURL(for: profile)) else { return [] }
+        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+    }
+
+    func recentSearchesFileURL(for profile: KidProfile) -> URL {
+        root.appendingPathComponent("recent-searches-\(profile.fileKey).json")
+    }
+
+func hiddenFileURL(for profile: KidProfile) -> URL {
         root.appendingPathComponent("hidden-\(profile.fileKey).json")
     }
 
