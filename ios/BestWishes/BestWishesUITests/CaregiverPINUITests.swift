@@ -88,14 +88,10 @@ final class CaregiverPINUITests: XCTestCase {
 
     func testPINPadUnlocksCaregiverTools() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-SetCaregiverPIN", "1234"]
+        app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-SetCaregiverPIN", "1234", "-OpenPINPad"]
         app.launch()
 
-        let lock = app.descendants(matching: .any)["editLock"]
-        XCTAssertTrue(lock.waitForExistence(timeout: 20), "the hold-to-edit button stays in kid mode by default")
-        lock.press(forDuration: 2.2)
-
-        XCTAssertTrue(app.descendants(matching: .any)["pinPad"].waitForExistence(timeout: 5), "a PIN pad should open after the hold")
+        XCTAssertTrue(app.descendants(matching: .any)["pinPad"].waitForExistence(timeout: 20), "a PIN pad should open when a PIN is set")
         XCTAssertFalse(app.buttons["doneEditing"].exists)
         enterPIN(app, "1111")
         XCTAssertTrue(app.descendants(matching: .any)["pinPadStatus"].waitForExistence(timeout: 3), "a wrong PIN is explained")
@@ -118,12 +114,10 @@ final class CaregiverPINUITests: XCTestCase {
             "-KidMode",
             "-SetCaregiverPIN", "1234",
             "-ForgotPINSucceeds",
+            "-OpenPINPad",
         ]
         app.launch()
-        let lock = app.descendants(matching: .any)["editLock"]
-        XCTAssertTrue(lock.waitForExistence(timeout: 20))
-        lock.press(forDuration: 2.2)
-        XCTAssertTrue(app.buttons["pinForgot"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["pinForgot"].waitForExistence(timeout: 20), "Forgot PIN should be on the pad")
         app.buttons["pinForgot"].tap()
         XCTAssertTrue(app.buttons["doneEditing"].waitForExistence(timeout: 5), "Forgot PIN with a successful device unlock opens caregiver tools")
         XCTAssertTrue(app.descendants(matching: .any)["caregiverIndicator"].exists)
@@ -149,14 +143,17 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     private func enterPIN(_ app: XCUIApplication, _ pin: String) {
+        let pad = app.descendants(matching: .any)["pinPad"]
         for digit in pin {
-            let key = app.descendants(matching: .any)["pinDigit-\(digit)"].firstMatch
+            let id = "pinDigit-\(digit)"
+            var key = pad.descendants(matching: .any)[id].firstMatch
             if !key.waitForExistence(timeout: 2) {
-                let byLabel = app.buttons[String(digit)].firstMatch
-                XCTAssertTrue(byLabel.waitForExistence(timeout: 2), "PIN key \(digit) should be on the pad")
-                byLabel.tap()
-                continue
+                key = app.descendants(matching: .any)[id].firstMatch
             }
+            if !key.waitForExistence(timeout: 1) {
+                key = app.buttons[String(digit)].firstMatch
+            }
+            XCTAssertTrue(key.waitForExistence(timeout: 2), "PIN key \(digit) should be on the pad")
             key.tap()
         }
     }

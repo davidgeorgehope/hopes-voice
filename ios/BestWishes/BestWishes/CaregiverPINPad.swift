@@ -54,6 +54,8 @@ struct CaregiverPINPad: View {
             }
         }
         .interactiveDismissDisabled(isAskingDevice)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pinPad")
     }
 
     private var title: String {
@@ -125,7 +127,6 @@ struct CaregiverPINPad: View {
                 }
             }
         }
-        .accessibilityIdentifier("pinPad")
     }
 
     @ViewBuilder
