@@ -3,7 +3,7 @@ import XCTest
 @testable import BestWishes
 
 /// Backup / restore of the whole vocabulary: one file carries every profile's board, edits,
-/// on-device pictures, and settings to a fresh device, and a bad file changes nothing.
+/// on-device pictures, recorded voices, and settings to a fresh device, and a bad file changes nothing.
 @MainActor
 final class VocabularyBackupTests: XCTestCase {
     private var roots: [URL] = []
@@ -43,6 +43,7 @@ final class VocabularyBackupTests: XCTestCase {
         cache.saveLabelOverlays(["dog": "puppy"], for: .child2)
         cache.saveCards([Card(word: "grandma", slug: "grandma", imageURL: "", audioURL: "")])
         XCTAssertTrue(cache.saveLocalImage(photo(.red), for: "grandma"))
+        XCTAssertTrue(cache.writeRecordedVoice(RecordedVoice.silentWav(), for: "grandma"))
         var settings = ProfileSettings.default
         settings.colorScheme = "custom"
         cache.saveProfileSettings(settings, for: .child2)
@@ -71,6 +72,8 @@ final class VocabularyBackupTests: XCTestCase {
         XCTAssertEqual(cache.loadProfileSettings(for: .child2).colorScheme, "custom")
         XCTAssertTrue(cache.isLocalImage("grandma"))
         XCTAssertEqual(try Data(contentsOf: cache.imageURL(for: "grandma")), try Data(contentsOf: oldCache.imageURL(for: "grandma")))
+        XCTAssertTrue(cache.hasRecordedVoice("grandma"))
+        XCTAssertEqual(cache.loadRecordedVoice("grandma"), RecordedVoice.silentWav())
         XCTAssertEqual(defaults.integer(forKey: GridLayout.rowsKey(for: .child1)), 5)
         XCTAssertEqual(GridLayout(defaults: defaults, profile: .child1).columnCount, 7)
         XCTAssertNotNil(store.banner)

@@ -96,6 +96,7 @@ final class SyncDocTests: XCTestCase {
         XCTAssertEqual(decoded.overlays.positions[""]?["more"], GridCoord(row: 1, col: 2))
         XCTAssertEqual(decoded.overlays.styles["more"]?.backgroundHex, "FFD0D0")
         XCTAssertTrue(decoded.overlays.followUps.isEmpty, "old sync docs without followUps still decode")
+        XCTAssertTrue(decoded.overlays.recordings.isEmpty, "old sync docs without recordings still decode")
         let again = try JSONDecoder().decode(SyncDoc.self, from: JSONEncoder().encode(decoded))
         XCTAssertEqual(again, decoded)
     }

@@ -1163,6 +1163,22 @@ final class CardStore {
         imageRevision[slug, default: 0] += 1
     }
 
+    func hasRecordedVoice(_ slug: String) -> Bool {
+        cache.hasRecordedVoice(slug)
+    }
+
+    @discardableResult
+    func setRecordedVoice(_ data: Data, for slug: String) -> Bool {
+        let ok = cache.writeRecordedVoice(data, for: slug)
+        if ok { bumpImage(slug) }
+        return ok
+    }
+
+    func clearRecordedVoice(for slug: String) {
+        cache.removeRecordedVoice(for: slug)
+        bumpImage(slug)
+    }
+
     /// Every picture we already have: the server's whole card list, plus this board's own
     /// cards (offline, or an imported board). Typed and phrase chips are not pictures.
     func pictureLibraryCards() async -> [Card] {

@@ -116,6 +116,54 @@ final class AssetCache: Sendable {
         try? fileManager.removeItem(at: image)
     }
 
+    func recordedVoiceURL(for slug: String) -> URL {
+        directory(for: slug).appendingPathComponent("voice.m4a")
+    }
+
+    func recordedVoiceMarkerURL(for slug: String) -> URL {
+        directory(for: slug).appendingPathComponent("voice.local")
+    }
+
+    func hasRecordedVoice(_ slug: String) -> Bool {
+        fileManager.fileExists(atPath: recordedVoiceURL(for: slug).path)
+            && fileManager.fileExists(atPath: recordedVoiceMarkerURL(for: slug).path)
+    }
+
+    /// Caregiver recording, kept next to the button and never sent to the public repo.
+    @discardableResult
+    func writeRecordedVoice(_ data: Data, for slug: String) -> Bool {
+        guard !data.isEmpty else { return false }
+        defer { noteChange(nil) }
+        let dir = directory(for: slug)
+        try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        do {
+            try data.write(to: recordedVoiceURL(for: slug), options: .atomic)
+            try Data("local".utf8).write(to: recordedVoiceMarkerURL(for: slug), options: .atomic)
+            return true
+        } catch {
+            print("BestWishes: failed to write recorded voice for \(slug): \(error)")
+            return false
+        }
+    }
+
+    func loadRecordedVoice(_ slug: String) -> Data? {
+        guard hasRecordedVoice(slug) else { return nil }
+        return try? Data(contentsOf: recordedVoiceURL(for: slug))
+    }
+
+    func removeRecordedVoice(for slug: String) {
+        defer { noteChange(nil) }
+        try? fileManager.removeItem(at: recordedVoiceURL(for: slug))
+        try? fileManager.removeItem(at: recordedVoiceMarkerURL(for: slug))
+    }
+
+    /// Slugs that have a caregiver recording on this device (these are what sync shares).
+    func recordedVoiceSlugs() -> [String] {
+        let assets = root.appendingPathComponent("assets", isDirectory: true)
+        let names = (try? fileManager.contentsOfDirectory(atPath: assets.path)) ?? []
+        return names.filter { hasRecordedVoice($0) }.sorted()
+    }
+
     /// Slugs that have a caregiver photo on this device (these are what sync shares).
     func localImageSlugs() -> [String] {
         let assets = root.appendingPathComponent("assets", isDirectory: true)

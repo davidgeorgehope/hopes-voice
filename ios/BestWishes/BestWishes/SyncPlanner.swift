@@ -73,6 +73,9 @@ nonisolated enum SyncPlanner {
         for slug in cache.localImageSlugs() {
             if let sha = sha(of: slug, cache: cache, state: &state) { doc.images[slug] = sha }
         }
+        for slug in cache.recordedVoiceSlugs() {
+            if let sha = shaOfRecording(slug, cache: cache, state: &state) { doc.overlays.recordings[slug] = sha }
+        }
         return doc
     }
 
@@ -85,6 +88,20 @@ nonisolated enum SyncPlanner {
         guard let data = try? Data(contentsOf: url) else { return nil }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         state.fingerprints[slug] = .init(size: size, mtime: mtime, sha: digest)
+        return digest
+    }
+
+    static func shaOfRecording(_ slug: String, cache: AssetCache, state: inout SyncState) -> String? {
+        let url = cache.recordedVoiceURL(for: slug)
+        guard cache.hasRecordedVoice(slug),
+              let attrs = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
+        let size = (attrs[.size] as? Int) ?? 0
+        let mtime = ((attrs[.modificationDate] as? Date) ?? .distantPast).timeIntervalSince1970
+        let key = "voice:\(slug)"
+        if let known = state.fingerprints[key], known.size == size, known.mtime == mtime { return known.sha }
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let digest = hash(data)
+        state.fingerprints[key] = .init(size: size, mtime: mtime, sha: digest)
         return digest
     }
 
@@ -118,6 +135,25 @@ nonisolated enum SyncPlanner {
                         )
                     }
                 }
+            }
+            for (slug, sha) in final.overlays.recordings where local.overlays.recordings[slug] != sha {
+                guard let data = try? Data(contentsOf: blobURL(cache, sha)), hash(data) == sha else { continue }
+                if cache.writeRecordedVoice(data, for: slug) {
+                    changed.append(slug)
+                    let url = cache.recordedVoiceURL(for: slug)
+                    if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path) {
+                        state.fingerprints["voice:\(slug)"] = .init(
+                            size: (attrs[.size] as? Int) ?? 0,
+                            mtime: ((attrs[.modificationDate] as? Date) ?? .distantPast).timeIntervalSince1970,
+                            sha: sha
+                        )
+                    }
+                }
+            }
+            for slug in local.overlays.recordings.keys where final.overlays.recordings[slug] == nil {
+                cache.removeRecordedVoice(for: slug)
+                state.fingerprints["voice:\(slug)"] = nil
+                changed.append(slug)
             }
         }
         saveState(state, cache, profile)
@@ -205,6 +241,7 @@ actor SyncWorker {
             var pushed = false
             if merged != remoteDoc {
                 try await uploadPictures(merged, local: local, state: &state, client: client)
+                try await uploadRecordings(merged, local: local, state: &state, client: client)
                 do {
                     let record = try await client.push(
                         profile: profileID, doc: merged, expectedVersion: remoteVersion,
@@ -224,6 +261,7 @@ actor SyncWorker {
 
             if merged != onDisk {
                 try await downloadPictures(merged, local: onDisk, client: client)
+                try await downloadRecordings(merged, local: onDisk, client: client)
                 state.pending = merged
                 state.pendingVersion = state.baseVersion
                 // The apply merges against the files as they are now.
@@ -254,6 +292,28 @@ actor SyncWorker {
 
     private func downloadPictures(_ doc: SyncDoc, local: SyncDoc, client: SyncClient) async throws {
         for (slug, sha) in doc.images where local.images[slug] != sha {
+            let url = SyncPlanner.blobURL(cache, sha)
+            if let data = try? Data(contentsOf: url), SyncPlanner.hash(data) == sha { continue }
+            let data = try await client.getBlob(sha)
+            guard SyncPlanner.hash(data) == sha else { continue }
+            try data.write(to: url, options: .atomic)
+        }
+    }
+
+    private func uploadRecordings(_ doc: SyncDoc, local: SyncDoc, state: inout SyncState, client: SyncClient) async throws {
+        for (slug, sha) in doc.overlays.recordings where local.overlays.recordings[slug] == sha && !state.uploaded.contains(sha) {
+            if try await client.hasBlob(sha) {
+                state.uploaded.insert(sha)
+                continue
+            }
+            guard let data = cache.loadRecordedVoice(slug), SyncPlanner.hash(data) == sha else { continue }
+            try await client.putBlob(sha, data: data)
+            state.uploaded.insert(sha)
+        }
+    }
+
+    private func downloadRecordings(_ doc: SyncDoc, local: SyncDoc, client: SyncClient) async throws {
+        for (slug, sha) in doc.overlays.recordings where local.overlays.recordings[slug] != sha {
             let url = SyncPlanner.blobURL(cache, sha)
             if let data = try? Data(contentsOf: url), SyncPlanner.hash(data) == sha { continue }
             let data = try await client.getBlob(sha)

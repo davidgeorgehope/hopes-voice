@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Everything a caregiver made on this device, in one file: for each profile the imported board,
 /// hide / order / label / position / spoken-text / color edits, settings, message bar, grid size,
-/// and recents, plus every on-device picture. Format `hopesvoice.backup/v1`.
+/// and recents, plus every on-device picture and recorded voice. Format `hopesvoice.backup/v1`.
 /// Words that live on the server are not copied; the server keeps them.
 nonisolated struct VocabularyBackup: Codable, Equatable, Sendable {
     static let format = "hopesvoice.backup/v1"
@@ -16,6 +16,32 @@ nonisolated struct VocabularyBackup: Codable, Equatable, Sendable {
     var profiles: [String: Profile] = [:]
     /// sha256 → picture bytes. `Profile.doc.images` maps each slug to one of these.
     var pictures: [String: Data] = [:]
+    /// sha256 → recorded-voice bytes (voice.m4a). Missing on old backups.
+    var recordings: [String: Data] = [:]
+
+    enum CodingKeys: String, CodingKey {
+        case format, createdAt, profiles, pictures, recordings
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        format = try c.decodeIfPresent(String.self, forKey: .format) ?? VocabularyBackup.format
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        profiles = try c.decodeIfPresent([String: Profile].self, forKey: .profiles) ?? [:]
+        pictures = try c.decodeIfPresent([String: Data].self, forKey: .pictures) ?? [:]
+        recordings = try c.decodeIfPresent([String: Data].self, forKey: .recordings) ?? [:]
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(format, forKey: .format)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(profiles, forKey: .profiles)
+        try c.encode(pictures, forKey: .pictures)
+        if !recordings.isEmpty { try c.encode(recordings, forKey: .recordings) }
+    }
 
     struct Profile: Codable, Equatable, Sendable {
         var doc: SyncDoc
@@ -54,6 +80,11 @@ enum VocabularyBackupIO {
                 if let sha = doc.images[slug], backup.pictures[sha] == nil,
                    let data = try? Data(contentsOf: cache.imageURL(for: slug)) {
                     backup.pictures[sha] = data
+                }
+            }
+            for (slug, sha) in doc.overlays.recordings {
+                if backup.recordings[sha] == nil, let data = cache.loadRecordedVoice(slug) {
+                    backup.recordings[sha] = data
                 }
             }
             backup.profiles[profile.fileKey] = .init(
@@ -95,6 +126,11 @@ enum VocabularyBackupIO {
                     throw BackupError.missingPicture(slug)
                 }
             }
+            for (slug, sha) in profile.doc.overlays.recordings.sorted(by: { $0.key < $1.key }) {
+                guard let bytes = backup.recordings[sha], SyncPlanner.hash(bytes) == sha else {
+                    throw BackupError.missingPicture(slug)
+                }
+            }
             if let board = profile.doc.board {
                 guard let raw = SyncPlanner.encodeBoard(board),
                       let document = try? BoardImport.decode(raw),
@@ -111,6 +147,9 @@ enum VocabularyBackupIO {
                 guard let saved = backup.profiles[profile.fileKey] else { continue }
                 for (slug, sha) in saved.doc.images {
                     if let bytes = backup.pictures[sha] { cache.writeLocalImageData(bytes, for: slug) }
+                }
+                for (slug, sha) in saved.doc.overlays.recordings {
+                    if let bytes = backup.recordings[sha] { cache.writeRecordedVoice(bytes, for: slug) }
                 }
                 if let board = saved.doc.board, let raw = SyncPlanner.encodeBoard(board) {
                     cache.saveImportedBoard(raw, for: profile)

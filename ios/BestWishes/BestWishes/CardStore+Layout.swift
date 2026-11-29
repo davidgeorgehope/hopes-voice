@@ -120,6 +120,10 @@ extension CardStore {
             let follow = followUp(for: card.slug)
             draft.afterWord = follow.after
             draft.holdAfterWord = follow.onHold
+            if hasRecordedVoice(card.slug) {
+                draft.hasRecordedVoice = true
+                draft.recordedVoiceData = cache.loadRecordedVoice(card.slug)
+            }
         }
         return draft
     }
@@ -166,6 +170,12 @@ extension CardStore {
         place(id: itemID, at: draft.coord)
         if draft.kind == .word {
             setFollowUp(ButtonFollowUp(after: draft.afterWord, onHold: draft.holdAfterWord), for: editorSlug(itemID))
+            let slug = editorSlug(itemID)
+            if draft.removeRecordedVoice {
+                clearRecordedVoice(for: slug)
+            } else if let data = draft.recordedVoiceData {
+                setRecordedVoice(data, for: slug)
+            }
         }
         if draft.existingID != nil {
             if draft.isHidden, !hiddenSlugs.contains(itemID) {
