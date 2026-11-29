@@ -142,6 +142,27 @@ struct BoardSettingsSheet: View {
         )
     }
 
+    private var wordPositionBinding: Binding<Bool> {
+        Binding(
+            get: { draft.resolvedButtonWordAbove },
+            set: { draft.buttonWordAbove = $0 }
+        )
+    }
+
+    private var textSizeBinding: Binding<ButtonTextSize> {
+        Binding(
+            get: { draft.resolvedButtonTextSize },
+            set: { draft.buttonTextSize = $0 == .medium ? nil : $0 }
+        )
+    }
+
+    private var fontBinding: Binding<ButtonFontChoice> {
+        Binding(
+            get: { draft.resolvedButtonFont },
+            set: { draft.buttonFont = $0 == .rounded ? nil : $0 }
+        )
+    }
+
     private var previewFormsBinding: Binding<Bool> {
         Binding(
             get: { draft.previewsWordForms },
@@ -274,6 +295,49 @@ struct BoardSettingsSheet: View {
                     Toggle("Clear after speak", isOn: $draft.messageBar.clearAfterSpeak)
                     Toggle("Picture under the label", isOn: $draft.messageBar.textAboveImage)
                     Toggle("Delete-last button", isOn: $draft.messageBar.showDeleteLast)
+                }
+    }
+
+    @ViewBuilder private var settingsButtons: some View {
+                Section("Buttons") {
+                    HStack(spacing: 10) {
+                        ForEach(ButtonContentMode.allCases) { mode in
+                            Button {
+                                draft.buttonContent = mode == .pictureAndWord ? nil : mode
+                            } label: {
+                                ButtonDisplaySample(
+                                    word: "go",
+                                    display: draft.resolvedButtonDisplay.with(content: mode),
+                                    selected: draft.resolvedButtonContent == mode,
+                                    identifier: "settingsButtonContent-\(mode.rawValue)"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("settingsButtonContent-\(mode.rawValue)")
+                            .accessibilityLabel(mode.title)
+                        }
+                    }
+                    .accessibilityIdentifier("buttonDisplayPreview")
+                    Picker("Word position", selection: wordPositionBinding) {
+                        Text("Below the picture").tag(false)
+                        Text("Above the picture").tag(true)
+                    }
+                    .accessibilityIdentifier("settingsWordPosition")
+                    Picker("Text size", selection: textSizeBinding) {
+                        ForEach(ButtonTextSize.allCases) { size in
+                            Text(size.title).tag(size)
+                        }
+                    }
+                    .accessibilityIdentifier("settingsButtonTextSize")
+                    Picker("Font", selection: fontBinding) {
+                        ForEach(ButtonFontChoice.allCases) { font in
+                            Text(font.title).tag(font)
+                        }
+                    }
+                    .accessibilityIdentifier("settingsButtonFont")
+                    Text("Text size and font also apply to the message bar. A single button can override this in Edit.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
     }
 
@@ -448,6 +512,7 @@ struct BoardSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                settingsButtons
                 settingsProfileBoard
                 settingsTouchAndWords
                 settingsVoiceAndData

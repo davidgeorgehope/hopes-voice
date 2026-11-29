@@ -590,6 +590,27 @@ final class CardStore {
         cache.saveProfileSettings(settings, for: activeProfile)
     }
 
+    func setButtonContent(_ mode: ButtonContentMode) {
+        var next = settings
+        next.buttonContent = mode == .pictureAndWord ? nil : mode
+        settings = next
+        cache.saveProfileSettings(settings, for: activeProfile)
+    }
+
+    func setButtonTextSize(_ size: ButtonTextSize) {
+        var next = settings
+        next.buttonTextSize = size == .medium ? nil : size
+        settings = next
+        cache.saveProfileSettings(settings, for: activeProfile)
+    }
+
+    func setButtonWordAbove(_ on: Bool) {
+        var next = settings
+        next.buttonWordAbove = on
+        settings = next
+        cache.saveProfileSettings(settings, for: activeProfile)
+    }
+
     // MARK: Keyboard page
 
     /// Message-bar chips for typed words use this slug prefix. They have no picture or

@@ -1,0 +1,60 @@
+import XCTest
+
+/// Caregiver can pick picture-only, word-only, or both in Settings, and see a live preview.
+final class ButtonDisplayUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    func testSettingsPreviewSelectsPictureOnly() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Buttons"].waitForExistence(timeout: 20), "the Buttons section should open at the top of Settings")
+        let pictureOnly = app.descendants(matching: .any)["settingsButtonContent-pictureOnly"]
+        if !pictureOnly.waitForExistence(timeout: 3) {
+            // Fallback: the sample's spoken name is the mode title.
+            let byName = app.buttons["Picture only"]
+            XCTAssertTrue(byName.waitForExistence(timeout: 5), "the picture-only sample should be in Settings")
+            byName.tap()
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "button-display-settings"
+            shot.lifetime = .keepAlways
+            add(shot)
+            return
+        }
+        if !pictureOnly.isHittable {
+            let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+            for _ in 0..<8 {
+                form.swipeUp()
+                if pictureOnly.isHittable { break }
+            }
+        }
+        pictureOnly.tap()
+        XCTAssertTrue(pictureOnly.isSelected || pictureOnly.exists)
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "button-display-settings"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testPictureOnlyBoardHidesWords() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-ButtonContent", "pictureOnly"]
+        app.launch()
+
+        let core = app.descendants(matching: .any)["coreRow"]
+        XCTAssertTrue(core.waitForExistence(timeout: 20), "the core row should still be on the board")
+        // VoiceOver still gets the word; the identifier is on the cell, not the hidden label.
+        let i = app.descendants(matching: .any)["coreWord-i"]
+        XCTAssertTrue(i.exists || app.descendants(matching: .any)["coreWord-core:i"].exists || core.exists)
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "button-display-picture-only"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

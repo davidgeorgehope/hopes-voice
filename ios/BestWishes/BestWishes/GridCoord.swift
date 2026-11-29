@@ -74,12 +74,38 @@ enum BoardSlot: Identifiable, Hashable {
     }
 }
 
-/// Per-button colors. Stored on device as an overlay; not copied from any commercial AAC set.
+/// Per-button colors and an optional show-picture/show-word override. Stored on device as an overlay; not copied from any commercial AAC set.
 struct CellStyle: Hashable, Codable, Sendable {
     var backgroundHex: String
     var borderHex: String
+    /// Nil means follow Settings › Show on buttons.
+    var contentMode: ButtonContentMode? = nil
 
     static let `default` = CellStyle(backgroundHex: "FCFCF7", borderHex: "1C1A17")
+
+    enum CodingKeys: String, CodingKey {
+        case backgroundHex, borderHex, contentMode
+    }
+
+    init(backgroundHex: String, borderHex: String, contentMode: ButtonContentMode? = nil) {
+        self.backgroundHex = backgroundHex
+        self.borderHex = borderHex
+        self.contentMode = contentMode
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        backgroundHex = try container.decode(String.self, forKey: .backgroundHex)
+        borderHex = try container.decode(String.self, forKey: .borderHex)
+        contentMode = try container.decodeIfPresent(ButtonContentMode.self, forKey: .contentMode)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(backgroundHex, forKey: .backgroundHex)
+        try container.encode(borderHex, forKey: .borderHex)
+        try container.encodeIfPresent(contentMode, forKey: .contentMode)
+    }
 }
 
 enum ButtonKind: String, Codable, CaseIterable, Sendable {

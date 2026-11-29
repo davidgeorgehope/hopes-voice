@@ -157,7 +157,8 @@ extension CardStore {
                 borderHex: style.borderHex,
                 imageChoice: .keep,
                 currentImage: image(for: card),
-                folderLinkID: nil
+                folderLinkID: nil,
+                contentMode: style.contentMode
             )
         case .folder(let folder):
             return ButtonEditorDraft(
@@ -170,7 +171,8 @@ extension CardStore {
                 borderHex: style.borderHex,
                 imageChoice: .keep,
                 currentImage: image(for: folder),
-                folderLinkID: folder.id
+                folderLinkID: folder.id,
+                contentMode: style.contentMode
             )
         }
     }
@@ -181,7 +183,7 @@ extension CardStore {
         let speak = draft.trimmedSpeak
         setDisplayLabel(label, for: editorSlug(itemID))
         setSpeakText(speak, for: editorSlug(itemID))
-        setStyle(CellStyle(backgroundHex: draft.backgroundHex, borderHex: draft.borderHex), for: itemID)
+        setStyle(CellStyle(backgroundHex: draft.backgroundHex, borderHex: draft.borderHex, contentMode: draft.contentMode), for: itemID)
         place(id: itemID, at: draft.coord)
         if draft.kind == .word {
             setFollowUp(ButtonFollowUp(after: draft.afterWord, onHold: draft.holdAfterWord), for: editorSlug(itemID))
