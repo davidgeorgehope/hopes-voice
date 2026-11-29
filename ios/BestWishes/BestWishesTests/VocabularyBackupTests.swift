@@ -65,7 +65,7 @@ final class VocabularyBackupTests: XCTestCase {
         let store = CardStore(cache: cache, player: SpeechPlayer())
         let backup = try store.restoreBackup(data, defaults: defaults)
 
-        XCTAssertEqual(backup.profiles.count, KidProfile.allCases.count)
+        XCTAssertEqual(backup.profiles.count, KidProfile.builtins.count)
         XCTAssertEqual(store.labelOverlays["juice"], "apple juice")
         XCTAssertEqual(store.hiddenSlugs, ["car"])
         XCTAssertEqual(store.speakText(for: Card(word: "juice", slug: "juice", imageURL: "", audioURL: "")), "I want juice please")

@@ -24,6 +24,9 @@ struct ContentView: View {
     @State private var showingKeyboard = false
     @State private var showingPhrases = false
     @State private var showingHistory = false
+    @State private var showingProfiles = false
+    @State private var showingProfileBackup = false
+    @State private var profileBackupDocument: BackupFileDocument?
     @State private var editorBusy = false
     @State private var showingSettings = false
     @State private var isSelecting = false
@@ -179,6 +182,28 @@ struct ContentView: View {
         .sheet(isPresented: $showingHistory) {
             HistorySheet(store: store, onClose: { showingHistory = false })
         }
+        .sheet(isPresented: $showingProfiles) {
+            ProfilesSheet(
+                profiles: profiles,
+                store: store,
+                grid: grid,
+                onExportBackup: {
+                    showingProfiles = false
+                    do {
+                        profileBackupDocument = BackupFileDocument(data: try store.makeBackupData())
+                        showingProfileBackup = true
+                    } catch { }
+                },
+                onClose: { showingProfiles = false },
+                onSwitch: { selectedIDs = []; sync?.profileDidChange() }
+            )
+        }
+        .fileExporter(
+            isPresented: $showingProfileBackup,
+            document: profileBackupDocument,
+            contentType: .json,
+            defaultFilename: VocabularyBackupIO.fileName()
+        ) { _ in }
         .sheet(item: $formsChip) { chip in
             WordFormsSheet(
                 word: store.displayLabel(for: chip.card),
@@ -360,6 +385,14 @@ struct ContentView: View {
                     onColor: { showingMultiColor = true },
                     onMove: { showingMultiMove = true },
                     onCopy: { store.copyItems(Array(selectedIDs)) },
+                    copyDestinations: profiles.profiles.filter { $0 != profiles.active }.map {
+                        (id: $0.id, name: profiles.displayName(for: $0))
+                    },
+                    onCopyTo: { id in
+                        if let target = profiles.profiles.first(where: { $0.id == id }) {
+                            store.copyItems(Array(selectedIDs), to: target, named: profiles.displayName(for: target))
+                        }
+                    },
                     onPaste: {
                         _ = store.pasteClipboard(rows: defaultBoardRows, columns: defaultBoardColumns)
                         selectedIDs = []
@@ -638,7 +671,7 @@ struct ContentView: View {
     /// Caregiver-only Child 1 / Child 2 switch. Kid mode never shows this.
     private var profileSwitcher: some View {
         HStack(spacing: 6) {
-            ForEach(KidProfile.allCases) { profile in
+            ForEach(profiles.profiles) { profile in
                 Button {
                     profiles.switchTo(profile, overlay: store, grid: grid)
                     selectedIDs = []
@@ -663,6 +696,20 @@ struct ContentView: View {
                 .accessibilityIdentifier("switchProfile-\(profile.rawValue)")
                 .accessibilityAddTraits(profiles.active == profile ? .isSelected : [])
             }
+            Button {
+                showingProfiles = true
+            } label: {
+                Text("Profiles")
+                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .frame(minWidth: 108, minHeight: 56)
+                    .foregroundStyle(Theme.cream)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Theme.cream.opacity(0.65), lineWidth: 3)
+                    )
+            }
+            .accessibilityLabel("Profiles")
+            .accessibilityIdentifier("openProfiles")
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Kid profile")
@@ -2352,6 +2399,12 @@ struct ContentView: View {
         }
         if args.contains("-OpenSettings") { showingSettings = true }
         if args.contains("-OpenHistory") { showingHistory = true }
+        if args.contains("-OpenProfiles") { showingProfiles = true }
+        if args.contains("-AddProfile") { _ = profiles.addProfile() }
+        if let idx = args.firstIndex(of: "-DuplicateProfile"), args.indices.contains(idx + 1),
+           let source = profiles.resolve(args[idx + 1]) {
+            _ = profiles.duplicate(source, cache: store.cache, grid: grid)
+        }
         if args.contains("-SeedHistory") {
             Task { @MainActor in
                 for _ in 0..<80 {

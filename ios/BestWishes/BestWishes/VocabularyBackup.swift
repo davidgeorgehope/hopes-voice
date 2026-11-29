@@ -52,6 +52,8 @@ nonisolated struct VocabularyBackup: Codable, Equatable, Sendable {
         var recents: [String]
         /// Spoken messages. Missing on backups made before history existed.
         var history: [MessageHistoryItem]? = nil
+        /// Caregiver label. Missing on older backups.
+        var displayName: String? = nil
     }
 }
 
@@ -72,7 +74,7 @@ enum VocabularyBackupIO {
         var backup = VocabularyBackup()
         let serverSlugs = Set(cache.loadCachedCards().map(\.slug))
             .union((cache.loadGrouping() ?? .empty).folders.map(\.id))
-        for profile in KidProfile.allCases {
+        for profile in Self.profiles(defaults) {
             var state = SyncState()
             var doc = SyncPlanner.snapshot(cache, profile, state: &state)
             // Only pictures a board still uses; photos left over from a removed import stay behind.
@@ -96,10 +98,19 @@ enum VocabularyBackupIO {
                 gridRows: defaults.object(forKey: GridLayout.rowsKey(for: profile)) as? Int,
                 gridColumns: defaults.object(forKey: GridLayout.columnsKey(for: profile)) as? Int,
                 recents: cache.loadRecents(for: profile),
-                history: cache.loadMessageHistory(for: profile)
+                history: cache.loadMessageHistory(for: profile),
+                displayName: defaults.string(forKey: ProfileStore.nameKey(for: profile))
             )
         }
         return backup
+    }
+
+
+    static func profiles(_ defaults: UserDefaults) -> [KidProfile] {
+        if let ids = defaults.stringArray(forKey: ProfileStore.catalogKey), !ids.isEmpty {
+            return ids.map { KidProfile(id: $0) }
+        }
+        return KidProfile.builtins
     }
 
     static func importedCellIDs(_ raw: Data?) -> Set<String> {
@@ -146,8 +157,9 @@ enum VocabularyBackupIO {
     /// Write every profile's files. The caller then reloads the active profile into the UI.
     static func writeFiles(_ backup: VocabularyBackup, cache: AssetCache, defaults: UserDefaults = .standard) {
         cache.withoutChangeNotifications {
-            for profile in KidProfile.allCases {
-                guard let saved = backup.profiles[profile.fileKey] else { continue }
+            ProfileStore.register(fileKeys: Array(backup.profiles.keys), defaults: defaults)
+            for (fileKey, saved) in backup.profiles {
+                let profile = KidProfile(id: fileKey)
                 for (slug, sha) in saved.doc.images {
                     if let bytes = backup.pictures[sha] { cache.writeLocalImageData(bytes, for: slug) }
                 }
@@ -168,6 +180,9 @@ enum VocabularyBackupIO {
                 }
                 if let rows = saved.gridRows { defaults.set(rows, forKey: GridLayout.rowsKey(for: profile)) }
                 if let cols = saved.gridColumns { defaults.set(cols, forKey: GridLayout.columnsKey(for: profile)) }
+                if let name = saved.displayName {
+                    defaults.set(name, forKey: ProfileStore.nameKey(for: profile))
+                }
             }
         }
     }

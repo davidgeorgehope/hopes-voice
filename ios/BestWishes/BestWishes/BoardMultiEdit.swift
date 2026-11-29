@@ -210,6 +210,34 @@ extension CardStore {
         banner = items.count == 1 ? "Copied 1 button." : "Copied \(items.count) buttons."
     }
 
+    /// Copy selected buttons onto another profile: they become visible there, with this profile's colors and labels.
+    func copyItems(_ ids: [String], to target: KidProfile, named name: String) {
+        copyItems(ids)
+        guard target != activeProfile, !ids.isEmpty else { return }
+        var hidden = cache.loadHiddenSlugs(for: target)
+        var coming = cache.loadComingSoonSlugs(for: target)
+        var styles = cache.loadStyleOverlays(for: target)
+        var labels = cache.loadLabelOverlays(for: target)
+        var speak = cache.loadSpeakOverlays(for: target)
+        var follows = cache.loadFollowUps(for: target)
+        for id in ids {
+            hidden.remove(id)
+            coming.remove(id)
+            styles[id] = style(forItemID: id)
+            let slug = id.hasPrefix("folder:") ? String(id.dropFirst("folder:".count)) : id
+            if let label = labelOverlays[slug] { labels[slug] = label }
+            if let said = speakOverlays[slug] { speak[slug] = said }
+            if let follow = followUps[slug] { follows[slug] = follow }
+        }
+        cache.saveHiddenSlugs(hidden, for: target)
+        cache.saveComingSoonSlugs(coming, for: target)
+        cache.saveStyleOverlays(styles, for: target)
+        cache.saveLabelOverlays(labels, for: target)
+        cache.saveSpeakOverlays(speak, for: target)
+        cache.saveFollowUps(follows, for: target)
+        banner = "Copied to \(name)."
+    }
+
     /// Paste into the open board: next free cells, same folder membership, overlays for this profile.
     @discardableResult
     func pasteClipboard(rows: Int, columns: Int) -> Int {
@@ -281,6 +309,8 @@ struct MultiEditBar: View {
     var onColor: () -> Void
     var onMove: () -> Void
     var onCopy: () -> Void
+    var copyDestinations: [(id: String, name: String)] = []
+    var onCopyTo: (String) -> Void = { _ in }
     var onPaste: () -> Void
     var onDelete: () -> Void
 
@@ -310,6 +340,25 @@ struct MultiEditBar: View {
                     action("Color", id: "multiEditColor", enabled: selectedCount > 0, action: onColor)
                     action("Move", id: "multiEditMove", enabled: selectedCount > 0, action: onMove)
                     action("Copy", id: "multiEditCopy", enabled: selectedCount > 0, action: onCopy)
+                    if !copyDestinations.isEmpty {
+                        Menu {
+                            ForEach(copyDestinations, id: \.id) { dest in
+                                Button(dest.name) { onCopyTo(dest.id) }
+                            }
+                        } label: {
+                            Text("Copy to")
+                                .font(.system(size: compact ? 16 : 20, weight: .heavy, design: .rounded))
+                                .frame(minWidth: compact ? 64 : 88, minHeight: compact ? 44 : 52)
+                                .padding(.horizontal, 8)
+                                .foregroundStyle(Theme.cream)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(Theme.coral.opacity(selectedCount > 0 ? 0.92 : 0.35))
+                                )
+                        }
+                        .disabled(selectedCount == 0)
+                        .accessibilityIdentifier("multiEditCopyTo")
+                    }
                     action("Paste", id: "multiEditPaste", enabled: canPaste, action: onPaste)
                     action("Delete", id: "multiEditDelete", enabled: selectedCount > 0, destructive: true, action: onDelete)
                 }
