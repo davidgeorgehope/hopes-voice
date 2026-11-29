@@ -78,6 +78,7 @@
 		C1A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */; };
 		C1A68E01CA5E61F1E0000007 /* BoardPagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000007 /* BoardPagingTests.swift */; };
 		C1A70E01CA5E61F1E000000A /* TypingSpeakTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A70E01CA5E61F1E000000A /* TypingSpeakTests.swift */; };
+		C1A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift */; };
 		A1000000000000000000000F /* BoardGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* BoardGrouping.swift */; };
 		A10000000000000000000011 /* FolderNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* FolderNavigationTests.swift */; };
 		A10000000000000000000012 /* EditBoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* EditBoardTests.swift */; };
@@ -245,6 +246,7 @@
 		C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverPINTests.swift; sourceTree = "<group>"; };
 		C2A68E01CA5E61F1E0000007 /* BoardPagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPagingTests.swift; sourceTree = "<group>"; };
 		C2A70E01CA5E61F1E000000A /* TypingSpeakTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypingSpeakTests.swift; sourceTree = "<group>"; };
+		C2A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchLayoutTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000011 /* BoardGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGrouping.swift; sourceTree = "<group>"; };
 		A20000000000000000000012 /* FolderNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderNavigationTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000013 /* EditBoardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditBoardTests.swift; sourceTree = "<group>"; };
@@ -466,6 +468,7 @@
 				C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */,
 				C2A68E01CA5E61F1E0000007 /* BoardPagingTests.swift */,
 				C2A70E01CA5E61F1E000000A /* TypingSpeakTests.swift */,
+				C2A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift */,
 				A20000000000000000000012 /* FolderNavigationTests.swift */,
 				A20000000000000000000013 /* EditBoardTests.swift */,
 				A20000000000000000000014 /* OfflineBoardTests.swift */,
@@ -759,6 +762,7 @@
 				C1A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift in Sources */,
 				C1A68E01CA5E61F1E0000007 /* BoardPagingTests.swift in Sources */,
 				C1A70E01CA5E61F1E000000A /* TypingSpeakTests.swift in Sources */,
+				C1A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift in Sources */,
 				A10000000000000000000011 /* FolderNavigationTests.swift in Sources */,
 				A10000000000000000000012 /* EditBoardTests.swift in Sources */,
 				A10000000000000000000013 /* OfflineBoardTests.swift in Sources */,
