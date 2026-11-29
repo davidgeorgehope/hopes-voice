@@ -80,6 +80,8 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var bigKeyboardKeys: Bool? = nil
     /// Soft / Normal / Loud next to Speak, for the next message only. Nil means off.
     var showMessageVolume: Bool? = nil
+    /// In-app switch scanning. Nil means off, with medium speed and a pause on the first item.
+    var switchScan: SwitchScanSettings? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -125,6 +127,7 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var speaksTypedPunctuation: Bool { speakTypedPunctuation ?? false }
     var usesBigKeyboardKeys: Bool { bigKeyboardKeys ?? true }
     var showsMessageVolume: Bool { showMessageVolume ?? false }
+    var resolvedSwitchScan: SwitchScanSettings { switchScan ?? .default }
     var typingSpeak: TypingSpeak.Settings {
         TypingSpeak.Settings(
             letters: speaksTypedLetters,

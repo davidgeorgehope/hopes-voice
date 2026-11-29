@@ -32,6 +32,7 @@ struct BoardSettingsSheet: View {
     @State private var autoLockMinutes: Int
     @State private var pinPurpose: CaregiverPINChallenge?
     @State private var showingHelp = false
+    @State private var showingScanSetup = false
 
     init(
         store: CardStore,
@@ -494,6 +495,85 @@ struct BoardSettingsSheet: View {
         }
     }
 
+    private var scanSettingsBinding: Binding<SwitchScanSettings> {
+        Binding(
+            get: { draft.switchScan ?? .default },
+            set: { draft.switchScan = $0 }
+        )
+    }
+
+    private var scanModeBinding: Binding<SwitchScanMode> {
+        Binding(
+            get: { draft.switchScan?.mode ?? .off },
+            set: { value in
+                var next = draft.switchScan ?? .default
+                next.mode = value
+                draft.switchScan = next
+            }
+        )
+    }
+
+    private var scanSpeedBinding: Binding<SwitchScanSpeed> {
+        Binding(
+            get: { draft.switchScan?.speed ?? .medium },
+            set: { value in
+                var next = draft.switchScan ?? .default
+                next.speed = value
+                draft.switchScan = next
+            }
+        )
+    }
+
+    private var scanPauseBinding: Binding<Bool> {
+        Binding(
+            get: { draft.switchScan?.pauseOnFirst ?? true },
+            set: { value in
+                var next = draft.switchScan ?? .default
+                next.pauseOnFirst = value
+                draft.switchScan = next
+            }
+        )
+    }
+
+    private var scanSpeakBinding: Binding<Bool> {
+        Binding(
+            get: { draft.switchScan?.speakName ?? false },
+            set: { value in
+                var next = draft.switchScan ?? .default
+                next.speakName = value
+                draft.switchScan = next
+            }
+        )
+    }
+
+    @ViewBuilder private var settingsSwitches: some View {
+        Section("Switches") {
+            Picker("Scan", selection: scanModeBinding) {
+                ForEach(SwitchScanMode.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .accessibilityIdentifier("settingsSwitchScan")
+            Text("A thick yellow border moves across Speak, Back, Home, and the board. Off until you turn it on. Works in kid mode.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if (draft.switchScan?.mode ?? .off) != .off {
+                Picker("Speed", selection: scanSpeedBinding) {
+                    ForEach(SwitchScanSpeed.allCases, id: \.self) { speed in
+                        Text(speed.title).tag(speed)
+                    }
+                }
+                .accessibilityIdentifier("settingsScanSpeed")
+                Toggle("Pause on the first item", isOn: scanPauseBinding)
+                    .accessibilityIdentifier("settingsScanPauseFirst")
+                Toggle("Speak the name", isOn: scanSpeakBinding)
+                    .accessibilityIdentifier("settingsScanSpeakName")
+            }
+            Button("Set up switches") { showingScanSetup = true }
+                .accessibilityIdentifier("settingsScanSetup")
+        }
+    }
+
     @ViewBuilder private var settingsTouchAndWords: some View {
                 Section("Touch") {
                     Picker("Ignore repeated taps", selection: ignoreRepeatBinding) {
@@ -685,6 +765,7 @@ struct BoardSettingsSheet: View {
                 settingsPages
                 settingsTyping
                 settingsTouchAndWords
+                settingsSwitches
                 settingsVoiceAndData
             }
             .navigationTitle("Settings")
@@ -696,6 +777,9 @@ struct BoardSettingsSheet: View {
             }
             .sheet(isPresented: $showingHelp) {
                 CaregiverHelpSheet { showingHelp = false }
+            }
+            .sheet(isPresented: $showingScanSetup) {
+                SwitchScanSetupSheet(settings: scanSettingsBinding, onClose: { showingScanSetup = false })
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

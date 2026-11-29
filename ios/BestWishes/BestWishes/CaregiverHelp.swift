@@ -30,7 +30,8 @@ final class CaregiverHelp {
         let args = ProcessInfo.processInfo.arguments
         let testHooks = [
             "-ClearImportedBoard", "-OpenFirstRun", "-ResetHelp", "-OpenHelp", "-ShowHint",
-            "-OpenSettings", "-OpenPINPad", "-CaregiverMode", "-KidMode", "-EditMode"
+            "-OpenSettings", "-OpenPINPad", "-CaregiverMode", "-KidMode", "-EditMode",
+            "-SwitchScan", "-OpenScanSetup", "-ScanSelect", "-ScanNext", "-ScanActions"
         ]
         return testHooks.contains(where: args.contains)
     }
