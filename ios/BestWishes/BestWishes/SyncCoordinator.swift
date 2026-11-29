@@ -42,7 +42,8 @@ final class SyncCoordinator {
     @ObservationIgnored private let worker: SyncWorker
     @ObservationIgnored private var tokenOverride: String?
     @ObservationIgnored private var lastInteraction = Date()
-    @ObservationIgnored private var dirty: Set<KidProfile> = Set(KidProfile.allCases)
+    @ObservationIgnored var knownProfiles: () -> [KidProfile] = { KidProfile.builtins }
+    @ObservationIgnored private var dirty: Set<KidProfile> = Set(KidProfile.builtins)
     @ObservationIgnored private var manifestETag: String?
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var debounce: Task<Void, Never>?
@@ -124,7 +125,7 @@ final class SyncCoordinator {
     private func localEdit(_ profile: KidProfile?) {
         noteInteraction()
         guard hasToken else { return }
-        if let profile { dirty.insert(profile) } else { dirty.formUnion(KidProfile.allCases) }
+        if let profile { dirty.insert(profile) } else { dirty.formUnion(Set(knownProfiles())) }
         debounce?.cancel()
         debounce = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.pushDebounce))
@@ -141,7 +142,7 @@ final class SyncCoordinator {
         hasToken = SyncCredentials.token() != nil
         status = hasToken ? .idle : .off
         manifestETag = nil
-        dirty = Set(KidProfile.allCases)
+        dirty = Set(knownProfiles())
         if hasToken { Task { await tick() } }
     }
 
@@ -172,13 +173,13 @@ final class SyncCoordinator {
             if let result = try await client.manifest(etag: manifestETag) {
                 manifestETag = result.etag
                 for record in result.manifest.profiles {
-                    for profile in KidProfile.allCases where profileID(profile) == record.profile_id {
+                    for profile in knownProfiles() where profileID(profile) == record.profile_id {
                         if await worker.storedVersion(profile) != record.version { changed.insert(profile) }
                     }
                 }
             }
             dirty.subtract(changed)
-            for profile in KidProfile.allCases where changed.contains(profile) {
+            for profile in knownProfiles() where changed.contains(profile) {
                 do {
                     let outcome = try await worker.sync(profile: profile, profileID: profileID(profile), client: client)
                     if profile == store.activeProfile {

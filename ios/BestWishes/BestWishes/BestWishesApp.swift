@@ -15,6 +15,7 @@ struct BestWishesApp: App {
         _profiles = State(initialValue: profiles)
         _store = State(initialValue: store)
         let sync = SyncCoordinator(store: store)
+        sync.knownProfiles = { profiles.profiles }
         _sync = State(initialValue: sync)
         // Start with the process, not with the first view, so a slow first draw cannot delay sync.
         sync.start()

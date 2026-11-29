@@ -68,7 +68,7 @@ final class ProfileStoreTests: XCTestCase {
     func testDefaultNamesAreChild1AndChild2AndMissingKeyIsChild1() {
         XCTAssertEqual(KidProfile.child1.rawValue, "Child 1")
         XCTAssertEqual(KidProfile.child2.rawValue, "Child 2")
-        XCTAssertEqual(KidProfile.allCases.map(\.rawValue), ["Child 1", "Child 2"])
+        XCTAssertEqual(KidProfile.builtins.map(\.rawValue), ["Child 1", "Child 2"])
         XCTAssertNil(defaults.object(forKey: ProfileStore.defaultsKey))
         XCTAssertEqual(profiles.activeName, "Child 1")
         XCTAssertEqual(profiles.active, .child1)
@@ -210,5 +210,67 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertTrue(FixtureURLProtocol.requests.isEmpty)
         XCTAssertFalse(FixtureURLProtocol.requests.contains { $0.url?.path.contains("profiles") == true })
         XCTAssertEqual(store.cards.count, 8)
+    }
+
+    func testAddDuplicateAndDeleteProfiles() throws {
+        try seedBoard()
+        store.hideAfterConfirm("juice")
+        XCTAssertEqual(profiles.profiles.map(\.id), ["child1", "child2"])
+
+        let added = profiles.addProfile()
+        XCTAssertEqual(profiles.displayName(for: added), "Child 3")
+        XCTAssertTrue(added.id.hasPrefix("p-"))
+        XCTAssertEqual(profiles.profiles.count, 3)
+
+        let copy = profiles.duplicate(.child1, cache: cache, grid: grid)
+        XCTAssertEqual(profiles.displayName(for: copy), "Copy of Child 1")
+        XCTAssertEqual(cache.loadHiddenSlugs(for: copy), ["juice"])
+        XCTAssertFalse(cache.loadHiddenSlugs(for: .child2).contains("juice"))
+
+        profiles.switchTo(copy, overlay: store, grid: grid)
+        XCTAssertEqual(store.hiddenSlugs, ["juice"])
+        XCTAssertEqual(profiles.active, copy)
+
+        try profiles.delete(copy, cache: cache, overlay: store, grid: grid)
+        XCTAssertFalse(profiles.profiles.contains(copy))
+        XCTAssertNotEqual(profiles.active, copy)
+        XCTAssertTrue(cache.loadHiddenSlugs(for: copy).isEmpty)
+
+        try profiles.delete(added, cache: cache, overlay: store, grid: grid)
+        // Two builtins remain; deleting one still leaves one, then the last must stay.
+        try profiles.delete(.child2, cache: cache, overlay: store, grid: grid)
+        XCTAssertEqual(profiles.profiles, [.child1])
+        XCTAssertThrowsError(try profiles.delete(.child1, cache: cache, overlay: store, grid: grid)) { error in
+            XCTAssertEqual(error as? DeleteProfileError, .lastProfile)
+        }
+        XCTAssertEqual(profiles.profiles, [.child1])
+    }
+
+    func testLaunchProfileIsTheOneThatOpens() {
+        profiles.setLaunchProfile(.child2)
+        let relaunched = ProfileStore(defaults: defaults)
+        XCTAssertEqual(relaunched.active, .child2)
+        XCTAssertTrue(relaunched.isLaunchProfile(.child2))
+
+        // A later switch in this session does not change who opens next time.
+        profiles.switchTo(.child1, overlay: store, grid: grid)
+        let again = ProfileStore(defaults: defaults)
+        XCTAssertEqual(again.active, .child2)
+    }
+
+    func testCopySelectedButtonsToAnotherProfile() throws {
+        try seedBoard()
+        store.hideAfterConfirm("juice")
+        profiles.switchTo(.child2, overlay: store, grid: grid)
+        XCTAssertFalse(store.hiddenSlugs.contains("juice"))
+        store.hideAfterConfirm("juice")
+        XCTAssertTrue(store.hiddenSlugs.contains("juice"))
+
+        profiles.switchTo(.child1, overlay: store, grid: grid)
+        XCTAssertTrue(store.hiddenSlugs.contains("juice"))
+        // Child 1 shows juice again, then copies that visibility to Child 2.
+        store.unhide("juice")
+        store.copyItems(["juice"], to: .child2, named: "Child 2")
+        XCTAssertFalse(cache.loadHiddenSlugs(for: .child2).contains("juice"))
     }
 }

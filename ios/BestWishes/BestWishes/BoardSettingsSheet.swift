@@ -179,9 +179,8 @@ struct BoardSettingsSheet: View {
         )
     }
 
-    var body: some View {
-        NavigationStack {
-            Form {
+
+    @ViewBuilder private var settingsProfileBoard: some View {
                 Section("Profile") {
                     HStack {
                         Text("Name")
@@ -276,6 +275,9 @@ struct BoardSettingsSheet: View {
                     Toggle("Picture under the label", isOn: $draft.messageBar.textAboveImage)
                     Toggle("Delete-last button", isOn: $draft.messageBar.showDeleteLast)
                 }
+    }
+
+    @ViewBuilder private var settingsTouchAndWords: some View {
                 Section("Touch") {
                     Picker("Ignore repeated taps", selection: ignoreRepeatBinding) {
                         ForEach(ProfileSettings.ignoreRepeatChoices, id: \.self) { wait in
@@ -343,6 +345,9 @@ struct BoardSettingsSheet: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+    }
+
+    @ViewBuilder private var settingsVoiceAndData: some View {
                 Section("Folders") {
                     Toggle("Return home after a selection", isOn: $draft.returnHomeAfterSelection)
                     Toggle("Folder buttons add their word", isOn: addFolderBinding)
@@ -438,6 +443,14 @@ struct BoardSettingsSheet: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                settingsProfileBoard
+                settingsTouchAndWords
+                settingsVoiceAndData
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

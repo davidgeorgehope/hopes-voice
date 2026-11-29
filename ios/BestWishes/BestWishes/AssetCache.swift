@@ -745,6 +745,58 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
         root.appendingPathComponent("settings-\(profile.fileKey).json")
     }
 
+    /// Every on-disk file and folder that belongs only to this profile.
+    func profileOwnedURLs(for profile: KidProfile) -> [URL] {
+        let needle = "-" + profile.fileKey
+        guard let items = try? FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: []
+        ) else { return [] }
+        return items.filter { url in
+            let name = url.lastPathComponent
+            return name.hasSuffix(needle + ".json")
+                || name.hasSuffix(needle + ".txt")
+                || name.hasSuffix(needle + ".jpg")
+                || name == "import-images" + needle
+                || name.hasSuffix(needle)
+        }
+    }
+
+    func copyProfileFiles(from source: KidProfile, to dest: KidProfile) {
+        let src = "-" + source.fileKey
+        let dst = "-" + dest.fileKey
+        for url in profileOwnedURLs(for: source) {
+            let target = root.appendingPathComponent(url.lastPathComponent.replacingOccurrences(of: src, with: dst))
+            try? FileManager.default.removeItem(at: target)
+            try? FileManager.default.copyItem(at: url, to: target)
+        }
+    }
+
+    func removeProfileFiles(for profile: KidProfile) {
+        for url in profileOwnedURLs(for: profile) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    func profilePhotoFileURL(for profile: KidProfile) -> URL {
+        root.appendingPathComponent("photo-\(profile.fileKey).jpg")
+    }
+
+    func loadProfilePhoto(for profile: KidProfile) -> Data? {
+        try? Data(contentsOf: profilePhotoFileURL(for: profile))
+    }
+
+    func saveProfilePhoto(_ data: Data, for profile: KidProfile) {
+        try? data.write(to: profilePhotoFileURL(for: profile), options: .atomic)
+        noteChange(profile)
+    }
+
+    func removeProfilePhoto(for profile: KidProfile) {
+        try? FileManager.default.removeItem(at: profilePhotoFileURL(for: profile))
+        noteChange(profile)
+    }
+
     /// Copy a private import image into the on-device cache. The source path is never uploaded.
     @discardableResult
     func importLocalImage(from source: URL, for slug: String) -> Bool {
