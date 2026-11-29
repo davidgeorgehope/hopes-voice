@@ -19,9 +19,11 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
         var speak: [String: String] = [:]
         var styles: [String: CellStyle] = [:]
         var followUps: [String: ButtonFollowUp] = [:]
+        /// slug → sha256 of the on-device recording (voice.m4a). Missing on old docs.
+        var recordings: [String: String] = [:]
 
         enum CodingKeys: String, CodingKey {
-            case hidden, order, labels, positions, speak, styles, followUps
+            case hidden, order, labels, positions, speak, styles, followUps, recordings
         }
 
         init() {}
@@ -35,6 +37,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
             speak = try c.decodeIfPresent([String: String].self, forKey: .speak) ?? [:]
             styles = try c.decodeIfPresent([String: CellStyle].self, forKey: .styles) ?? [:]
             followUps = try c.decodeIfPresent([String: ButtonFollowUp].self, forKey: .followUps) ?? [:]
+            recordings = try c.decodeIfPresent([String: String].self, forKey: .recordings) ?? [:]
         }
     }
 
@@ -74,6 +77,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
         out.overlays.speak = mergeMap(base.overlays.speak, local.overlays.speak, remote.overlays.speak)
         out.overlays.styles = mergeMap(base.overlays.styles, local.overlays.styles, remote.overlays.styles)
         out.overlays.followUps = mergeMap(base.overlays.followUps, local.overlays.followUps, remote.overlays.followUps)
+        out.overlays.recordings = mergeMap(base.overlays.recordings, local.overlays.recordings, remote.overlays.recordings)
         out.images = mergeMap(base.images, local.images, remote.images)
         var positions: [String: [String: GridCoord]] = [:]
         let keys = Set(base.overlays.positions.keys).union(local.overlays.positions.keys).union(remote.overlays.positions.keys)

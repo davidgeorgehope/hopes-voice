@@ -1576,7 +1576,8 @@ struct ContentView: View {
                                     image: store.image(for: card),
                                     remoteURL: store.remoteImageURL(for: card),
                                     revision: store.imageRevision[card.slug, default: 0],
-                                    highlighted: false
+                                    highlighted: false,
+                                    hasRecordedVoice: store.hasRecordedVoice(card.slug)
                                 )
                                 Button {
                                     store.unhide(card.slug)
@@ -1764,7 +1765,8 @@ struct ContentView: View {
                     highlighted: store.lastSpokenSlug == card.slug,
                     backgroundColor: background,
                     borderColor: border,
-                    fillHex: style.backgroundHex
+                    fillHex: style.backgroundHex,
+                    hasRecordedVoice: store.hasRecordedVoice(card.slug)
                 )
             }
             .opacity(dimmed ? 0.45 : 1)
@@ -2294,6 +2296,9 @@ struct ContentView: View {
             let slug = args[idx + 1]
             Task { await runUnhideLaunchHooks(slug: slug) }
         }
+        if let idx = args.firstIndex(of: "-SetRecordedVoice"), args.indices.contains(idx + 1) {
+            store.setRecordedVoice(RecordedVoice.silentWav(), for: args[idx + 1])
+        }
         if let idx = args.firstIndex(of: "-AddFolder"), args.indices.contains(idx + 1) {
             let name = args[idx + 1]
             Task { await runAddFolderLaunchHooks(name: name) }
@@ -2747,6 +2752,7 @@ struct CardCell: View {
     var backgroundColor: Color? = nil
     var borderColor: Color? = nil
     var fillHex: String? = nil
+    var hasRecordedVoice: Bool = false
     @Environment(\.boardChrome) private var chrome
     @Environment(\.boardCellExpands) private var expands
     @Environment(\.pictureUnderLabel) private var pictureUnderLabel
@@ -2777,6 +2783,17 @@ struct CardCell: View {
                 .stroke(rim, lineWidth: lineWidth)
         )
         .shadow(color: .black.opacity(0.18), radius: highlighted ? 8 : 5, y: 4)
+        .overlay(alignment: .bottomTrailing) {
+            if hasRecordedVoice {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: chrome.isCompact ? 11 : 13, weight: .bold))
+                    .foregroundStyle(Theme.cream)
+                    .padding(5)
+                    .background(Circle().fill(Theme.slate))
+                    .padding(5)
+                    .accessibilityIdentifier("recordedVoiceMark")
+            }
+        }
         .id("\(card.slug)-\(revision)")
     }
 

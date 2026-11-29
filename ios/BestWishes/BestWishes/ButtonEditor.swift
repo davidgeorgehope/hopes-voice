@@ -37,6 +37,11 @@ struct ButtonEditorDraft: Equatable, Identifiable {
     var afterWord: AfterWord? = nil
     /// Optional hold follow-up. Nil (off) keeps the usual word-forms hold.
     var holdAfterWord: AfterWord? = nil
+    /// A new recording to save with this button. Nil means leave the current one alone.
+    var recordedVoiceData: Data? = nil
+    var removeRecordedVoice: Bool = false
+    /// True when this button already has a caregiver recording (for the editor mark).
+    var hasRecordedVoice: Bool = false
 
     var isNew: Bool { existingID == nil }
 
@@ -85,6 +90,7 @@ struct ButtonEditorSheet: View {
     @State private var showingCamera = false
     @State private var photoFromCamera = false
     @State private var previousPictures: [(revision: Int, image: UIImage)] = []
+    @StateObject private var recorder = VoiceRecorder()
 
     private var isPhoto: Bool {
         if case .photo = draft.imageChoice { return true }
@@ -105,6 +111,9 @@ struct ButtonEditorSheet: View {
                             }
                         }
                     field("Spoken text", text: $draft.speak, identifier: "editorSpeak", prompt: "Defaults to the label")
+                    if draft.kind == .word {
+                        recordedVoiceSection
+                    }
                     pictureSection
                     colorSection
                     if draft.kind == .word {
@@ -218,6 +227,89 @@ struct ButtonEditorSheet: View {
                 .background(Theme.cream)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var recordedVoiceSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Record my voice")
+                .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                .foregroundStyle(Theme.muted)
+            Text("Up to 30 seconds. The button will play this instead of the spoken text.")
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+                .accessibilityIdentifier("editorRecordVoiceHelp")
+            if recorder.isRecording {
+                Button {
+                    recorder.stop()
+                    draft.recordedVoiceData = recorder.previewData()
+                    draft.removeRecordedVoice = false
+                } label: {
+                    Text(String(format: "Stop  %0.0fs", min(recorder.elapsed, RecordedVoice.maxDuration)))
+                        .font(.system(.body, design: .rounded).weight(.heavy))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(Theme.cream)
+                        .background(Theme.coral)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .accessibilityIdentifier("editorRecordStop")
+            } else {
+                Button {
+                    recorder.start()
+                } label: {
+                    Text("Record")
+                        .font(.system(.body, design: .rounded).weight(.heavy))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(Theme.cream)
+                        .background(Theme.slate)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .accessibilityIdentifier("editorRecordStart")
+            }
+            if recorder.hasPreview || draft.recordedVoiceData != nil || (draft.hasRecordedVoice && !draft.removeRecordedVoice) {
+                HStack(spacing: 10) {
+                    Button("Play") { recorder.playPreview() }
+                        .font(.system(.body, design: .rounded).weight(.heavy))
+                        .foregroundStyle(Theme.slate)
+                        .disabled(recorder.previewURL == nil)
+                        .accessibilityIdentifier("editorRecordPlay")
+                    Button("Use this") {
+                        if let data = recorder.previewData() {
+                            draft.recordedVoiceData = data
+                            draft.removeRecordedVoice = false
+                            draft.hasRecordedVoice = true
+                        }
+                    }
+                    .font(.system(.body, design: .rounded).weight(.heavy))
+                    .foregroundStyle(Theme.slate)
+                    .disabled(recorder.previewURL == nil)
+                    .accessibilityIdentifier("editorRecordUse")
+                    Button("Remove", role: .destructive) {
+                        recorder.discard()
+                        draft.recordedVoiceData = nil
+                        draft.removeRecordedVoice = true
+                        draft.hasRecordedVoice = false
+                    }
+                    .font(.system(.body, design: .rounded).weight(.heavy))
+                    .accessibilityIdentifier("editorRecordRemove")
+                }
+            }
+            if draft.hasRecordedVoice, !draft.removeRecordedVoice {
+                Text("This button has your voice.")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.slate)
+                    .accessibilityIdentifier("editorRecordPresent")
+            }
+            if let error = recorder.errorMessage, !error.isEmpty {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.coral)
+            }
+        }
+        .onAppear {
+            if recorder.previewURL == nil, let data = draft.recordedVoiceData {
+                recorder.loadPreview(data)
+            }
         }
     }
 

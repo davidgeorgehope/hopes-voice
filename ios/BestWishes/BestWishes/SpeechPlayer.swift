@@ -76,6 +76,12 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         prepareSession()
         stop()
         lastSpeakSequence = [card.slug]
+        if cache.hasRecordedVoice(card.slug) {
+            lastSpeakAudioURLs = [cache.recordedVoiceURL(for: card.slug)]
+            SpeakTrace.log("speak recorded voice slug=\(card.slug) audio=\(cache.recordedVoiceURL(for: card.slug).path)")
+            playNow(card: card, cache: cache, api: api)
+            return
+        }
         lastSpeakAudioURLs = [cache.audioURL(for: card.slug)]
         if let spoken = Self.customSpeech(for: card, spokenText: spokenText) {
             SpeakTrace.log("speak utterance slug=\(card.slug) word=\(card.word) text=\(spoken)")
@@ -98,7 +104,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         stop()
         let token = playbackToken
         lastSpeakSequence = cards.map(\.slug)
-        lastSpeakAudioURLs = cards.map { cache.audioURL(for: $0.slug) }
+        lastSpeakAudioURLs = cards.map { cache.hasRecordedVoice($0.slug) ? cache.recordedVoiceURL(for: $0.slug) : cache.audioURL(for: $0.slug) }
         SpeakTrace.log("speak-strip start count=\(cards.count) slugs=\(lastSpeakSequence.joined(separator: ","))")
         for (index, card) in cards.enumerated() {
             let audio = cache.audioURL(for: card.slug)
@@ -166,6 +172,10 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     private func playNow(card: Card, cache: AssetCache, api: APIClient) {
+        if cache.hasRecordedVoice(card.slug) {
+            playFile(cache.recordedVoiceURL(for: card.slug), slug: card.slug, word: card.word, label: "recorded voice")
+            return
+        }
         let local = cache.audioURL(for: card.slug)
         if cache.hasAudio(card.slug) {
             let token = playbackToken
@@ -204,6 +214,10 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     private func playAndWait(card: Card, cache: AssetCache, api: APIClient, token: UUID) async {
+        if cache.hasRecordedVoice(card.slug) {
+            await playFileAndWait(cache.recordedVoiceURL(for: card.slug), slug: card.slug, label: "recorded voice")
+            return
+        }
         let local = cache.audioURL(for: card.slug)
         if cache.hasAudio(card.slug) {
             do {
@@ -251,6 +265,41 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
 
     /// Speak with the device voice and return when it finishes or is stopped. A long timeout
     /// guards against a synthesizer that never calls back.
+    private func playFile(_ url: URL, slug: String, word: String, label: String) {
+        let token = playbackToken
+        audioQueue.async { [self] in
+            do {
+                let player = try AVAudioPlayer(contentsOf: url)
+                player.delegate = self
+                player.prepareToPlay()
+                guard playbackToken == token else { return }
+                audioPlayer = player
+                player.play()
+                if playbackToken != token { player.stop() }
+                SpeakTrace.log("speak \(label) slug=\(slug) audio=\(url.path)")
+            } catch {
+                SpeakTrace.log("\(label) failed, falling back: \(error)")
+                speakFallback(word)
+            }
+        }
+    }
+
+    private func playFileAndWait(_ url: URL, slug: String, label: String) async {
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.delegate = self
+            player.prepareToPlay()
+            let duration = player.duration
+            player.play()
+            audioPlayer = player
+            SpeakTrace.log("speak-strip \(label) slug=\(slug) audio=\(url.path)")
+            let wait = duration > 0.05 ? duration : 0.3
+            try? await Task.sleep(for: .seconds(wait))
+        } catch {
+            SpeakTrace.log("\(label) failed in strip: \(error)")
+        }
+    }
+
     private func speakAndWait(_ text: String) async {
         let settings = voiceSettings
         let waits = Self.utteranceWaits
