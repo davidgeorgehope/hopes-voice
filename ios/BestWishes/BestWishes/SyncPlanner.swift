@@ -77,6 +77,9 @@ nonisolated enum SyncPlanner {
         for slug in cache.recordedVoiceSlugs() {
             if let sha = shaOfRecording(slug, cache: cache, state: &state) { doc.overlays.recordings[slug] = sha }
         }
+        if cache.loadProfileSettings(for: profile).syncsMessageHistory {
+            doc.history = cache.loadMessageHistory(for: profile)
+        }
         return doc
     }
 
@@ -186,6 +189,14 @@ nonisolated enum SyncPlanner {
             cache.saveSpeakOverlays(overlays.speak, for: profile)
             cache.saveStyleOverlays(overlays.styles, for: profile)
             cache.saveFollowUps(overlays.followUps, for: profile)
+        }
+    }
+
+    /// Only overwrites on-device history when the doc actually carries a list (sync is on).
+    static func writeHistory(_ history: [MessageHistoryItem]?, cache: AssetCache, profile: KidProfile) {
+        guard let history else { return }
+        cache.withoutChangeNotifications {
+            cache.saveMessageHistory(history, for: profile)
         }
     }
 }

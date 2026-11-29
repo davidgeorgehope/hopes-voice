@@ -23,6 +23,7 @@ struct ContentView: View {
     @State private var formsChip: SentenceChip?
     @State private var showingKeyboard = false
     @State private var showingPhrases = false
+    @State private var showingHistory = false
     @State private var editorBusy = false
     @State private var showingSettings = false
     @State private var isSelecting = false
@@ -174,6 +175,9 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingPhrases) {
             PhrasesSheet(store: store, canEdit: mode.showsAddChrome, onClose: { showingPhrases = false })
+        }
+        .sheet(isPresented: $showingHistory) {
+            HistorySheet(store: store, onClose: { showingHistory = false })
         }
         .sheet(item: $formsChip) { chip in
             WordFormsSheet(
@@ -472,6 +476,19 @@ struct ContentView: View {
                 title.layoutPriority(1)
                 Spacer(minLength: 0)
                 if !mode.isEditing {
+                    if mode.isCaregiver {
+                        Button {
+                            showingHistory = true
+                        } label: {
+                            Image(systemName: "clock.fill")
+                                .font(.system(size: chrome.isCompact ? 16 : 20, weight: .bold))
+                                .foregroundStyle(Theme.cream)
+                                .frame(minWidth: chrome.isCompact ? 44 : 52, minHeight: chrome.isCompact ? 44 : 52)
+                                .background(RoundedRectangle(cornerRadius: 12).stroke(Theme.cream.opacity(0.35), lineWidth: 2))
+                        }
+                        .accessibilityLabel("History")
+                        .accessibilityIdentifier("openHistory")
+                    }
                     Button {
                         showingPhrases = true
                     } label: {
@@ -2302,6 +2319,17 @@ struct ContentView: View {
             try? store.makeBackupData().write(to: URL(fileURLWithPath: args[idx + 1]), options: .atomic)
         }
         if args.contains("-OpenSettings") { showingSettings = true }
+        if args.contains("-OpenHistory") { showingHistory = true }
+        if args.contains("-SeedHistory") {
+            Task { @MainActor in
+                for _ in 0..<80 {
+                    if !store.cards.isEmpty { break }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                store.seedMessageHistoryForTests()
+            }
+        }
+        if args.contains("-ClearHistory") { store.clearMessageHistory() }
         if let idx = args.firstIndex(of: "-ImportBoard"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
             Task { @MainActor in

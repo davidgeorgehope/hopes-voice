@@ -552,6 +552,24 @@ final class AssetCache: Sendable {
         root.appendingPathComponent("recents-\(profile.fileKey).json")
     }
 
+    func saveMessageHistory(_ items: [MessageHistoryItem], for profile: KidProfile) {
+        do {
+            let data = try JSONEncoder().encode(MessageHistory.sanitized(items))
+            try data.write(to: messageHistoryFileURL(for: profile), options: .atomic)
+        } catch {
+            print("BestWishes: failed to persist message history: \(error)")
+        }
+    }
+
+    func loadMessageHistory(for profile: KidProfile) -> [MessageHistoryItem] {
+        guard let data = try? Data(contentsOf: messageHistoryFileURL(for: profile)) else { return [] }
+        return MessageHistory.sanitized((try? JSONDecoder().decode([MessageHistoryItem].self, from: data)) ?? [])
+    }
+
+    func messageHistoryFileURL(for profile: KidProfile) -> URL {
+        root.appendingPathComponent("history-\(profile.fileKey).json")
+    }
+
     private func decodeStringSet(at url: URL) -> Set<String>? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         let list = (try? JSONDecoder().decode([String].self, from: data)) ?? []

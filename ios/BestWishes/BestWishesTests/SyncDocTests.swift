@@ -107,7 +107,29 @@ final class SyncDocTests: XCTestCase {
         XCTAssertTrue(decoded.overlays.followUps.isEmpty, "old sync docs without followUps still decode")
         XCTAssertTrue(decoded.overlays.recordings.isEmpty, "old sync docs without recordings still decode")
         XCTAssertTrue(decoded.overlays.comingSoon.isEmpty, "old sync docs without comingSoon still decode")
+        XCTAssertNil(decoded.history, "old sync docs without history still decode")
         let again = try JSONDecoder().decode(SyncDoc.self, from: JSONEncoder().encode(decoded))
         XCTAssertEqual(again, decoded)
+    }
+
+    func testHistoryMergeUnionsByIdAndHonoursALocalClear() {
+        let a = MessageHistoryItem(id: UUID(uuidString: "00000000-0000-0000-0000-00000000000a")!, spokenAt: Date(timeIntervalSince1970: 1), parts: [.init(slug: "i", text: "I")])
+        let b = MessageHistoryItem(id: UUID(uuidString: "00000000-0000-0000-0000-00000000000b")!, spokenAt: Date(timeIntervalSince1970: 2), parts: [.init(slug: "want", text: "want")])
+        var base = SyncDoc(), local = SyncDoc(), remote = SyncDoc()
+        base.history = [a]
+        local.history = [a, b]
+        remote.history = [a]
+        var merged = SyncDoc.merge(base: base, local: local, remote: remote)
+        XCTAssertEqual(Set((merged.history ?? []).map(\.id)), [a.id, b.id])
+
+        local.history = []
+        merged = SyncDoc.merge(base: base, local: local, remote: remote)
+        XCTAssertEqual(merged.history ?? [], [])
+
+        var off = SyncDoc()
+        off.history = nil
+        remote.history = [a, b]
+        merged = SyncDoc.merge(base: base, local: off, remote: remote)
+        XCTAssertEqual(Set((merged.history ?? []).map(\.id)), [a.id, b.id], "a device not syncing history does not block the other")
     }
 }
