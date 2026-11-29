@@ -99,6 +99,27 @@ struct BoardSettingsSheet: View {
         )
     }
 
+    private var holdToSelectBinding: Binding<Double> {
+        Binding(
+            get: { draft.holdToSelectSeconds ?? 0 },
+            set: { draft.holdToSelectSeconds = $0 == 0 ? nil : $0 }
+        )
+    }
+
+    private var selectOnReleaseBinding: Binding<Bool> {
+        Binding(
+            get: { draft.selectOnRelease ?? false },
+            set: { draft.selectOnRelease = $0 ? true : nil }
+        )
+    }
+
+    private var extraGestureBinding: Binding<ExtraActionGesture> {
+        Binding(
+            get: { draft.resolvedExtraAction },
+            set: { draft.extraActionGesture = $0 == .hold ? nil : $0 }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -173,6 +194,31 @@ struct BoardSettingsSheet: View {
                     Text("After a button is chosen, more taps are ignored for this long. Helps with shaky or bouncy taps.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Picker("Hold to select", selection: holdToSelectBinding) {
+                        ForEach(ProfileSettings.holdToSelectChoices, id: \.self) { wait in
+                            Text(wait == 0 ? "Off" : "\(wait.formatted()) s").tag(wait)
+                        }
+                    }
+                    .accessibilityIdentifier("settingsHoldToSelect")
+                    Text("The button is chosen only after a finger stays on it. A fill shows the wait.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settingsHoldToSelectHelp")
+                    Toggle("Select when I lift my finger", isOn: selectOnReleaseBinding)
+                        .accessibilityIdentifier("settingsSelectOnRelease")
+                    Text("Choose the button where the finger lifts, so a child can slide to the right one.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settingsSelectOnReleaseHelp")
+                    Picker("Word forms", selection: extraGestureBinding) {
+                        Text("Hold").tag(ExtraActionGesture.hold)
+                        Text("Double-tap").tag(ExtraActionGesture.doubleTap)
+                    }
+                    .accessibilityIdentifier("settingsExtraGesture")
+                    Text("How to open plurals and tenses. Use Double-tap if holding is hard.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    TouchTryIt(logic: TouchSelectLogic(settings: draft))
                 }
                 Section("Folders") {
                     Toggle("Return home after a selection", isOn: $draft.returnHomeAfterSelection)

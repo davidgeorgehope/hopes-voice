@@ -43,6 +43,7 @@
 		A10000000000000000000032 /* EditWorkflowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000032 /* EditWorkflowTests.swift */; };
 		A10000000000000000000033 /* BoardImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000033 /* BoardImport.swift */; };
 		A10000000000000000000034 /* ProfileSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000034 /* ProfileSettings.swift */; };
+		D10000000000000000000058 /* BoardTouch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000058 /* BoardTouch.swift */; };
 		A10000000000000000000035 /* CardStore+Import.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000035 /* CardStore+Import.swift */; };
 		A10000000000000000000036 /* BoardSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000036 /* BoardSettingsSheet.swift */; };
 		A10000000000000000000037 /* BoardImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000037 /* BoardImportTests.swift */; };
@@ -75,6 +76,7 @@
 		C1EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift */; };
 		C11C9496252766209516B74B /* VoiceChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21C9496252766209516B74B /* VoiceChoiceTests.swift */; };
 		C18E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift */; };
+		D10000000000000000000059 /* BoardTouchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20000000000000000000059 /* BoardTouchTests.swift */; };
 		A10000000000000000000017 /* BoardContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* BoardContractTests.swift */; };
 		C1766951E5FB401198553DF2 /* PhotoPrepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */; };
 		A10000000000000000000018 /* CoreVocabulary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* CoreVocabulary.swift */; };
@@ -168,6 +170,7 @@
 		A20000000000000000000032 /* EditWorkflowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditWorkflowTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000033 /* BoardImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardImport.swift; sourceTree = "<group>"; };
 		A20000000000000000000034 /* ProfileSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSettings.swift; sourceTree = "<group>"; };
+		D20000000000000000000058 /* BoardTouch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardTouch.swift; sourceTree = "<group>"; };
 		A20000000000000000000035 /* CardStore+Import.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CardStore+Import.swift"; sourceTree = "<group>"; };
 		A20000000000000000000036 /* BoardSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardSettingsSheet.swift; sourceTree = "<group>"; };
 		A20000000000000000000037 /* BoardImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardImportTests.swift; sourceTree = "<group>"; };
@@ -202,6 +205,7 @@
 		C2EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPlanTests.swift; sourceTree = "<group>"; };
 		C21C9496252766209516B74B /* VoiceChoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceChoiceTests.swift; sourceTree = "<group>"; };
 		C28E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IgnoreRepeatTests.swift; sourceTree = "<group>"; };
+		D20000000000000000000059 /* BoardTouchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardTouchTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000017 /* BoardContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardContractTests.swift; sourceTree = "<group>"; };
 		C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPrepTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000018 /* CoreVocabulary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabulary.swift; sourceTree = "<group>"; };
@@ -308,6 +312,7 @@
 				A20000000000000000000031 /* CardStore+Layout.swift */,
 				A20000000000000000000033 /* BoardImport.swift */,
 				A20000000000000000000034 /* ProfileSettings.swift */,
+				D20000000000000000000058 /* BoardTouch.swift */,
 				A20000000000000000000035 /* CardStore+Import.swift */,
 				A20000000000000000000036 /* BoardSettingsSheet.swift */,
 				A20000000000000000000004 /* Card.swift */,
@@ -381,6 +386,7 @@
 				C2EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift */,
 				C21C9496252766209516B74B /* VoiceChoiceTests.swift */,
 				C28E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift */,
+				D20000000000000000000059 /* BoardTouchTests.swift */,
 				A20000000000000000000017 /* BoardContractTests.swift */,
 				C2766951E5FB401198553DF2 /* PhotoPrepTests.swift */,
 				A20000000000000000000019 /* CoreVocabularyTests.swift */,
@@ -577,6 +583,7 @@
 				A10000000000000000000031 /* CardStore+Layout.swift in Sources */,
 				A10000000000000000000033 /* BoardImport.swift in Sources */,
 				A10000000000000000000034 /* ProfileSettings.swift in Sources */,
+				D10000000000000000000058 /* BoardTouch.swift in Sources */,
 				A10000000000000000000035 /* CardStore+Import.swift in Sources */,
 				A10000000000000000000036 /* BoardSettingsSheet.swift in Sources */,
 				A10000000000000000000004 /* Card.swift in Sources */,
@@ -634,6 +641,7 @@
 				C1EE8A3B5E7188E4E3F4EACD /* SpeechPlanTests.swift in Sources */,
 				C11C9496252766209516B74B /* VoiceChoiceTests.swift in Sources */,
 				C18E0E696A57BF77C25382EE /* IgnoreRepeatTests.swift in Sources */,
+				D10000000000000000000059 /* BoardTouchTests.swift in Sources */,
 				A10000000000000000000017 /* BoardContractTests.swift in Sources */,
 				C1766951E5FB401198553DF2 /* PhotoPrepTests.swift in Sources */,
 				A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */,

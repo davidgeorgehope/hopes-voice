@@ -39,6 +39,25 @@ final class IgnoreRepeatUITests: XCTestCase {
         let picker = app.descendants(matching: .any)["settingsIgnoreRepeat"]
         for _ in 0..<10 where !picker.isHittable { list.swipeUp() }
         XCTAssertTrue(picker.isHittable, "Ignore repeated taps missing")
+        var foundHold = false
+        for _ in 0..<3 {
+            if app.descendants(matching: .any)["settingsHoldToSelectHelp"].exists { foundHold = true; break }
+            list.swipeUp()
+        }
+        if !foundHold {
+            let labels = app.staticTexts.allElementsBoundByIndex.prefix(80).map(\.label).joined(separator: " | ")
+            XCTFail("Hold to select missing. Visible labels: \(labels)")
+        }
+        var foundRelease = false
+        var foundTry = false
+        for _ in 0..<6 {
+            if app.descendants(matching: .any)["settingsSelectOnReleaseHelp"].exists { foundRelease = true }
+            if app.descendants(matching: .any)["settingsTouchTryIt"].exists { foundTry = true }
+            if foundRelease && foundTry { break }
+            list.swipeUp()
+        }
+        XCTAssertTrue(foundRelease, "Select when I lift my finger missing")
+        XCTAssertTrue(foundTry, "Try it area missing")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "settings-touch"
         shot.lifetime = .keepAlways

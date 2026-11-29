@@ -1,5 +1,11 @@
 import Foundation
 
+/// How a caregiver opens word forms (plurals, tenses) on a button or message-bar chip.
+enum ExtraActionGesture: String, Codable, CaseIterable, Sendable {
+    case hold
+    case doubleTap
+}
+
 /// Per-profile look and behavior. Loaded from an import or the caregiver Settings sheet.
 struct ProfileSettings: Equatable, Codable, Sendable {
     var homeBoard: String
@@ -21,8 +27,24 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     /// After a button is chosen, more taps are ignored for this many seconds (tremor,
     /// bouncy taps). Nil or 0 is off.
     var ignoreRepeatSeconds: Double? = nil
+    /// A button is chosen only after the finger stays on it this long. Nil or 0 is off.
+    var holdToSelectSeconds: Double? = nil
+    /// Choose the button where the finger lifts, so a child can slide to the right one.
+    /// Nil is off, to keep older settings files readable.
+    var selectOnRelease: Bool? = nil
+    /// How to open word forms. Nil means hold, the current default.
+    var extraActionGesture: ExtraActionGesture? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
+    static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
+
+    var resolvedHoldToSelectSeconds: Double { holdToSelectSeconds ?? 0 }
+    var selectsOnRelease: Bool { selectOnRelease ?? false }
+    var resolvedExtraAction: ExtraActionGesture { extraActionGesture ?? .hold }
+    /// When true, the board uses the custom touch path instead of a plain tap.
+    var usesCustomTouch: Bool {
+        resolvedHoldToSelectSeconds > 0 || selectsOnRelease || resolvedExtraAction == .doubleTap
+    }
 
     static let fitzgeraldScheme = "fitzgerald"
 
