@@ -95,7 +95,9 @@ final class CaregiverMode {
         now: @escaping () -> Date = Date.init
     ) {
         self.defaults = defaults
-        self.pinStore = pinStore ?? KeychainPINStore()
+        // Hosted CI simulators can refuse Keychain writes. Tests use an in-memory store
+        // so -SetCaregiverPIN actually sticks and a wrong PIN can be explained.
+        self.pinStore = pinStore ?? (Self.isTestLaunch ? MemoryPINStore() : KeychainPINStore())
         self.clock = now
         self.lastInteraction = now()
         self.isCaregiver = defaults.bool(forKey: Self.defaultsKey)
@@ -304,16 +306,7 @@ final class CaregiverMode {
     func applyLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
         // Test launches start with a clean PIN so a leftover Keychain entry cannot
         // pop a pad in an unrelated test.
-        let testLaunch = arguments.contains(where: {
-            [
-                "-ClearCaregiverPIN",
-                "-ClearImportedBoard",
-                "-KidMode",
-                "-CaregiverMode",
-                "-EditMode",
-                "-UIEmptyBoard",
-            ].contains($0)
-        })
+        let testLaunch = Self.isTestLaunch(arguments)
         if testLaunch {
             clearPIN()
             defaults.set(0, forKey: Self.failedAttemptsKey)
@@ -370,6 +363,24 @@ final class CaregiverMode {
             pinChallenge = .unlock
             pendingEnterEdit = true
         }
+    }
+
+    private static let testLaunchFlags = [
+        "-ClearCaregiverPIN",
+        "-ClearImportedBoard",
+        "-KidMode",
+        "-CaregiverMode",
+        "-EditMode",
+        "-UIEmptyBoard",
+        "-SetCaregiverPIN",
+        "-OpenPINPad",
+    ]
+
+    static var isTestLaunch: Bool { isTestLaunch(ProcessInfo.processInfo.arguments) }
+
+    static func isTestLaunch(_ arguments: [String]) -> Bool {
+        arguments.contains(where: { testLaunchFlags.contains($0) })
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {

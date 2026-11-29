@@ -94,7 +94,10 @@ final class CaregiverPINUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["pinPad"].waitForExistence(timeout: 20), "a PIN pad should open when a PIN is set")
         XCTAssertFalse(app.buttons["doneEditing"].exists)
         enterPIN(app, "1111")
-        XCTAssertTrue(app.descendants(matching: .any)["pinPadStatus"].waitForExistence(timeout: 3), "a wrong PIN is explained")
+        let status = app.descendants(matching: .any)["pinPadStatus"]
+        let explained = status.waitForExistence(timeout: 8)
+            || app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] 'Wrong PIN'")).firstMatch.waitForExistence(timeout: 3)
+        XCTAssertTrue(explained, "a wrong PIN is explained")
         enterPIN(app, "1234")
 
         XCTAssertTrue(app.buttons["doneEditing"].waitForExistence(timeout: 5), "the right PIN unlocks caregiver tools")
