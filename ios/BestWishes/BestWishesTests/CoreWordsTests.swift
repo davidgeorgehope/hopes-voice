@@ -17,6 +17,8 @@ final class CoreWordsTests: XCTestCase {
         XCTAssertEqual(CoreWords.words.count, 36)
         XCTAssertEqual(Set(CoreWords.words.map { $0.lowercased() }).count, 36, "no duplicates")
         XCTAssertEqual(Array(CoreWords.words.prefix(6)), ["I", "you", "want", "more", "go", "stop"])
+        XCTAssertEqual(CoreWords.columnsPerRow, 6)
+        XCTAssertEqual(CoreWords.words.count % CoreWords.columnsPerRow, 0, "words fill complete rows of six")
     }
 
     @MainActor

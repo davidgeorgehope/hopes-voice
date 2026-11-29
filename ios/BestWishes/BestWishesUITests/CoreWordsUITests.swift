@@ -45,4 +45,47 @@ final class CoreWordsUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["card-car"].waitForExistence(timeout: 20), "back to the family's board")
         XCTAssertFalse(coreTile(app, "you").exists, "core words are off")
     }
+
+    /// The first designed row is I, you, want, more, go, stop. That row must stay together
+    /// on every phone and iPad, even when the family's board is set to 3 or 4 columns.
+    func testYouStaysOnTheFirstRowWithIAndWant() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ClearImportedBoard", "-HomeLayout", "coreWords", "-KidMode", "-GoHome"]
+        app.launch()
+        XCTAssertTrue(coreTile(app, "you").waitForExistence(timeout: 20), "no core word tile for you")
+        Thread.sleep(forTimeInterval: 1)
+        let first = ["I", "you", "want", "more", "go", "stop"]
+        var frames: [String: CGRect] = [:]
+        for word in first {
+            let ids = [
+                "card-\(word)",
+                "card-\(word.lowercased())",
+                "card-core:\(word)",
+                "card-core:\(word.lowercased())",
+            ]
+            let elements = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier IN %@", ids))
+                .allElementsBoundByIndex
+            for element in elements {
+                let frame = element.frame
+                guard !frame.isEmpty else { continue }
+                frames[word] = frames[word].map { $0.union(frame) } ?? frame
+            }
+        }
+        XCTAssertEqual(frames.count, 6, "missing first-row tiles: \(first.filter { frames[$0] == nil })")
+        let midYs = first.compactMap { frames[$0]?.midY }
+        let spread = (midYs.max() ?? 0) - (midYs.min() ?? 0)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "core-home-six-across"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertLessThan(spread, 24, "you wrapped off the first row (midYs=\(midYs))")
+        // And they still fit the screen width.
+        let window = app.windows.firstMatch.frame
+        for word in first {
+            let frame = frames[word]!
+            XCTAssertGreaterThanOrEqual(frame.minX, window.minX - 1, "\(word) starts off the left edge")
+            XCTAssertLessThanOrEqual(frame.maxX, window.maxX + 1, "\(word) runs off the right edge")
+        }
+    }
 }
