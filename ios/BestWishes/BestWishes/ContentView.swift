@@ -25,6 +25,11 @@ struct ContentView: View {
     @State private var showingPhrases = false
     @State private var editorBusy = false
     @State private var showingSettings = false
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<String> = []
+    @State private var showingMultiColor = false
+    @State private var showingMultiMove = false
+    @State private var pendingMultiDelete = false
     @State private var showingImporter = false
     @State private var importError: String?
     @State private var boardPage = 0
@@ -115,13 +120,51 @@ struct ContentView: View {
         VStack(spacing: 0) {
             topBar
             if let banner = store.banner {
-                Text(banner)
-                    .font(.system(.headline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(Theme.cream)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 28)
-                    .padding(.vertical, 10)
-                    .background(Theme.slate.opacity(0.92))
+                HStack(spacing: 12) {
+                    Text(banner)
+                        .font(.system(.headline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(Theme.cream)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if store.multiEditUndo != nil {
+                        Button("Undo") {
+                            store.undoMultiEdit()
+                        }
+                        .font(.system(.headline, design: .rounded).weight(.heavy))
+                        .foregroundStyle(Theme.cream)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.cream, lineWidth: 2))
+                        .accessibilityIdentifier("multiEditUndo")
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 10)
+                .background(Theme.slate.opacity(0.92))
+            }
+            if mode.showsEditChrome, isSelecting {
+                MultiEditBar(
+                    selectedCount: selectedIDs.count,
+                    totalCount: store.selectableItems(rows: defaultBoardRows, columns: defaultBoardColumns).count,
+                    canPaste: !store.clipboard.isEmpty,
+                    compact: chrome.isCompact,
+                    onSelectAll: selectAllEditable,
+                    onSelectNone: { selectedIDs = [] },
+                    onHide: {
+                        store.hideItems(Array(selectedIDs))
+                        selectedIDs = []
+                    },
+                    onShow: {
+                        store.showItems(Array(selectedIDs))
+                    },
+                    onColor: { showingMultiColor = true },
+                    onMove: { showingMultiMove = true },
+                    onCopy: { store.copyItems(Array(selectedIDs)) },
+                    onPaste: {
+                        _ = store.pasteClipboard(rows: defaultBoardRows, columns: defaultBoardColumns)
+                        selectedIDs = []
+                    },
+                    onDelete: { pendingMultiDelete = true }
+                )
             }
             if let error = store.errorMessage ?? voice.errorMessage {
                 Text(error)
@@ -310,6 +353,27 @@ struct ContentView: View {
         }
         .onChange(of: mode.isEditing) { _, editing in
             if editing { showingHidden = false }
+            if !editing {
+                isSelecting = false
+                selectedIDs = []
+            }
+        }
+        .sheet(isPresented: $showingMultiColor) {
+            multiColorSheet
+        }
+        .sheet(isPresented: $showingMultiMove) {
+            multiMoveSheet
+        }
+        .alert("Delete these buttons forever?", isPresented: $pendingMultiDelete) {
+            Button("Delete forever", role: .destructive) {
+                let ids = Array(selectedIDs)
+                selectedIDs = []
+                pendingMultiDelete = false
+                Task { await deleteSelected(ids) }
+            }
+            Button("Cancel", role: .cancel) { pendingMultiDelete = false }
+        } message: {
+            Text("This cannot be undone. Hide is the reversible way to take words off this child’s board.")
         }
         .onChange(of: horizontalSizeClass) { _, _ in
             grid.applySizeClassDefaultsIfNeeded(isCompact: horizontalSizeClass == .compact)
@@ -408,6 +472,32 @@ struct ContentView: View {
                     .accessibilityLabel("Keyboard")
                     .accessibilityIdentifier("openKeyboard")
                 }
+                if mode.showsEditChrome {
+                    Button {
+                        isSelecting.toggle()
+                        if !isSelecting { selectedIDs = [] }
+                    } label: {
+                        VStack(spacing: 1) {
+                            Image(systemName: isSelecting ? "checkmark.circle.fill" : "checkmark.circle")
+                                .font(.system(size: chrome.isCompact ? 14 : 16, weight: .bold))
+                            Text(isSelecting ? "Selecting" : "Select")
+                                .font(.system(size: chrome.isCompact ? 12 : 14, weight: .heavy, design: .rounded))
+                        }
+                        .foregroundStyle(Theme.cream)
+                        .frame(minWidth: chrome.isCompact ? 56 : 64, minHeight: chrome.isCompact ? 48 : 56)
+                        .padding(.horizontal, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(isSelecting ? Theme.coral : Color.clear)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(Theme.cream.opacity(0.65), lineWidth: 3)
+                                )
+                        )
+                    }
+                    .accessibilityLabel(isSelecting ? "Done selecting" : "Select many buttons")
+                    .accessibilityIdentifier("multiEditSelect")
+                }
                 if mode.showsAddChrome {
                     Button {
                         showingSettings = true
@@ -440,10 +530,10 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            if mode.showsAddChrome {
+            if mode.showsAddChrome, !isSelecting {
                 addChrome
             }
-            if mode.showsSearchChrome {
+            if mode.showsSearchChrome, !isSelecting {
                 searchChrome
             }
         }
@@ -500,6 +590,7 @@ struct ContentView: View {
             ForEach(KidProfile.allCases) { profile in
                 Button {
                     profiles.switchTo(profile, overlay: store, grid: grid)
+                    selectedIDs = []
                     sync?.profileDidChange()
                 } label: {
                     Text(profiles.displayName(for: profile))
@@ -1558,6 +1649,95 @@ struct ContentView: View {
             .padding(4)
     }
 
+    private var selectedBadge: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: chrome.isCompact ? 18 : 22, weight: .bold))
+            .foregroundStyle(Theme.cream)
+            .background(Circle().fill(Theme.coral))
+            .padding(4)
+            .accessibilityIdentifier("multiEditChecked")
+    }
+
+    private func selectAllEditable() {
+        selectedIDs = Set(store.selectableItems(rows: defaultBoardRows, columns: defaultBoardColumns).map(\.id))
+    }
+
+    private func deleteSelected(_ ids: [String]) async {
+        // Words first so a selected folder is empty of those words, then folders.
+        for id in ids where !id.hasPrefix("folder:") {
+            await store.deleteCardAfterConfirm(id)
+        }
+        for id in ids where id.hasPrefix("folder:") {
+            await store.deleteFolderAfterConfirm(String(id.dropFirst("folder:".count)))
+        }
+    }
+
+    private var multiColorSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Color")
+                    .font(.system(.title2, design: .rounded).weight(.heavy))
+                    .foregroundStyle(Theme.ink)
+                Text("This color is the background of every selected button.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                HStack(spacing: 12) {
+                    ForEach(ButtonEditorSheet.palette, id: \.self) { swatch in
+                        Button {
+                            store.recolorItems(Array(selectedIDs), backgroundHex: swatch)
+                            showingMultiColor = false
+                        } label: {
+                            Circle()
+                                .fill(Color(hex: swatch) ?? .gray)
+                                .frame(width: 36, height: 36)
+                                .overlay(Circle().stroke(Theme.ink.opacity(0.35), lineWidth: 1))
+                        }
+                        .accessibilityIdentifier("multiEditSwatch-\(swatch)")
+                    }
+                }
+                Spacer()
+            }
+            .padding(20)
+            .background(Theme.board.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showingMultiColor = false }
+                }
+            }
+        }
+        .presentationDetents([.height(260)])
+    }
+
+    private var multiMoveSheet: some View {
+        NavigationStack {
+            List {
+                Button("Home") {
+                    store.moveItems(Array(selectedIDs), toFolder: nil)
+                    selectedIDs = []
+                    showingMultiMove = false
+                }
+                .accessibilityIdentifier("multiEditMoveHome")
+                ForEach(store.availableFolderLinks, id: \.id) { folder in
+                    Button {
+                        store.moveItems(Array(selectedIDs), toFolder: folder.id)
+                        selectedIDs = []
+                        showingMultiMove = false
+                    } label: {
+                        Text(folder.name)
+                    }
+                    .accessibilityIdentifier("multiEditMove-\(folder.id)")
+                }
+            }
+            .navigationTitle("Move to")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showingMultiMove = false }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
     @ViewBuilder
     private func boardCell(_ item: BoardItem, at coord: GridCoord? = nil, dimmed: Bool = false) -> some View {
         let label = store.displayLabel(for: item)
@@ -1582,11 +1762,16 @@ struct ContentView: View {
             .opacity(dimmed ? 0.45 : 1)
             .touchSelectTarget(item.id)
             .optionalLongPress(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleWordHold(card) }
-            .overlay(alignment: .topTrailing) { if dimmed { hiddenBadge } }
+            .overlay(alignment: .topTrailing) {
+                if dimmed { hiddenBadge }
+            }
+            .overlay(alignment: .topLeading) {
+                if isSelecting, selectedIDs.contains(item.id) { selectedBadge }
+            }
             .optionalTap(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleBoardTap(item, at: coord) }
             .modifier(BoardReorderSupport(
                 itemID: item.id,
-                enabled: mode.showsEditChrome,
+                enabled: mode.showsEditChrome && !isSelecting,
                 draggingItemID: $draggingItemID,
                 store: store
             ))
@@ -1613,11 +1798,16 @@ struct ContentView: View {
             }
             .opacity(dimmed ? 0.45 : 1)
             .touchSelectTarget(item.id)
-            .overlay(alignment: .topTrailing) { if dimmed { hiddenBadge } }
+            .overlay(alignment: .topTrailing) {
+                if dimmed { hiddenBadge }
+            }
+            .overlay(alignment: .topLeading) {
+                if isSelecting, selectedIDs.contains(item.id) { selectedBadge }
+            }
             .optionalTap(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleBoardTap(item, at: coord) }
             .modifier(BoardReorderSupport(
                 itemID: item.id,
-                enabled: mode.showsEditChrome,
+                enabled: mode.showsEditChrome && !isSelecting,
                 draggingItemID: $draggingItemID,
                 store: store
             ))
@@ -1723,6 +1913,8 @@ struct ContentView: View {
         draft = ""
         store.setSearchQuery("")
         showingHidden = false
+        isSelecting = false
+        selectedIDs = []
         pendingHide = nil
         editorDraft = nil
         pendingVoiceWord = nil
@@ -1859,6 +2051,14 @@ struct ContentView: View {
 
     private func handleBoardTap(_ item: BoardItem, at coord: GridCoord?) {
         if mode.isEditing {
+            if isSelecting {
+                if selectedIDs.contains(item.id) {
+                    selectedIDs.remove(item.id)
+                } else {
+                    selectedIDs.insert(item.id)
+                }
+                return
+            }
             let at = coord ?? GridCoord(row: 0, col: 0)
             editorDraft = store.draftForExisting(item, at: at)
             return

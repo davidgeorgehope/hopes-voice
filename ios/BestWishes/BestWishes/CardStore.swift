@@ -20,6 +20,10 @@ final class CardStore {
     var styleOverlays: [String: CellStyle] = [:]
     /// Per-button "after this word" and optional hold follow-up.
     var followUps: [String: ButtonFollowUp] = [:]
+    /// Copied buttons, ready to paste in another folder or profile on this device.
+    var clipboard = BoardClipboard(sourceProfile: "")
+    /// One-step undo for a multi-select hide, show, color, move, or paste.
+    var multiEditUndo: MultiEditUndo?
     var messageBar: MessageBarSettings = .default
     var settings: ProfileSettings = .default
     var importedDocument: BoardImportDocument?
@@ -1032,7 +1036,7 @@ final class CardStore {
         cache.saveGrouping(grouping)
     }
 
-    private func persistHidden() {
+    func persistHidden() {
         cache.saveHiddenSlugs(hiddenSlugs, for: activeProfile)
     }
 
