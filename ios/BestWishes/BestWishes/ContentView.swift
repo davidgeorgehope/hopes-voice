@@ -37,6 +37,8 @@ struct ContentView: View {
     @State private var pendingMultiDelete = false
     @State private var showingImporter = false
     @State private var importError: String?
+    @State private var showingFolderShareReview = false
+    @State private var pendingFolderShare: PendingFolderShare?
     @State private var boardPage = 0
     @State private var boardPageCount = 1
     @State private var forceRowsPerPage: Int?
@@ -319,10 +321,23 @@ struct ContentView: View {
         ) { result in
             handleImportResult(result)
         }
-        .alert("Could not import that board", isPresented: importErrorPresented) {
+        .alert("Could not import that file", isPresented: importErrorPresented) {
             Button("OK", role: .cancel) { importError = nil }
         } message: {
             Text(importError ?? "")
+        }
+        .sheet(isPresented: $showingFolderShareReview) {
+            FolderShareReviewSheet(store: store)
+        }
+        .sheet(item: $pendingFolderShare) { pending in
+            FolderShareImportSheet(share: pending.share, profileName: profiles.activeName) {
+                do {
+                    _ = try store.applyFolderShare(pending.share)
+                } catch {
+                    importError = error.localizedDescription
+                }
+                pendingFolderShare = nil
+            }
         }
         .environment(\.boardChrome, chrome)
         .environment(\.buttonDisplay, store.settings.resolvedButtonDisplay)
@@ -456,6 +471,19 @@ struct ContentView: View {
                 }
                 .background(Theme.slate)
                 .accessibilityIdentifier("showMoreWords")
+            }
+            if mode.showsEditChrome, store.currentFolder != nil {
+                Button {
+                    showingFolderShareReview = true
+                } label: {
+                    Label("Share this folder", systemImage: "square.and.arrow.up")
+                        .font(.system(.headline, design: .rounded).weight(.heavy))
+                        .foregroundStyle(Theme.cream)
+                        .frame(maxWidth: .infinity, minHeight: chrome.isCompact ? 40 : 44)
+                }
+                .background(Theme.slate)
+                .accessibilityIdentifier("shareFolder")
+                .accessibilityHint("Makes a file you can send with AirDrop, Messages, Mail, or Files")
             }
             if store.settings.showsMessageVolume {
                 MessageVolumePicker(level: $store.pendingMessageVolume, isCompact: chrome.isCompact)
@@ -2398,6 +2426,10 @@ struct ContentView: View {
 
     private func importBoard(from url: URL, showBanner: Bool = true) {
         do {
+            if let data = try? Data(contentsOf: url), let share = try? FolderShareIO.decode(data) {
+                pendingFolderShare = PendingFolderShare(share: share)
+                return
+            }
             try store.importBoard(from: url)
             if let cols = store.importedBoardCols {
                 grid.setColumnCount(cols)
@@ -2483,6 +2515,7 @@ struct ContentView: View {
             store.clearRecents()
         }
         if args.contains("-ClearImportedBoard") {
+            store.clearAddedFolderShares()
             store.clearImportedBoard()
             store.resetStarterLaunchState()
             grid.resetToSizeClassDefaults(isCompact: horizontalSizeClass == .compact)
@@ -2543,6 +2576,12 @@ struct ContentView: View {
         if let on = hookFlag("-SpeakPunctuation") { store.settings.speakTypedPunctuation = on }
         if let on = hookFlag("-BigKeys") { store.settings.bigKeyboardKeys = on }
         if let on = hookFlag("-MessageVolume") { store.settings.showMessageVolume = on }
+        if let idx = args.firstIndex(of: "-ImportFolder"), args.indices.contains(idx + 1) {
+            let path = args[idx + 1]
+            Task { @MainActor in
+                importBoard(from: URL(fileURLWithPath: path), showBanner: false)
+            }
+        }
         if args.contains("-OpenHistory") { showingHistory = true }
         if args.contains("-OpenProfiles") { showingProfiles = true }
         if args.contains("-AddProfile") { _ = profiles.addProfile() }
@@ -2586,6 +2625,9 @@ struct ContentView: View {
                    let page = Int(args[pageIdx + 1]) {
                     await applyBoardPageLaunchHook(page)
                 }
+                if args.contains("-OpenShareFolder") {
+                    showingFolderShareReview = true
+                }
             }
         } else if let idx = args.firstIndex(of: "-OpenFolder"), args.indices.contains(idx + 1) {
             Task { @MainActor in
@@ -2594,6 +2636,9 @@ struct ContentView: View {
                 if let pageIdx = args.firstIndex(of: "-BoardPage"), args.indices.contains(pageIdx + 1),
                    let page = Int(args[pageIdx + 1]) {
                     await applyBoardPageLaunchHook(page)
+                }
+                if args.contains("-OpenShareFolder") {
+                    showingFolderShareReview = true
                 }
             }
         } else if let pageIdx = args.firstIndex(of: "-BoardPage"), args.indices.contains(pageIdx + 1),
