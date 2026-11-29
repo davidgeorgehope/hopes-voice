@@ -39,6 +39,7 @@ struct ContentView: View {
     @State private var importError: String?
     @State private var showingFolderShareReview = false
     @State private var pendingFolderShare: PendingFolderShare?
+    @State private var help = CaregiverHelp()
     @State private var boardPage = 0
     @State private var boardPageCount = 1
     @State private var forceRowsPerPage: Int?
@@ -339,6 +340,15 @@ struct ContentView: View {
                 pendingFolderShare = nil
             }
         }
+        .sheet(isPresented: caregiverChecklistPresented) {
+            FirstRunChecklistSheet(help: help) {
+                help.showingChecklist = false
+                help.presentHelp()
+            }
+        }
+        .sheet(isPresented: caregiverHelpPresented) {
+            CaregiverHelpSheet { help.showingHelp = false }
+        }
         .environment(\.boardChrome, chrome)
         .environment(\.buttonDisplay, store.settings.resolvedButtonDisplay)
         .environment(\.pictureUnderLabel, store.settings.resolvedButtonDisplay.wordAbovePicture)
@@ -346,7 +356,15 @@ struct ContentView: View {
             await store.bootstrap()
             applyStarterLaunchHookIfNeeded()
         }
-        .onAppear { consumeLaunchArguments() }
+        .onAppear {
+            consumeLaunchArguments()
+            help.offerChecklistIfNeeded(isCaregiver: mode.isCaregiver, isKidMode: !mode.isCaregiver)
+            help.offerNextHint(isCaregiver: mode.isCaregiver, isKidMode: !mode.isCaregiver)
+        }
+        .onChange(of: mode.isCaregiver) { _, isCaregiver in
+            help.offerChecklistIfNeeded(isCaregiver: isCaregiver, isKidMode: !isCaregiver)
+            help.offerNextHint(isCaregiver: isCaregiver, isKidMode: !isCaregiver)
+        }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { now in
             if mode.shouldAutoLock(at: now) { lockEditing() }
         }
@@ -471,6 +489,13 @@ struct ContentView: View {
                 }
                 .background(Theme.slate)
                 .accessibilityIdentifier("showMoreWords")
+            }
+            if mode.isCaregiver, let hint = help.activeHint {
+                CaregiverHintBanner(
+                    hint: hint,
+                    onDismiss: { help.dismissHint() },
+                    onDontShow: { help.suppressHint(hint) }
+                )
             }
             if mode.showsEditChrome, store.currentFolder != nil {
                 Button {
@@ -2504,11 +2529,28 @@ struct ContentView: View {
         }
     }
 
+    /// First-run and Help never appear in kid mode, even if a test hook tried to open them.
+    private var caregiverChecklistPresented: Binding<Bool> {
+        Binding(
+            get: { mode.isCaregiver && help.showingChecklist },
+            set: { help.showingChecklist = $0 }
+        )
+    }
+
+    private var caregiverHelpPresented: Binding<Bool> {
+        Binding(
+            get: { mode.isCaregiver && help.showingHelp },
+            set: { help.showingHelp = $0 }
+        )
+    }
+
     private func consumeLaunchArguments() {
+
 
         let args = ProcessInfo.processInfo.arguments
         grid.applySizeClassDefaultsIfNeeded(isCompact: horizontalSizeClass == .compact)
         mode.applyLaunchArguments(args)
+        help.applyLaunchArguments(args)
         profiles.applyLaunchArguments(args, overlay: store, grid: grid)
         // Test hook: start from the default board's Home (drops a saved import and folder).
         if args.contains("-ClearRecents") {

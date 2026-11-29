@@ -76,6 +76,8 @@
 		C1A72E01CA5E61F1E000000C /* MessageVolume.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A72E01CA5E61F1E000000C /* MessageVolume.swift */; };
 		C1A69E01CA5E61F1E0000001 /* FolderShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A69E01CA5E61F1E0000001 /* FolderShare.swift */; };
 		C1A69E01CA5E61F1E0000002 /* FolderShareViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A69E01CA5E61F1E0000002 /* FolderShareViews.swift */; };
+		C1A71E01CA5E61F1E0000001 /* CaregiverHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A71E01CA5E61F1E0000001 /* CaregiverHelp.swift */; };
+		C1A71E01CA5E61F1E0000002 /* CaregiverHelpViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A71E01CA5E61F1E0000002 /* CaregiverHelpViews.swift */; };
 		C1A68E01CA5E61F1E0000006 /* BoardPageButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000006 /* BoardPageButtons.swift */; };
 		A1000000000000000000000E /* CaregiverModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* CaregiverModeTests.swift */; };
 		C1A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */; };
@@ -84,6 +86,7 @@
 		C1A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift */; };
 		C1A72E01CA5E61F1E000000D /* MessageVolumeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A72E01CA5E61F1E000000D /* MessageVolumeTests.swift */; };
 		C1A69E01CA5E61F1E0000003 /* FolderShareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A69E01CA5E61F1E0000003 /* FolderShareTests.swift */; };
+		C1A71E01CA5E61F1E0000003 /* CaregiverHelpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A71E01CA5E61F1E0000003 /* CaregiverHelpTests.swift */; };
 		A1000000000000000000000F /* BoardGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* BoardGrouping.swift */; };
 		A10000000000000000000011 /* FolderNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* FolderNavigationTests.swift */; };
 		A10000000000000000000012 /* EditBoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* EditBoardTests.swift */; };
@@ -137,6 +140,7 @@
 		C1A70E01CA5E61F1E000000B /* TypingSpeakUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A70E01CA5E61F1E000000B /* TypingSpeakUITests.swift */; };
 		C1A72E01CA5E61F1E000000E /* MessageVolumeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A72E01CA5E61F1E000000E /* MessageVolumeUITests.swift */; };
 		C1A69E01CA5E61F1E0000004 /* FolderShareUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A69E01CA5E61F1E0000004 /* FolderShareUITests.swift */; };
+		C1A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift */; };
 		C1A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */; };
 		C1B113A980D73C38D0FB264E /* BackupUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B113A980D73C38D0FB264E /* BackupUITests.swift */; };
 		C118C7A4E6461E6049241E4C /* HideShowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C218C7A4E6461E6049241E4C /* HideShowUITests.swift */; };
@@ -251,6 +255,8 @@
 		C2A72E01CA5E61F1E000000C /* MessageVolume.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageVolume.swift; sourceTree = "<group>"; };
 		C2A69E01CA5E61F1E0000001 /* FolderShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderShare.swift; sourceTree = "<group>"; };
 		C2A69E01CA5E61F1E0000002 /* FolderShareViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderShareViews.swift; sourceTree = "<group>"; };
+		C2A71E01CA5E61F1E0000001 /* CaregiverHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverHelp.swift; sourceTree = "<group>"; };
+		C2A71E01CA5E61F1E0000002 /* CaregiverHelpViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverHelpViews.swift; sourceTree = "<group>"; };
 		C2A68E01CA5E61F1E0000006 /* BoardPageButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPageButtons.swift; sourceTree = "<group>"; };
 		A20000000000000000000010 /* CaregiverModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverModeTests.swift; sourceTree = "<group>"; };
 		C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverPINTests.swift; sourceTree = "<group>"; };
@@ -259,6 +265,7 @@
 		C2A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchLayoutTests.swift; sourceTree = "<group>"; };
 		C2A72E01CA5E61F1E000000D /* MessageVolumeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageVolumeTests.swift; sourceTree = "<group>"; };
 		C2A69E01CA5E61F1E0000003 /* FolderShareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderShareTests.swift; sourceTree = "<group>"; };
+		C2A71E01CA5E61F1E0000003 /* CaregiverHelpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverHelpTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000011 /* BoardGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGrouping.swift; sourceTree = "<group>"; };
 		A20000000000000000000012 /* FolderNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderNavigationTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000013 /* EditBoardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditBoardTests.swift; sourceTree = "<group>"; };
@@ -312,6 +319,7 @@
 		C2A70E01CA5E61F1E000000B /* TypingSpeakUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypingSpeakUITests.swift; sourceTree = "<group>"; };
 		C2A72E01CA5E61F1E000000E /* MessageVolumeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageVolumeUITests.swift; sourceTree = "<group>"; };
 		C2A69E01CA5E61F1E0000004 /* FolderShareUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderShareUITests.swift; sourceTree = "<group>"; };
+		C2A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverHelpUITests.swift; sourceTree = "<group>"; };
 		C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedSearchUITests.swift; sourceTree = "<group>"; };
 		C2B113A980D73C38D0FB264E /* BackupUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupUITests.swift; sourceTree = "<group>"; };
 		C218C7A4E6461E6049241E4C /* HideShowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HideShowUITests.swift; sourceTree = "<group>"; };
@@ -433,6 +441,8 @@
 				C2A72E01CA5E61F1E000000C /* MessageVolume.swift */,
 				C2A69E01CA5E61F1E0000001 /* FolderShare.swift */,
 				C2A69E01CA5E61F1E0000002 /* FolderShareViews.swift */,
+				C2A71E01CA5E61F1E0000001 /* CaregiverHelp.swift */,
+				C2A71E01CA5E61F1E0000002 /* CaregiverHelpViews.swift */,
 				C2A68E01CA5E61F1E0000006 /* BoardPageButtons.swift */,
 				A20000000000000000000011 /* BoardGrouping.swift */,
 				A20000000000000000000015 /* GridLayout.swift */,
@@ -488,6 +498,7 @@
 				C2A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift */,
 				C2A72E01CA5E61F1E000000D /* MessageVolumeTests.swift */,
 				C2A69E01CA5E61F1E0000003 /* FolderShareTests.swift */,
+				C2A71E01CA5E61F1E0000003 /* CaregiverHelpTests.swift */,
 				A20000000000000000000012 /* FolderNavigationTests.swift */,
 				A20000000000000000000013 /* EditBoardTests.swift */,
 				A20000000000000000000014 /* OfflineBoardTests.swift */,
@@ -545,6 +556,7 @@
 				C2A70E01CA5E61F1E000000B /* TypingSpeakUITests.swift */,
 				C2A72E01CA5E61F1E000000E /* MessageVolumeUITests.swift */,
 				C2A69E01CA5E61F1E0000004 /* FolderShareUITests.swift */,
+				C2A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift */,
 				C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */,
 				C2B113A980D73C38D0FB264E /* BackupUITests.swift */,
 				C218C7A4E6461E6049241E4C /* HideShowUITests.swift */,
@@ -750,6 +762,8 @@
 				C1A72E01CA5E61F1E000000C /* MessageVolume.swift in Sources */,
 				C1A69E01CA5E61F1E0000001 /* FolderShare.swift in Sources */,
 				C1A69E01CA5E61F1E0000002 /* FolderShareViews.swift in Sources */,
+				C1A71E01CA5E61F1E0000001 /* CaregiverHelp.swift in Sources */,
+				C1A71E01CA5E61F1E0000002 /* CaregiverHelpViews.swift in Sources */,
 				C1A68E01CA5E61F1E0000006 /* BoardPageButtons.swift in Sources */,
 				A1000000000000000000000F /* BoardGrouping.swift in Sources */,
 				A10000000000000000000014 /* GridLayout.swift in Sources */,
@@ -789,6 +803,7 @@
 				C1A11E01CA5E61F1E0000101 /* LaunchLayoutTests.swift in Sources */,
 				C1A72E01CA5E61F1E000000D /* MessageVolumeTests.swift in Sources */,
 				C1A69E01CA5E61F1E0000003 /* FolderShareTests.swift in Sources */,
+				C1A71E01CA5E61F1E0000003 /* CaregiverHelpTests.swift in Sources */,
 				A10000000000000000000011 /* FolderNavigationTests.swift in Sources */,
 				A10000000000000000000012 /* EditBoardTests.swift in Sources */,
 				A10000000000000000000013 /* OfflineBoardTests.swift in Sources */,
@@ -841,6 +856,7 @@
 				C1A70E01CA5E61F1E000000B /* TypingSpeakUITests.swift in Sources */,
 				C1A72E01CA5E61F1E000000E /* MessageVolumeUITests.swift in Sources */,
 				C1A69E01CA5E61F1E0000004 /* FolderShareUITests.swift in Sources */,
+				C1A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift in Sources */,
 				C1A68E01CA5E61F1E0000008 /* BoardPagingUITests.swift in Sources */,
 				C1A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift in Sources */,
 				C1B113A980D73C38D0FB264E /* BackupUITests.swift in Sources */,
