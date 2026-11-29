@@ -117,136 +117,7 @@ struct ContentView: View {
     }
 
     private var rootStack: some View {
-        VStack(spacing: 0) {
-            topBar
-            if let banner = store.banner {
-                HStack(spacing: 12) {
-                    Text(banner)
-                        .font(.system(.headline, design: .rounded).weight(.semibold))
-                        .foregroundStyle(Theme.cream)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if store.multiEditUndo != nil {
-                        Button("Undo") {
-                            store.undoMultiEdit()
-                        }
-                        .font(.system(.headline, design: .rounded).weight(.heavy))
-                        .foregroundStyle(Theme.cream)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.cream, lineWidth: 2))
-                        .accessibilityIdentifier("multiEditUndo")
-                    }
-                }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 10)
-                .background(Theme.slate.opacity(0.92))
-            }
-            if mode.showsEditChrome, isSelecting {
-                MultiEditBar(
-                    selectedCount: selectedIDs.count,
-                    totalCount: store.selectableItems(rows: defaultBoardRows, columns: defaultBoardColumns).count,
-                    canPaste: !store.clipboard.isEmpty,
-                    compact: chrome.isCompact,
-                    onSelectAll: selectAllEditable,
-                    onSelectNone: { selectedIDs = [] },
-                    onHide: {
-                        store.hideItems(Array(selectedIDs))
-                        selectedIDs = []
-                    },
-                    onShow: {
-                        store.showItems(Array(selectedIDs))
-                    },
-                    onColor: { showingMultiColor = true },
-                    onMove: { showingMultiMove = true },
-                    onCopy: { store.copyItems(Array(selectedIDs)) },
-                    onPaste: {
-                        _ = store.pasteClipboard(rows: defaultBoardRows, columns: defaultBoardColumns)
-                        selectedIDs = []
-                    },
-                    onDelete: { pendingMultiDelete = true }
-                )
-            }
-            if let error = store.errorMessage ?? voice.errorMessage {
-                Text(error)
-                    .font(.system(.headline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 28)
-                    .padding(.vertical, 10)
-                    .background(Theme.coral)
-            }
-            if voice.isListening {
-                Text(voice.partialTranscript.isEmpty ? "Listening…" : voice.partialTranscript)
-                    .font(.system(.headline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(Theme.cream)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 28)
-                    .padding(.vertical, 10)
-                    .background(Theme.coral.opacity(0.92))
-                    .accessibilityIdentifier("voiceListeningBanner")
-            }
-            sentenceStrip
-            if !store.coreCards.isEmpty {
-                coreRow
-            }
-            if !store.recentCards.isEmpty {
-                recentsRow
-            }
-            if mode.showsHiddenList && showingHidden {
-                hiddenList
-            } else {
-                board
-            }
-        }
-        .background((Color(hex: store.settings.backgroundHex) ?? Theme.board).ignoresSafeArea())
-        .sheet(isPresented: $showingSettings) {
-            BoardSettingsSheet(
-                store: store,
-                grid: grid,
-                sync: sync,
-                profiles: profiles,
-                onDismiss: { showingSettings = false },
-                onImport: {
-                    showingSettings = false
-                    showingImporter = true
-                }
-            )
-        }
-        .fileImporter(
-            isPresented: $showingImporter,
-            allowedContentTypes: [.json, .folder],
-            allowsMultipleSelection: false
-        ) { result in
-            handleImportResult(result)
-        }
-        .alert("Could not import that board", isPresented: importErrorPresented) {
-            Button("OK", role: .cancel) { importError = nil }
-        } message: {
-            Text(importError ?? "")
-        }
-        .environment(\.boardChrome, chrome)
-        .environment(\.pictureUnderLabel, store.settings.messageBar.textAboveImage)
-        .task { await store.bootstrap() }
-        .onAppear { consumeLaunchArguments() }
-        .background(SyncHooks(sync: sync, busy: mode.isEditing || showingSettings || editorDraft != nil))
-        .onChange(of: voice.finishedTranscript) { _, transcript in
-            consumeVoiceTranscript(transcript)
-        }
-        .sheet(isPresented: voiceConfirmPresented) {
-            VoiceConfirmSheet(
-                word: voiceConfirmWord,
-                onAdd: {
-                    let word = pendingVoiceWord
-                    pendingVoiceWord = nil
-                    if let word {
-                        Task { await VoiceAdd.confirm(word, into: store) }
-                    }
-                },
-                onCancel: { pendingVoiceWord = nil }
-            )
-            .presentationDetents([.fraction(0.52), .large])
-            .presentationDragIndicator(.visible)
-        }
+        boardChrome
         .alert("Hide this card?", isPresented: hideAlertPresented, presenting: pendingHide) { card in
             Button("Hide", role: .destructive) {
                 store.hideAfterConfirm(card.slug)
@@ -377,6 +248,143 @@ struct ContentView: View {
         }
         .onChange(of: horizontalSizeClass) { _, _ in
             grid.applySizeClassDefaultsIfNeeded(isCompact: horizontalSizeClass == .compact)
+        }
+    }
+
+    private var boardChrome: some View {
+        contentStack
+        .background((Color(hex: store.settings.backgroundHex) ?? Theme.board).ignoresSafeArea())
+        .sheet(isPresented: $showingSettings) {
+            BoardSettingsSheet(
+                store: store,
+                grid: grid,
+                sync: sync,
+                profiles: profiles,
+                onDismiss: { showingSettings = false },
+                onImport: {
+                    showingSettings = false
+                    showingImporter = true
+                }
+            )
+        }
+        .fileImporter(
+            isPresented: $showingImporter,
+            allowedContentTypes: [.json, .folder],
+            allowsMultipleSelection: false
+        ) { result in
+            handleImportResult(result)
+        }
+        .alert("Could not import that board", isPresented: importErrorPresented) {
+            Button("OK", role: .cancel) { importError = nil }
+        } message: {
+            Text(importError ?? "")
+        }
+        .environment(\.boardChrome, chrome)
+        .environment(\.pictureUnderLabel, store.settings.messageBar.textAboveImage)
+        .task { await store.bootstrap() }
+        .onAppear { consumeLaunchArguments() }
+        .background(SyncHooks(sync: sync, busy: mode.isEditing || showingSettings || editorDraft != nil))
+        .onChange(of: voice.finishedTranscript) { _, transcript in
+            consumeVoiceTranscript(transcript)
+        }
+        .sheet(isPresented: voiceConfirmPresented) {
+            VoiceConfirmSheet(
+                word: voiceConfirmWord,
+                onAdd: {
+                    let word = pendingVoiceWord
+                    pendingVoiceWord = nil
+                    if let word {
+                        Task { await VoiceAdd.confirm(word, into: store) }
+                    }
+                },
+                onCancel: { pendingVoiceWord = nil }
+            )
+            .presentationDetents([.fraction(0.52), .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var contentStack: some View {
+        VStack(spacing: 0) {
+            topBar
+            if let banner = store.banner {
+                HStack(spacing: 12) {
+                    Text(banner)
+                        .font(.system(.headline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(Theme.cream)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if store.multiEditUndo != nil {
+                        Button("Undo") {
+                            store.undoMultiEdit()
+                        }
+                        .font(.system(.headline, design: .rounded).weight(.heavy))
+                        .foregroundStyle(Theme.cream)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.cream, lineWidth: 2))
+                        .accessibilityIdentifier("multiEditUndo")
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 10)
+                .background(Theme.slate.opacity(0.92))
+            }
+            if mode.showsEditChrome, isSelecting {
+                MultiEditBar(
+                    selectedCount: selectedIDs.count,
+                    totalCount: store.selectableItems(rows: defaultBoardRows, columns: defaultBoardColumns).count,
+                    canPaste: !store.clipboard.isEmpty,
+                    compact: chrome.isCompact,
+                    onSelectAll: selectAllEditable,
+                    onSelectNone: { selectedIDs = [] },
+                    onHide: {
+                        store.hideItems(Array(selectedIDs))
+                        selectedIDs = []
+                    },
+                    onShow: {
+                        store.showItems(Array(selectedIDs))
+                    },
+                    onColor: { showingMultiColor = true },
+                    onMove: { showingMultiMove = true },
+                    onCopy: { store.copyItems(Array(selectedIDs)) },
+                    onPaste: {
+                        _ = store.pasteClipboard(rows: defaultBoardRows, columns: defaultBoardColumns)
+                        selectedIDs = []
+                    },
+                    onDelete: { pendingMultiDelete = true }
+                )
+            }
+            if let error = store.errorMessage ?? voice.errorMessage {
+                Text(error)
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 10)
+                    .background(Theme.coral)
+            }
+            if voice.isListening {
+                Text(voice.partialTranscript.isEmpty ? "Listening…" : voice.partialTranscript)
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
+                    .foregroundStyle(Theme.cream)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 10)
+                    .background(Theme.coral.opacity(0.92))
+                    .accessibilityIdentifier("voiceListeningBanner")
+            }
+            sentenceStrip
+            if !store.coreCards.isEmpty {
+                coreRow
+            }
+            if !store.recentCards.isEmpty {
+                recentsRow
+            }
+            if mode.showsHiddenList && showingHidden {
+                hiddenList
+            } else {
+                board
+            }
         }
     }
 
