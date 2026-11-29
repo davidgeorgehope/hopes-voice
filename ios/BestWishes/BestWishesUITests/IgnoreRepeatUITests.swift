@@ -37,8 +37,9 @@ final class IgnoreRepeatUITests: XCTestCase {
         let list = app.collectionViews.firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 15), "settings did not open")
         let picker = app.descendants(matching: .any)["settingsIgnoreRepeat"]
-        for _ in 0..<10 where !picker.isHittable { list.swipeUp() }
-        XCTAssertTrue(picker.isHittable, "Ignore repeated taps missing")
+        // Starter (and later) settings sit above Touch; keep scrolling until the picker is on screen.
+        for _ in 0..<24 where !picker.isHittable { list.swipeUp() }
+        XCTAssertTrue(picker.waitForExistence(timeout: 3) && picker.isHittable, "Ignore repeated taps missing")
         var foundHold = false
         for _ in 0..<3 {
             if app.descendants(matching: .any)["settingsHoldToSelectHelp"].exists { foundHold = true; break }
