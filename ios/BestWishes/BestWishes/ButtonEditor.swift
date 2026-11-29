@@ -29,6 +29,8 @@ struct ButtonEditorDraft: Equatable, Identifiable {
     var folderLinkID: String?
     /// Hidden buttons keep their seat and their edits but stay off the child's board.
     var isHidden: Bool = false
+    /// Shown, coming soon (dimmed, no tap), or hidden. Preferred over `isHidden`.
+    var visibility: ButtonVisibility = .shown
     /// Optional meaning for a generated picture, e.g. "able to" for "can".
     var hint: String = ""
     /// How a photo is framed in the square button (zoom and drag in the editor preview).
@@ -672,17 +674,38 @@ struct ButtonEditorSheet: View {
 
     /// Hide without deleting: the button keeps its seat and shows dimmed in Edit.
     private var visibilityToggle: some View {
-        Toggle(isOn: Binding(get: { !draft.isHidden }, set: { draft.isHidden = !$0 })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Show on the board")
-                    .font(.system(.body, design: .rounded).weight(.heavy))
-                Text(draft.isHidden ? "Hidden. It stays in this spot, dimmed in Edit, and is not deleted." : "The child can see and tap it.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("On the child's board")
+                .font(.system(.body, design: .rounded).weight(.heavy))
+            Picker("On the child's board", selection: visibilityBinding) {
+                Text("Show").tag(ButtonVisibility.shown)
+                Text("Coming soon").tag(ButtonVisibility.comingSoon)
+                Text("Hide").tag(ButtonVisibility.hidden)
             }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("editorVisibility")
+            Text(visibilityHelp)
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
         }
-        .tint(Theme.slate)
-        .accessibilityIdentifier("editorVisible")
+    }
+
+    private var visibilityBinding: Binding<ButtonVisibility> {
+        Binding(
+            get: { draft.visibility },
+            set: { draft.visibility = $0; draft.isHidden = $0 == .hidden }
+        )
+    }
+
+    private var visibilityHelp: String {
+        switch draft.visibility {
+        case .shown:
+            return "The child can see and tap it."
+        case .comingSoon:
+            return "It stays in this spot, dimmed, and the child cannot tap it yet."
+        case .hidden:
+            return "Hidden. It stays in this spot, dimmed in Edit, and is not deleted."
+        }
     }
 
     private var editorDangerActions: some View {

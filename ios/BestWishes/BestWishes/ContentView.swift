@@ -281,7 +281,10 @@ struct ContentView: View {
         }
         .environment(\.boardChrome, chrome)
         .environment(\.pictureUnderLabel, store.settings.messageBar.textAboveImage)
-        .task { await store.bootstrap() }
+        .task {
+            await store.bootstrap()
+            applyStarterLaunchHookIfNeeded()
+        }
         .onAppear { consumeLaunchArguments() }
         .background(SyncHooks(sync: sync, busy: mode.isEditing || showingSettings || editorDraft != nil))
         .onChange(of: voice.finishedTranscript) { _, transcript in
@@ -372,6 +375,18 @@ struct ContentView: View {
                     .padding(.vertical, 10)
                     .background(Theme.coral.opacity(0.92))
                     .accessibilityIdentifier("voiceListeningBanner")
+            }
+            if mode.showsAddChrome, store.canShowMoreWords, store.isAtRoot {
+                Button {
+                    _ = store.showAFewMoreWords()
+                } label: {
+                    Text("Show a few more words")
+                        .font(.system(.headline, design: .rounded).weight(.heavy))
+                        .foregroundStyle(Theme.cream)
+                        .frame(maxWidth: .infinity, minHeight: chrome.isCompact ? 40 : 44)
+                }
+                .background(Theme.slate)
+                .accessibilityIdentifier("showMoreWords")
             }
             sentenceStrip
             if !store.coreCards.isEmpty {
@@ -1178,6 +1193,7 @@ struct ContentView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollTargetBehavior(.paging)
+            .accessibilityIdentifier("boardScroll")
             .contentMargins(.bottom, 0, for: .scrollContent)
             .frame(width: geo.size.width, height: pageHeight)
             .clipped()
@@ -1289,6 +1305,7 @@ struct ContentView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollTargetBehavior(.paging)
+            .accessibilityIdentifier("boardScroll")
             .contentMargins(.bottom, 0, for: .scrollContent)
             .frame(width: geo.size.width, height: pageHeight)
             .clipped()
@@ -1609,6 +1626,8 @@ struct ContentView: View {
             emptyCell(at: coord)
         case .hidden(let item, let coord):
             boardCell(item, at: coord, dimmed: true)
+        case .comingSoon(let item, let coord):
+            boardCell(item, at: coord, dimmed: true, comingSoon: true)
         case .item(let item, let coord):
             boardCell(item, at: coord, dimmed: false)
         }
@@ -1656,6 +1675,16 @@ struct ContentView: View {
             .padding(chrome.isCompact ? 5 : 7)
             .background(Circle().fill(Theme.slate))
             .padding(4)
+    }
+
+    private var comingSoonBadge: some View {
+        Image(systemName: "clock.fill")
+            .font(.system(size: chrome.isCompact ? 13 : 17, weight: .bold))
+            .foregroundStyle(Theme.cream)
+            .padding(chrome.isCompact ? 5 : 7)
+            .background(Circle().fill(Theme.slate))
+            .padding(4)
+            .accessibilityIdentifier("comingSoonMark")
     }
 
     private var selectedBadge: some View {
@@ -1748,7 +1777,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func boardCell(_ item: BoardItem, at coord: GridCoord? = nil, dimmed: Bool = false) -> some View {
+    private func boardCell(_ item: BoardItem, at coord: GridCoord? = nil, dimmed: Bool = false, comingSoon: Bool = false) -> some View {
         let label = store.displayLabel(for: item)
         let style = store.style(for: item)
         let background = Color(hex: style.backgroundHex) ?? Theme.cream
@@ -1773,7 +1802,8 @@ struct ContentView: View {
             .touchSelectTarget(item.id)
             .optionalLongPress(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleWordHold(card) }
             .overlay(alignment: .topTrailing) {
-                if dimmed { hiddenBadge }
+                if comingSoon { comingSoonBadge }
+                else if dimmed { hiddenBadge }
             }
             .overlay(alignment: .topLeading) {
                 if isSelecting, selectedIDs.contains(item.id) { selectedBadge }
@@ -1790,7 +1820,7 @@ struct ContentView: View {
             .accessibilityAction { handleBoardTap(item, at: coord) }
             .accessibilityAction(named: "Word forms") { showForms(card) }
             .accessibilityLabel(label)
-            .accessibilityValue(dimmed ? "Hidden" : "")
+            .accessibilityValue(comingSoon ? "Coming soon" : (dimmed ? "Hidden" : ""))
             .accessibilityHint("Adds this word to the sentence")
             .accessibilityIdentifier("card-\(card.slug)")
         case .folder(let folder):
@@ -1809,7 +1839,8 @@ struct ContentView: View {
             .opacity(dimmed ? 0.45 : 1)
             .touchSelectTarget(item.id)
             .overlay(alignment: .topTrailing) {
-                if dimmed { hiddenBadge }
+                if comingSoon { comingSoonBadge }
+                else if dimmed { hiddenBadge }
             }
             .overlay(alignment: .topLeading) {
                 if isSelecting, selectedIDs.contains(item.id) { selectedBadge }
@@ -1825,7 +1856,7 @@ struct ContentView: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { handleBoardTap(item, at: coord) }
             .accessibilityLabel("\(label) folder")
-            .accessibilityValue(dimmed ? "Hidden" : "")
+            .accessibilityValue(comingSoon ? "Coming soon" : (dimmed ? "Hidden" : ""))
             .accessibilityHint("Opens this folder")
             .accessibilityIdentifier("folder-\(folder.id)")
         }
@@ -2043,7 +2074,7 @@ struct ContentView: View {
     }
 
     private func handleWordHold(_ card: Card) {
-        guard !mode.isEditing else { return }
+        guard !mode.isEditing, !store.isComingSoon(card.slug) else { return }
         if store.applyHoldFollowUp(for: card.slug) { return }
         showForms(card)
     }
@@ -2060,6 +2091,7 @@ struct ContentView: View {
     }
 
     private func handleBoardTap(_ item: BoardItem, at coord: GridCoord?) {
+        if !mode.isEditing, store.isComingSoon(item.id) { return }
         if mode.isEditing {
             if isSelecting {
                 if selectedIDs.contains(item.id) {
@@ -2193,7 +2225,44 @@ struct ContentView: View {
         }
     }
 
+    /// Real core-word buttons, not `core:` placeholder tiles, so coming-soon ids match the grid.
+    private var starterLaunchBoardIsReady: Bool {
+        ["I", "my"].allSatisfy { word in
+            store.cards.contains { store.displayLabel(for: $0).caseInsensitiveCompare(word) == .orderedSame }
+        }
+    }
+
+    /// `-StarterBoard` and `-ShowMoreWords` wait until those buttons are loaded.
+    /// `card-i` can already exist on My board before this runs, so tests should not use it as the ready signal.
+    private func applyStarterLaunchHookIfNeeded(_ args: [String] = ProcessInfo.processInfo.arguments) {
+        let starterBoard: StarterBoard? = {
+            guard let idx = args.firstIndex(of: "-StarterBoard"), args.indices.contains(idx + 1) else { return nil }
+            return StarterBoard(rawValue: args[idx + 1])
+        }()
+        let starterStyle: NotReadyStyle = {
+            if let sidx = args.firstIndex(of: "-NotReady"), args.indices.contains(sidx + 1) {
+                return NotReadyStyle(rawValue: args[sidx + 1]) ?? .comingSoon
+            }
+            return .comingSoon
+        }()
+        let showMoreWords = args.contains("-ShowMoreWords")
+        guard starterBoard != nil || showMoreWords else { return }
+        Task { @MainActor in
+            for _ in 0..<100 {
+                if starterLaunchBoardIsReady { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            if let board = starterBoard {
+                store.applyStarterBoard(board, style: starterStyle)
+            }
+            if showMoreWords {
+                _ = store.showAFewMoreWords()
+            }
+        }
+    }
+
     private func consumeLaunchArguments() {
+
         let args = ProcessInfo.processInfo.arguments
         grid.applySizeClassDefaultsIfNeeded(isCompact: horizontalSizeClass == .compact)
         mode.applyLaunchArguments(args)
@@ -2204,9 +2273,11 @@ struct ContentView: View {
         }
         if args.contains("-ClearImportedBoard") {
             store.clearImportedBoard()
+            store.resetStarterLaunchState()
             grid.resetToSizeClassDefaults(isCompact: horizontalSizeClass == .compact)
             store.goHome()
         }
+        applyStarterLaunchHookIfNeeded(args)
         // Test hook: Ignore repeated taps for this launch only (not saved). After -ClearImportedBoard, which resets settings.
         if let idx = args.firstIndex(of: "-IgnoreRepeat"), args.indices.contains(idx + 1), let wait = Double(args[idx + 1]) {
             store.settings.ignoreRepeatSeconds = wait

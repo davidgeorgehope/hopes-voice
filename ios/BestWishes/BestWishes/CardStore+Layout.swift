@@ -63,11 +63,12 @@ extension CardStore {
         let rows = max(rows, 1)
         if isAtRoot, homeLayout == .coreWords {
             // Core-word home: fixed spots in reading order, never moved by drags or edits.
-            let items = coreHomeItems
+            let items = coreHomeAllItems
             let total = max(rows, (items.count + columns - 1) / columns) * columns
             return (0..<total).map { index in
                 let coord = GridCoord.rowMajor(index: index, columns: columns)
-                return index < items.count ? .item(items[index], coord) : .empty(coord)
+                guard index < items.count else { return .empty(coord) }
+                return slotForItem(items[index], at: coord, editing: editing)
             }
         }
         var placed = placements(columns: columns)
@@ -94,7 +95,7 @@ extension CardStore {
             for col in 0..<columns {
                 let coord = GridCoord(row: row, col: col)
                 if let item = occupier[coord] {
-                    result.append(.item(item, coord))
+                    result.append(slotForItem(item, at: coord, editing: editing))
                 } else if let item = hiddenAt[coord] {
                     result.append(editing ? .hidden(item, coord) : .empty(coord))
                 } else {
@@ -103,6 +104,19 @@ extension CardStore {
             }
         }
         return result
+    }
+
+    /// Hidden seats stay empty for the child and dimmed in Edit. Coming soon seats
+    /// stay dimmed for both, so the grid does not jump.
+    func slotForItem(_ item: BoardItem, at coord: GridCoord, editing: Bool) -> BoardSlot {
+        switch visibility(of: item.id) {
+        case .hidden:
+            return editing ? .hidden(item, coord) : .empty(coord)
+        case .comingSoon:
+            return .comingSoon(item, coord)
+        case .shown:
+            return .item(item, coord)
+        }
     }
 
     func firstEmptyCoord(rows: Int, columns: Int) -> GridCoord? {
@@ -116,6 +130,7 @@ extension CardStore {
     func draftForExisting(_ item: BoardItem, at coord: GridCoord) -> ButtonEditorDraft {
         var draft = baseDraftForExisting(item, at: coord)
         draft.isHidden = hiddenSlugs.contains(item.id)
+        draft.visibility = visibility(of: item.id)
         if case .word(let card) = item {
             let follow = followUp(for: card.slug)
             draft.afterWord = follow.after
@@ -178,11 +193,10 @@ extension CardStore {
             }
         }
         if draft.existingID != nil {
-            if draft.isHidden, !hiddenSlugs.contains(itemID) {
-                hideAfterConfirm(itemID)
-            } else if !draft.isHidden, hiddenSlugs.contains(itemID) {
-                unhide(itemID)
-            }
+            var vis = draft.visibility
+            if draft.isHidden, vis == .shown { vis = .hidden }
+            if !draft.isHidden, vis == .hidden { vis = .shown }
+            setVisibility(vis, of: itemID)
         }
         let slug = editorSlug(itemID)
         switch draft.imageChoice {

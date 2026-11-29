@@ -305,6 +305,24 @@ final class AssetCache: Sendable {
         root.appendingPathComponent("hidden-\(profile.fileKey).json")
     }
 
+    func saveComingSoonSlugs(_ slugs: Set<String>, for profile: KidProfile) {
+        defer { noteChange(profile) }
+        do {
+            let data = try JSONEncoder().encode(slugs.sorted())
+            try data.write(to: comingSoonFileURL(for: profile), options: .atomic)
+        } catch {
+            print("BestWishes: failed to persist coming-soon slugs: \(error)")
+        }
+    }
+
+    func loadComingSoonSlugs(for profile: KidProfile) -> Set<String> {
+        decodeStringSet(at: comingSoonFileURL(for: profile)) ?? []
+    }
+
+    func comingSoonFileURL(for profile: KidProfile) -> URL {
+        root.appendingPathComponent("coming-soon-\(profile.fileKey).json")
+    }
+
     func folderPathFileURL(for profile: KidProfile) -> URL {
         root.appendingPathComponent("folder-path-\(profile.fileKey).json")
     }

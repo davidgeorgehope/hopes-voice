@@ -54,6 +54,15 @@ final class SyncDocTests: XCTestCase {
         XCTAssertEqual(merged.overlays.hidden, ["mine", "theirs", "y"])
     }
 
+    func testComingSoonIsMergedAsASet() {
+        var base = SyncDoc(), local = SyncDoc(), remote = SyncDoc()
+        base.overlays.comingSoon = ["x", "y"]
+        local.overlays.comingSoon = ["x", "y", "mine"]
+        remote.overlays.comingSoon = ["y", "theirs"]
+        let merged = SyncDoc.merge(base: base, local: local, remote: remote)
+        XCTAssertEqual(merged.overlays.comingSoon, ["mine", "theirs", "y"])
+    }
+
     func testPositionsMergePerCell() {
         var base = SyncDoc(), local = SyncDoc(), remote = SyncDoc()
         base.overlays.positions = ["": ["a": GridCoord(row: 0, col: 0), "b": GridCoord(row: 0, col: 1)]]
@@ -97,6 +106,7 @@ final class SyncDocTests: XCTestCase {
         XCTAssertEqual(decoded.overlays.styles["more"]?.backgroundHex, "FFD0D0")
         XCTAssertTrue(decoded.overlays.followUps.isEmpty, "old sync docs without followUps still decode")
         XCTAssertTrue(decoded.overlays.recordings.isEmpty, "old sync docs without recordings still decode")
+        XCTAssertTrue(decoded.overlays.comingSoon.isEmpty, "old sync docs without comingSoon still decode")
         let again = try JSONDecoder().decode(SyncDoc.self, from: JSONEncoder().encode(decoded))
         XCTAssertEqual(again, decoded)
     }

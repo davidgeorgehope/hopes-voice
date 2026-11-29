@@ -69,10 +69,15 @@ struct BoardSettingsSheet: View {
         profiles: ProfileStore?,
         displayName: String
     ) {
+        let previous = store.settings
         store.updateSettings(draft)
         if !store.hasImportedBoard {
             grid.setColumnCount(draft.viewportCols)
             grid.setRowCount(draft.viewportRows)
+            if draft.starterBoard != nil,
+               previous.starterBoard != draft.starterBoard || previous.notReadyStyle != draft.notReadyStyle {
+                store.applyStarterBoard(draft.resolvedStarterBoard, style: draft.resolvedNotReadyStyle)
+            }
         }
         profiles?.setDisplayName(displayName, for: store.activeProfile)
     }
@@ -172,6 +177,39 @@ struct BoardSettingsSheet: View {
                     }
                     Toggle("Show core words", isOn: $draft.showCoreRow)
                     Toggle("Show recents", isOn: $draft.showRecents)
+                    if !store.hasImportedBoard {
+                        Picker("Start with", selection: Binding(
+                            get: { draft.resolvedStarterBoard },
+                            set: { draft.starterBoard = $0 }
+                        )) {
+                            Text("A few words").tag(StarterBoard.aFewWords)
+                            Text("Core words").tag(StarterBoard.coreWords)
+                            Text("Core words and folders").tag(StarterBoard.coreAndFolders)
+                        }
+                        .accessibilityIdentifier("settingsStarterBoard")
+                        Text(draft.resolvedStarterBoard.detail)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Picker("Words not ready yet", selection: Binding(
+                            get: { draft.resolvedNotReadyStyle },
+                            set: { draft.notReadyStyle = $0 }
+                        )) {
+                            Text("Empty spots").tag(NotReadyStyle.hidden)
+                            Text("Coming soon (dimmed)").tag(NotReadyStyle.comingSoon)
+                        }
+                        .accessibilityIdentifier("settingsNotReadyStyle")
+                        Text("Empty spots leave a gap. Coming soon keeps the button, dimmed, so the child can see it is on the way.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        if store.canShowMoreWords {
+                            Button("Show a few more words") {
+                                if store.showAFewMoreWords() {
+                                    draft.starterBoard = store.settings.starterBoard
+                                }
+                            }
+                            .accessibilityIdentifier("settingsShowMoreWords")
+                        }
+                    }
                 }
                 Section("Message bar") {
                     Picker("Style", selection: $draft.messageBar.style) {

@@ -11,6 +11,8 @@ final class CardStore {
     var grouping = BoardGrouping.empty
     /// Local overlay: slugs hidden from every board/folder view until Unhide.
     var hiddenSlugs: Set<String> = []
+    /// Per-child: dimmed on the board and not tappable. Never both hidden and coming soon.
+    var comingSoonSlugs: Set<String> = []
     /// Local overlay: ordered `BoardItem.id`s per folder (empty key = root).
     var orderOverlays: [String: [String]] = [:]
     /// Local overlay: display labels keyed by card slug or folder id.
@@ -106,13 +108,19 @@ final class CardStore {
         return Self.applyingOrder(membershipItems(parentId: parentId), saved: orderOverlays[Self.orderKey(folderId: parentId)])
     }
 
-    /// Core-word home: fixed core words (using a matching visible button when there is one),
-    /// then the board's top-level folders.
+    /// Core-word home, including coming-soon buttons but not hidden ones.
     var coreHomeItems: [BoardItem] {
-        let visible = cards.filter { !hiddenSlugs.contains($0.slug) }
-        let folders = grouping.folders(parentId: nil).filter { !hiddenSlugs.contains("folder:\($0.id)") && !isCoreWordsStore($0.id) }
+        coreHomeAllItems.filter { !hiddenSlugs.contains($0.id) }
+    }
+
+    /// Every core-word-home seat in fixed order, including hidden and coming-soon buttons,
+    /// so later words keep their spots when earlier ones are off the board.
+    var coreHomeAllItems: [BoardItem] {
+        let folders = grouping.folders(parentId: nil).filter { !isCoreWordsStore($0.id) }
         return CoreWords.items(
-            existing: { word in visible.first { displayLabel(for: $0).caseInsensitiveCompare(word) == .orderedSame } },
+            existing: { word in
+                cards.first { displayLabel(for: $0).caseInsensitiveCompare(word) == .orderedSame }
+            },
             folders: folders
         )
     }
@@ -227,6 +235,7 @@ final class CardStore {
         self.activeProfile = profile
         grouping = cache.loadGrouping() ?? .empty
         hiddenSlugs = cache.loadHiddenSlugs(for: profile)
+        comingSoonSlugs = cache.loadComingSoonSlugs(for: profile)
         orderOverlays = cache.loadOrderOverlays(for: profile)
         labelOverlays = cache.loadLabelOverlays(for: profile)
         positionOverlays = cache.loadPositionOverlays(for: profile)
@@ -251,6 +260,7 @@ final class CardStore {
     /// Sync calls this after it writes an update from another device.
     func reloadOverlaysFromDisk() {
         hiddenSlugs = cache.loadHiddenSlugs(for: activeProfile)
+        comingSoonSlugs = cache.loadComingSoonSlugs(for: activeProfile)
         orderOverlays = cache.loadOrderOverlays(for: activeProfile)
         labelOverlays = cache.loadLabelOverlays(for: activeProfile)
         positionOverlays = cache.loadPositionOverlays(for: activeProfile)
@@ -721,6 +731,7 @@ final class CardStore {
 
     /// Same path the board cells use: words append, folders navigate.
     func select(_ item: BoardItem) {
+        guard !isComingSoon(item.id) else { return }
         onInteraction?()
         if selectImported(item) { return }
         switch item {
@@ -768,15 +779,12 @@ final class CardStore {
 
     /// Same path the Edit confirm button uses. Local only — no DELETE/PATCH.
     func hideAfterConfirm(_ slug: String) {
-        guard !slug.isEmpty else { return }
-        hiddenSlugs.insert(slug)
-        persistHidden()
+        setVisibility(.hidden, of: slug)
     }
 
     /// Same path the Hidden list Unhide button uses.
     func unhide(_ slug: String) {
-        hiddenSlugs.remove(slug)
-        persistHidden()
+        setVisibility(.shown, of: slug)
     }
 
     /// Same path Edit drag uses. Local overlay only — no order API.
@@ -1038,6 +1046,113 @@ final class CardStore {
 
     func persistHidden() {
         cache.saveHiddenSlugs(hiddenSlugs, for: activeProfile)
+        cache.saveComingSoonSlugs(comingSoonSlugs, for: activeProfile)
+    }
+
+    func persistComingSoon() {
+        persistHidden()
+    }
+
+    func visibility(of id: String) -> ButtonVisibility {
+        if hiddenSlugs.contains(id) { return .hidden }
+        if comingSoonSlugs.contains(id) { return .comingSoon }
+        return .shown
+    }
+
+    func isComingSoon(_ id: String) -> Bool {
+        comingSoonSlugs.contains(id) && !hiddenSlugs.contains(id)
+    }
+
+    func setVisibility(_ visibility: ButtonVisibility, of id: String) {
+        guard !id.isEmpty else { return }
+        switch visibility {
+        case .shown:
+            hiddenSlugs.remove(id)
+            comingSoonSlugs.remove(id)
+        case .comingSoon:
+            hiddenSlugs.remove(id)
+            comingSoonSlugs.insert(id)
+        case .hidden:
+            comingSoonSlugs.remove(id)
+            hiddenSlugs.insert(id)
+        }
+        persistHidden()
+    }
+
+    /// Apply a starting-board preset to the core-word home. Only the 36 core words and
+    /// the family's root folders are changed; custom hides inside folders are left alone.
+    func applyStarterBoard(_ board: StarterBoard, style: NotReadyStyle) {
+        guard !hasImportedBoard else { return }
+        setHomeLayout(.coreWords)
+        let items = coreHomeAllItems
+        let count = StarterVocab.shownCount(for: board, total: items.count)
+        var next = settings
+        next.starterBoard = board
+        next.notReadyStyle = style
+        next.starterShownCount = count
+        settings = next
+        cache.saveProfileSettings(settings, for: activeProfile)
+        let shown = Set(items.prefix(count).map(\.id))
+        let managed = Set(items.map(\.id))
+        hiddenSlugs.subtract(managed)
+        comingSoonSlugs.subtract(managed)
+        let notReady = managed.subtracting(shown)
+        switch style {
+        case .hidden:
+            hiddenSlugs.formUnion(notReady)
+        case .comingSoon:
+            comingSoonSlugs.formUnion(notReady)
+        }
+        persistHidden()
+    }
+
+    /// How many leading core-word-home seats the current starter has revealed.
+    var starterShownCount: Int {
+        let total = coreHomeAllItems.count
+        if let saved = settings.starterShownCount {
+            return min(max(saved, 0), total)
+        }
+        return StarterVocab.shownCount(for: settings.resolvedStarterBoard, total: total)
+    }
+
+    var canShowMoreWords: Bool {
+        guard !hasImportedBoard, homeLayout == .coreWords else { return false }
+        let total = coreHomeAllItems.count
+        return StarterVocab.nextGroupEnd(currentShown: starterShownCount, total: total) != nil
+    }
+
+    /// Reveal the next group of words (or folders). Already-revealed words, and any the
+    /// caregiver hid by hand inside the already-shown prefix, stay as they are.
+    @discardableResult
+    func showAFewMoreWords() -> Bool {
+        guard !hasImportedBoard else { return false }
+        setHomeLayout(.coreWords)
+        let items = coreHomeAllItems
+        let total = items.count
+        let current = starterShownCount
+        guard let nextEnd = StarterVocab.nextGroupEnd(currentShown: current, total: total) else {
+            return false
+        }
+        for item in items[current..<nextEnd] {
+            hiddenSlugs.remove(item.id)
+            comingSoonSlugs.remove(item.id)
+        }
+        var next = settings
+        next.starterShownCount = nextEnd
+        next.starterBoard = StarterVocab.board(forShownCount: nextEnd, total: total)
+        settings = next
+        cache.saveProfileSettings(settings, for: activeProfile)
+        persistHidden()
+        return true
+    }
+
+    /// `-ClearImportedBoard` also returns Home to My board and drops coming-soon seats,
+    /// so a starter test cannot leave the next test on a core-word home with no "car".
+    func resetStarterLaunchState() {
+        setHomeLayout(.myBoard)
+        guard !comingSoonSlugs.isEmpty else { return }
+        comingSoonSlugs.removeAll()
+        persistHidden()
     }
 
     private func persistOrder() {
