@@ -662,7 +662,7 @@ struct BoardSettingsSheet: View {
                         }
                         .accessibilityIdentifier("clearImportedBoard")
                     }
-                    Text("The file must be bestwishes.board/v1. Family photos stay on this device. Import is all-or-nothing: any error leaves the current board unchanged.")
+                    Text("Open a board file, or a folder someone shared with you. Adding a shared folder leaves the rest of this board as it is. A board-file import is all-or-nothing: any error leaves the current board unchanged.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

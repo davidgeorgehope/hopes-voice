@@ -9,6 +9,7 @@ final class AssetCache: Sendable {
     private let root: URL
     private let cardsIndexURL: URL
     private let groupingURL: URL
+    private let addedFolderShareURL: URL
     private let hiddenURL: URL
     private let boardsURL: URL
     private let fileManager = FileManager.default
@@ -50,6 +51,7 @@ final class AssetCache: Sendable {
         self.root = resolved
         cardsIndexURL = resolved.appendingPathComponent("cards.json")
         groupingURL = resolved.appendingPathComponent("grouping.json")
+        addedFolderShareURL = resolved.appendingPathComponent("added-folder-shares.json")
         hiddenURL = resolved.appendingPathComponent("hidden.json")
         boardsURL = resolved.appendingPathComponent("boards.json")
         try? fileManager.createDirectory(at: resolved, withIntermediateDirectories: true)
@@ -187,6 +189,26 @@ final class AssetCache: Sendable {
         }
     }
 
+    /// Write picture bytes. `familyPhoto` marks an on-device caregiver photo; app-made pictures stay unmarked.
+    @discardableResult
+    func writeImageData(_ data: Data, for slug: String, familyPhoto: Bool) -> Bool {
+        defer { noteChange(nil) }
+        let dir = directory(for: slug)
+        try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        do {
+            try data.write(to: imageURL(for: slug), options: .atomic)
+            if familyPhoto {
+                try Data("local".utf8).write(to: localImageMarkerURL(for: slug), options: .atomic)
+            } else {
+                try? fileManager.removeItem(at: localImageMarkerURL(for: slug))
+            }
+            return true
+        } catch {
+            print("BestWishes: failed to write image for \(slug): \(error)")
+            return false
+        }
+    }
+
     /// Wipe one slug's on-device picture and MP3. Used after a server Delete, not Hide.
     func removeAssets(for slug: String) {
         let dir = directory(for: slug)
@@ -220,6 +242,50 @@ final class AssetCache: Sendable {
     func loadGrouping() -> BoardGrouping? {
         guard let data = try? Data(contentsOf: groupingURL) else { return nil }
         return try? JSONDecoder().decode(BoardGrouping.self, from: data)
+    }
+
+    func loadAddedFolderShare() -> AddedFolderShareStore {
+        guard let data = try? Data(contentsOf: addedFolderShareURL),
+              let store = try? JSONDecoder().decode(AddedFolderShareStore.self, from: data) else {
+            return AddedFolderShareStore()
+        }
+        return store
+    }
+
+    func saveAddedFolderShare(_ store: AddedFolderShareStore) {
+        do {
+            let data = try JSONEncoder().encode(store)
+            try data.write(to: addedFolderShareURL, options: .atomic)
+        } catch {
+            print("BestWishes: failed to persist added folders: \(error)")
+        }
+    }
+
+    func appendAddedFolderShare(folders: [BoardFolder], cards: [Card], labels: [String: String]) {
+        var store = loadAddedFolderShare()
+        for folder in folders {
+            store.folders.removeAll { $0.id == folder.id }
+            store.folders.append(folder)
+        }
+        for card in cards {
+            if !store.cards.contains(where: { $0.slug == card.slug }) {
+                store.cards.append(card)
+            }
+        }
+        for (slug, label) in labels where store.labels[slug] == nil {
+            store.labels[slug] = label
+        }
+        saveAddedFolderShare(store)
+    }
+
+    func removeAddedFolderShare(id: String) {
+        var store = loadAddedFolderShare()
+        store.folders.removeAll { $0.id == id }
+        saveAddedFolderShare(store)
+    }
+
+    func clearAddedFolderShare() {
+        try? fileManager.removeItem(at: addedFolderShareURL)
     }
 
     /// Last successful GET /v1/board per folder (empty key is root). Offline fallback only.

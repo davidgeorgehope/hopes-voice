@@ -497,6 +497,7 @@ final class CardStore {
             var next = grouping
             next.removeFolder(id: slug)
             grouping = next
+            cache.removeAddedFolderShare(id: slug)
             persistSnapshot()
             await refresh()
         } catch {
@@ -1131,6 +1132,34 @@ final class CardStore {
         persistFolderPath()
         cache.saveBoard(board)
         cache.saveBoardETag(pendingBoardETags.removeValue(forKey: parentId ?? ""), folderId: parentId)
+        mergeAddedFolderShares()
+    }
+
+    /// Put folders added from a share back after a server refresh, which would otherwise drop them.
+    func mergeAddedFolderShares() {
+        let added = cache.loadAddedFolderShare()
+        guard !added.folders.isEmpty else { return }
+        var changed = false
+        for card in added.cards where !cards.contains(where: { $0.slug == card.slug }) {
+            upsert(card)
+            changed = true
+        }
+        for (slug, label) in added.labels where labelOverlays[slug] == nil {
+            labelOverlays[slug] = label
+            changed = true
+        }
+        for folder in added.folders where grouping.folder(id: folder.id) == nil {
+            upsertFolder(folder)
+            changed = true
+        }
+        if changed {
+            persistSnapshot()
+            persistLabels()
+        }
+    }
+
+    func clearAddedFolderShares() {
+        cache.clearAddedFolderShare()
     }
 
     private func upsert(_ card: Card) {
@@ -1155,6 +1184,86 @@ final class CardStore {
     func persistSnapshot() {
         cache.saveCards(cards)
         cache.saveGrouping(grouping)
+    }
+
+    /// One folder (and folders inside it) for the system share sheet.
+    func makeFolderShare(
+        folderId: String? = nil,
+        includeFamilyPhotos: Bool = true,
+        includeAppPictures: Bool = true,
+        includeRecordings: Bool = true
+    ) throws -> FolderShare {
+        guard let id = folderId ?? currentFolder?.id else { throw FolderShareError.folderNotFound }
+        return try FolderShareIO.make(
+            folderId: id,
+            grouping: grouping,
+            cards: cards,
+            cache: cache,
+            labels: labelOverlays,
+            includeFamilyPhotos: includeFamilyPhotos,
+            includeAppPictures: includeAppPictures,
+            includeRecordings: includeRecordings
+        )
+    }
+
+    /// Add a shared folder to this board. Existing buttons keep their pictures and labels.
+    /// New folder ids are always used so adding the same file twice cannot overwrite the first copy.
+    @discardableResult
+    func applyFolderShare(_ share: FolderShare, underParent parentId: String? = nil) throws -> String {
+        try FolderShareIO.validate(share)
+        guard let root = share.folders.first else { throw FolderShareError.notAFolderShare }
+        var idMap: [String: String] = [:]
+        for folder in share.folders {
+            idMap[folder.id] = "folder-" + UUID().uuidString
+        }
+        for card in share.cards {
+            let already = cards.contains(where: { $0.slug == card.slug })
+            if !already {
+                upsert(card)
+                if let label = share.labels[card.slug] {
+                    labelOverlays[card.slug] = label
+                }
+                if let sha = share.pictureSHA[card.slug], let data = share.pictures[sha] {
+                    let family = share.pictureKinds[card.slug] == .familyPhoto
+                    cache.writeImageData(data, for: card.slug, familyPhoto: family)
+                }
+                if let sha = share.recordingSHA[card.slug], let data = share.recordings[sha] {
+                    cache.writeRecordedVoice(data, for: card.slug)
+                }
+            }
+        }
+        var rootNewId = idMap[root.id] ?? "folder-" + UUID().uuidString
+        for folder in share.folders {
+            let newId = idMap[folder.id] ?? "folder-" + UUID().uuidString
+            let parent = folder.parentId.flatMap { idMap[$0] } ?? parentId
+            upsertFolder(
+                BoardFolder(
+                    id: newId,
+                    name: folder.name,
+                    parentId: parent,
+                    memberSlugs: folder.memberSlugs,
+                    imageURL: folder.imageURL
+                )
+            )
+            if let sha = share.pictureSHA[folder.id], let data = share.pictures[sha] {
+                let family = share.pictureKinds[folder.id] == .familyPhoto
+                cache.writeImageData(data, for: newId, familyPhoto: family)
+            }
+        }
+        let addedFolders = share.folders.map { folder in
+            BoardFolder(
+                id: idMap[folder.id] ?? folder.id,
+                name: folder.name,
+                parentId: folder.parentId.flatMap { idMap[$0] } ?? parentId,
+                memberSlugs: folder.memberSlugs,
+                imageURL: folder.imageURL
+            )
+        }
+        cache.appendAddedFolderShare(folders: addedFolders, cards: share.cards, labels: share.labels)
+        persistSnapshot()
+        persistLabels()
+        banner = "Added “\(share.folderName)” to the board."
+        return rootNewId
     }
 
     func persistHidden() {
