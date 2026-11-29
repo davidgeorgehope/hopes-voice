@@ -47,6 +47,13 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     /// Include that list in private board sync. Nil means off; history stays on this device
     /// (and in a backup) until a caregiver turns this on.
     var syncMessageHistory: Bool? = nil
+    /// Speak a word form before adding it. Nil means off.
+    var previewWordForms: Bool? = nil
+    var showNounForms: Bool? = nil
+    var showVerbForms: Bool? = nil
+    var showPronounForms: Bool? = nil
+    var showAdjectiveForms: Bool? = nil
+    var verbFormLevel: WordForms.VerbLevel? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -58,6 +65,16 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var resolvedNotReadyStyle: NotReadyStyle { notReadyStyle ?? .comingSoon }
     var keepsMessageHistory: Bool { keepMessageHistory ?? true }
     var syncsMessageHistory: Bool { syncMessageHistory ?? false }
+    var previewsWordForms: Bool { previewWordForms ?? false }
+    var wordFormKinds: WordForms.Kinds {
+        WordForms.Kinds(
+            nouns: showNounForms ?? true,
+            verbs: showVerbForms ?? true,
+            pronouns: showPronounForms ?? true,
+            adjectives: showAdjectiveForms ?? true
+        )
+    }
+    var resolvedVerbFormLevel: WordForms.VerbLevel { verbFormLevel ?? .more }
     /// When true, the board uses the custom touch path instead of a plain tap.
     var usesCustomTouch: Bool {
         resolvedHoldToSelectSeconds > 0 || selectsOnRelease || resolvedExtraAction == .doubleTap

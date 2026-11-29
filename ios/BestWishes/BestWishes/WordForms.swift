@@ -157,4 +157,135 @@ enum WordForms {
         }
         return map
     }()
+
+    /// How many verb forms a caregiver has turned on. Each step adds the next group.
+    enum VerbLevel: String, Codable, CaseIterable, Sendable {
+        /// go, goes, going
+        case now
+        /// plus went
+        case did
+        /// plus "will go"
+        case will
+        /// plus gone (and any remaining)
+        case more
+
+        var title: String {
+            switch self {
+            case .now: return "Now"
+            case .did: return "Now and did"
+            case .will: return "Now, did, and will"
+            case .more: return "All forms"
+            }
+        }
+    }
+
+    /// Which kinds of form a caregiver wants on the board. All on by default.
+    struct Kinds: Equatable, Sendable {
+        var nouns: Bool
+        var verbs: Bool
+        var pronouns: Bool
+        var adjectives: Bool
+
+        static let all = Kinds(nouns: true, verbs: true, pronouns: true, adjectives: true)
+
+        func includes(_ wordClass: WordClass, isPronoun: Bool) -> Bool {
+            if isPronoun { return pronouns }
+            switch wordClass {
+            case .noun: return nouns
+            case .verb: return verbs
+            case .adjective: return adjectives
+            default: return true
+            }
+        }
+    }
+
+    /// One labeled row in the forms popup (Now / Before / Later, or a single unlabeled row).
+    struct Row: Equatable, Identifiable, Sendable {
+        var id: String
+        var title: String?
+        var forms: [String]
+    }
+
+    static func isPronoun(_ word: String) -> Bool {
+        pronouns[word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] != nil
+    }
+
+    /// Present-tense form that agrees with a pronoun: "I go", "he goes".
+    static func agreeingPresent(verb: String, pronoun: String) -> String {
+        let lower = verb.lowercased()
+        let person = pronoun.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let third = Set(["he", "him", "his", "she", "her", "hers", "it", "its"])
+        let forms = verbForms(lower)
+        // verbForms: [base, third, ing, past, ...]
+        if third.contains(person), forms.count > 1 { return forms[1] }
+        return forms[0]
+    }
+
+    /// Forms actually offered, after the caregiver's kind switches and verb ladder.
+    static func visibleForms(
+        for word: String,
+        as wordClass: WordClass? = nil,
+        kinds: Kinds = .all,
+        verbLevel: VerbLevel = .more
+    ) -> [String] {
+        layout(for: word, as: wordClass, kinds: kinds, verbLevel: verbLevel)
+            .flatMap(\.forms)
+    }
+
+    static func layout(
+        for word: String,
+        as wordClass: WordClass? = nil,
+        kinds: Kinds = .all,
+        verbLevel: VerbLevel = .more,
+        agreeingPronoun: String? = nil
+    ) -> [Row] {
+        let base = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = base.lowercased()
+        guard !lower.isEmpty, !lower.contains(" ") else { return [Row(id: "forms", title: nil, forms: [base])] }
+        let isPronounWord = pronouns[lower] != nil
+        let cls = wordClass ?? WordClass.guess(for: lower)
+        guard kinds.includes(cls, isPronoun: isPronounWord) else {
+            return [Row(id: "forms", title: nil, forms: [base])]
+        }
+        if isPronounWord {
+            return [Row(id: "forms", title: nil, forms: forms(for: word, as: cls))]
+        }
+        if cls == .verb {
+            return verbRows(base: base, lower: lower, level: verbLevel, agreeingPronoun: agreeingPronoun)
+        }
+        return [Row(id: "forms", title: nil, forms: forms(for: word, as: cls))]
+    }
+
+    private static func verbRows(base: String, lower: String, level: VerbLevel, agreeingPronoun: String?) -> [Row] {
+        let all = verbForms(lower)
+        let present = all.count > 1 ? Array(all.prefix(3)) : all
+        // Keep the caregiver's spelling on the base word.
+        var now = present
+        if !now.isEmpty { now[0] = base }
+        if let pronoun = agreeingPronoun {
+            let match = agreeingPresent(verb: lower, pronoun: pronoun)
+            // Put the form that matches "I" / "he" first, still under Now.
+            now = [match] + now.filter { $0.lowercased() != match.lowercased() }
+        }
+        let past = all.count > 3 ? [all[3]] : []
+        let future = ["will \(base)"]
+        let extra = all.count > 4 ? Array(all.dropFirst(4)) : []
+
+        var rows: [Row] = [Row(id: "now", title: "Now", forms: unique(now))]
+        if level != .now, !past.isEmpty {
+            rows.append(Row(id: "before", title: "Before", forms: unique(past)))
+        }
+        if level == .will || level == .more {
+            rows.append(Row(id: "later", title: "Later", forms: future))
+        }
+        if level == .more, !extra.isEmpty {
+            rows.append(Row(id: "more", title: "More", forms: unique(extra)))
+        }
+        return rows.filter { !$0.forms.isEmpty }
+    }
+
+    private static func unique(_ forms: [String]) -> [String] {
+        var seen = Set<String>()
+        return forms.filter { seen.insert($0.lowercased()).inserted }
+    }
 }

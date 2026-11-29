@@ -30,6 +30,7 @@
 		C1EB21CB27781273087E9C8F /* VocabularyBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EB21CB27781273087E9C8F /* VocabularyBackup.swift */; };
 		C1AF529A5B8DAE3E5CE4FF10 /* KeyboardPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AF529A5B8DAE3E5CE4FF10 /* KeyboardPage.swift */; };
 		C1DE113A7D71318BB73D8719 /* PhrasesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DE113A7D71318BB73D8719 /* PhrasesSheet.swift */; };
+		C17FE36FA3806DF6A84E8F78 /* WordFormsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27FE36FA3806DF6A84E8F78 /* WordFormsSheet.swift */; };
 		C1BEBFFA15C3C0A6C4306C36 /* HistorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BEBFFA15C3C0A6C4306C36 /* HistorySheet.swift */; };
 		C13729D983D2B68C5283F245 /* PictureSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23729D983D2B68C5283F245 /* PictureSearch.swift */; };
 		C1955D3D2A64ED47A3629EFC /* QuickPhrases.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2955D3D2A64ED47A3629EFC /* QuickPhrases.swift */; };
@@ -173,6 +174,7 @@
 		C2EB21CB27781273087E9C8F /* VocabularyBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VocabularyBackup.swift; sourceTree = "<group>"; };
 		C2AF529A5B8DAE3E5CE4FF10 /* KeyboardPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPage.swift; sourceTree = "<group>"; };
 		C2DE113A7D71318BB73D8719 /* PhrasesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhrasesSheet.swift; sourceTree = "<group>"; };
+		C27FE36FA3806DF6A84E8F78 /* WordFormsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordFormsSheet.swift; sourceTree = "<group>"; };
 		C2BEBFFA15C3C0A6C4306C36 /* HistorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySheet.swift; sourceTree = "<group>"; };
 		C23729D983D2B68C5283F245 /* PictureSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureSearch.swift; sourceTree = "<group>"; };
 		C2955D3D2A64ED47A3629EFC /* QuickPhrases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPhrases.swift; sourceTree = "<group>"; };
@@ -332,6 +334,7 @@
 				C2EB21CB27781273087E9C8F /* VocabularyBackup.swift */,
 				C2AF529A5B8DAE3E5CE4FF10 /* KeyboardPage.swift */,
 				C2DE113A7D71318BB73D8719 /* PhrasesSheet.swift */,
+				C27FE36FA3806DF6A84E8F78 /* WordFormsSheet.swift */,
 				C2BEBFFA15C3C0A6C4306C36 /* HistorySheet.swift */,
 				C23729D983D2B68C5283F245 /* PictureSearch.swift */,
 				C2955D3D2A64ED47A3629EFC /* QuickPhrases.swift */,
@@ -619,6 +622,7 @@
 				C1EB21CB27781273087E9C8F /* VocabularyBackup.swift in Sources */,
 				C1AF529A5B8DAE3E5CE4FF10 /* KeyboardPage.swift in Sources */,
 				C1DE113A7D71318BB73D8719 /* PhrasesSheet.swift in Sources */,
+				C17FE36FA3806DF6A84E8F78 /* WordFormsSheet.swift in Sources */,
 				C1BEBFFA15C3C0A6C4306C36 /* HistorySheet.swift in Sources */,
 				C13729D983D2B68C5283F245 /* PictureSearch.swift in Sources */,
 				C1955D3D2A64ED47A3629EFC /* QuickPhrases.swift in Sources */,
