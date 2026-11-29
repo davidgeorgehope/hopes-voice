@@ -136,7 +136,7 @@ struct PecsImageView: View {
 
     var body: some View {
         ZStack {
-            Theme.cream
+            Color.white
             if let image {
                 filled(image)
             } else if let remoteURL {

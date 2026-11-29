@@ -88,9 +88,13 @@ final class LayoutFitUITests: XCTestCase {
         attachScreenshot("home-portrait")
         let cells = assertEverythingFitsWidth(app, "home portrait")
         let window = app.windows.firstMatch.frame
-        // Rows wholly below the screen are scrolled away (iPad shows whole rows only); a row that
-        // starts on screen must end on screen.
-        let onScreen = cells.filter { $0.minY < window.maxY - 1 }
+        // Rows wholly below the screen are scrolled away (the board pages by whole rows);
+        // a row that starts on screen must end on screen. On a phone with a home
+        // indicator, the next page starts at the safe-area fold, which is still
+        // inside the window frame; that strip is not a cut-off row.
+        let indicatorBand: CGFloat = (isPhone && window.height >= 800) ? 44 : 1
+        let fold = window.maxY - indicatorBand
+        let onScreen = cells.filter { $0.minY < fold }
         guard let lowest = onScreen.map(\.maxY).max() else { return XCTFail("no cells") }
         XCTAssertLessThanOrEqual(lowest, window.maxY + 1, "a home-board row is cut off at the bottom")
         XCTAssertGreaterThan(lowest, window.maxY - window.height * 0.12, "the board leaves the bottom of the screen empty")

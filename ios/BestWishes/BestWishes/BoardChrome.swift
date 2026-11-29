@@ -54,13 +54,18 @@ struct BoardChrome: Equatable {
     func cellWidth(columns: Int) -> CGFloat {
         let columns = max(columns, 1)
         let inner = availableWidth - gridPadding * 2 - gridSpacing * CGFloat(columns - 1)
-        return max((inner / CGFloat(columns)).rounded(.down), 1)
+        let raw = max((inner / CGFloat(columns)).rounded(.down), 1)
+        return min(raw, maxCellSide)
     }
 
     var coreRowHeight: CGFloat { coreImageHeight + coreLabelHeight }
 
     /// Shortest a board cell may get before the board scrolls vertically instead.
     var minimumCellHeight: CGFloat { isCompact ? 64 : 80 }
+
+    /// Largest a button may grow when a small board has room to spare. Bigger than this
+    /// and a handful of words look lost on a large iPad; smaller and the picture shrinks.
+    var maxCellSide: CGFloat { isCompact ? 200 : 280 }
 
     /// Height of one cell when `rows` rows (plus padding and spacing) share `available`
     /// points, floored at `minimum`.
@@ -77,8 +82,12 @@ struct BoardChrome: Equatable {
         return max(fitted, minimum)
     }
 
-    /// Flattest a default-board button may get (height ÷ width) before we show fewer rows.
-    static let minimumCellAspect: CGFloat = 0.55
+    /// Buttons stay square or slightly portrait (never landscape): the picture is the hero.
+    static let minimumCellAspect: CGFloat = 1.0
+    /// A small board may grow taller than wide to fill the screen, but not into a poster.
+    static let maximumCellAspect: CGFloat = 1.6
+    /// Never go shorter than square; leftover space is empty at the bottom of the page.
+    static let tightRowAspect: CGFloat = 1.0
 
     /// Default-board cell height on iPad. Fit `rows` rows to the height, but if that makes
     /// buttons flatter than `minimumCellAspect` (landscape, or many rows), show fewer whole
@@ -100,6 +109,47 @@ struct BoardChrome: Equatable {
         guard rowsThatFit >= 1 else { return max(flattest, minimum) }
         let refit = fittedCellHeight(available: available, rows: min(rowsThatFit, max(rows, 1)), verticalPadding: verticalPadding, spacing: spacing, minimum: minimum)
         return max(refit, flattest)
+    }
+
+    /// Square-to-slightly-portrait cell height: show as many whole rows as fit, then
+    /// stretch them so the page fills `available` and the next row starts on the fold
+    /// (no peek, no leftover sliver).
+    func boardCellHeight(
+        available: CGFloat,
+        rows: Int,
+        cellWidth: CGFloat,
+        verticalPadding: CGFloat,
+        spacing: CGFloat
+    ) -> CGFloat {
+        let width = min(max(cellWidth, 1), maxCellSide)
+        let requested = max(rows, 1)
+        let square = max(minimumCellHeight, (width * Self.minimumCellAspect))
+        let cap = width * Self.maximumCellAspect
+        var visible = min(
+            requested,
+            rowsThatFit(available: available, cellHeight: square, verticalPadding: verticalPadding, spacing: spacing)
+        )
+        visible = max(visible, 1)
+        let inner = available - verticalPadding * 2 - spacing * CGFloat(max(visible - 1, 0))
+        // Exact division so the page meets the fold; rounding down left a sliver
+        // that let the next row start on-screen in UI tests.
+        let exact = inner / CGFloat(visible)
+        return min(max(exact, square), cap)
+    }
+
+    /// How many whole rows of `cellHeight` fit in `available` (with padding and gaps).
+    func rowsThatFit(available: CGFloat, cellHeight: CGFloat, verticalPadding: CGFloat, spacing: CGFloat) -> Int {
+        let inner = available - verticalPadding * 2
+        let row = cellHeight + spacing
+        guard row > 0, inner > 0 else { return 1 }
+        // A page sized to fill exactly can land at 3.999999999; treat that as 4.
+        return max(Int(((inner + spacing) / row + 0.0001).rounded(.down)), 1)
+    }
+
+    /// Height of a page that shows `rows` whole cells and no sliver of the next row.
+    func boardPageHeight(rows: Int, cellHeight: CGFloat, verticalPadding: CGFloat) -> CGFloat {
+        let rows = max(rows, 1)
+        return verticalPadding * 2 + cellHeight * CGFloat(rows) + gridSpacing * CGFloat(rows - 1)
     }
 
     var chipHeight: CGFloat { chipImageHeight + chipLabelHeight }
@@ -162,8 +212,11 @@ struct BoardChrome: Equatable {
         let coreSpacing: CGFloat = compact ? 6 : 10
         let coreInner = width - corePadding * 2 - coreSpacing * 5
         let coreCellWidth = max((coreInner / 6).rounded(.down), 36)
-        let coreImageHeight: CGFloat = compact ? 48 : (short ? 52 : 92)
-        let coreLabelHeight: CGFloat = compact ? 28 : (short ? 32 : 44)
+        // A slim word under the picture (~20% of the card), the rest for the image.
+        // The card is at least as tall as it is wide, like a PECS card.
+        let coreLabelHeight: CGFloat = compact ? 18 : (short ? 20 : 24)
+        let coreRowMin = max(coreCellWidth, (coreLabelHeight / 0.22).rounded(.up))
+        let coreImageHeight = max(coreRowMin - coreLabelHeight, 1)
 
         return BoardChrome(
             isCompact: compact,
@@ -190,9 +243,9 @@ struct BoardChrome: Equatable {
             coreCellWidth: coreCellWidth,
             coreImageHeight: coreImageHeight,
             coreLabelHeight: coreLabelHeight,
-            coreTitleSize: compact ? 13 : 22,
-            cellTitleSize: compact ? 16 : 24,
-            cellLabelMinHeight: compact ? 32 : 46,
+            coreTitleSize: compact ? 13 : 18,
+            cellTitleSize: compact ? 15 : 20,
+            cellLabelMinHeight: compact ? 18 : 22,
             highlightStroke: highlightStroke
         )
     }
