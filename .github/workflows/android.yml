@@ -3,7 +3,17 @@ name: android
 on:
   push:
     branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+      - "docs/ANDROID.md"
+      - "docs/ANDROID_PARITY.md"
   pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+      - "docs/ANDROID.md"
+      - "docs/ANDROID_PARITY.md"
 
 jobs:
   test:
@@ -18,8 +28,19 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?ANDROID_HOME must be set on the runner}"
+          manager="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -n 1)"
+          if [ -z "$manager" ]; then
+            echo "sdkmanager not found under $ANDROID_HOME"
+            ls -la "$ANDROID_HOME" || true
+            exit 1
+          fi
+          echo "Using $manager"
+          yes | "$manager" --licenses >/dev/null || true
+          "$manager" --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Unit tests and debug APK
         working-directory: android
