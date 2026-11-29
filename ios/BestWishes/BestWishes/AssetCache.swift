@@ -358,6 +358,25 @@ final class AssetCache: Sendable {
         root.appendingPathComponent("styles-\(profile.fileKey).json")
     }
 
+    func saveFollowUps(_ overlays: [String: ButtonFollowUp], for profile: KidProfile) {
+        defer { noteChange(profile) }
+        do {
+            let data = try JSONEncoder().encode(overlays)
+            try data.write(to: followUpFileURL(for: profile), options: .atomic)
+        } catch {
+            print("BestWishes: failed to persist follow-up overlay: \(error)")
+        }
+    }
+
+    func loadFollowUps(for profile: KidProfile) -> [String: ButtonFollowUp] {
+        guard let data = try? Data(contentsOf: followUpFileURL(for: profile)) else { return [:] }
+        return (try? JSONDecoder().decode([String: ButtonFollowUp].self, from: data)) ?? [:]
+    }
+
+    func followUpFileURL(for profile: KidProfile) -> URL {
+        root.appendingPathComponent("follow-up-\(profile.fileKey).json")
+    }
+
     func saveMessageBarSettings(_ settings: MessageBarSettings, for profile: KidProfile) {
         do {
             let data = try JSONEncoder().encode(settings)

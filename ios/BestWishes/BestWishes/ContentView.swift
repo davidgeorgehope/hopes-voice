@@ -292,6 +292,12 @@ struct ContentView: View {
                 ButtonEditorSheet(
                     draft: editorDraftBinding,
                     availableFolders: store.grouping.folders.map { (id: $0.id, name: store.displayLabel(for: $0)) },
+                    folderImages: Dictionary(uniqueKeysWithValues: store.grouping.folders.compactMap { folder in
+                        store.image(for: folder).map { (folder.id, $0) }
+                    }),
+                    defaultAfterWordLabel: store.settings.returnHomeAfterSelection
+                        ? "Same as Settings (go Home)"
+                        : "Same as Settings (stay here)",
                     isBusy: editorBusy || store.isAdding,
                     errorMessage: store.errorMessage,
                     onSave: { Task { await saveEditor() } },
@@ -1575,7 +1581,7 @@ struct ContentView: View {
             }
             .opacity(dimmed ? 0.45 : 1)
             .touchSelectTarget(item.id)
-            .optionalLongPress(enabled: mode.isEditing || !store.settings.usesCustomTouch) { showForms(card) }
+            .optionalLongPress(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleWordHold(card) }
             .overlay(alignment: .topTrailing) { if dimmed { hiddenBadge } }
             .optionalTap(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleBoardTap(item, at: coord) }
             .modifier(BoardReorderSupport(
@@ -1770,7 +1776,7 @@ struct ContentView: View {
                 .accessibilityLabel(label ?? card.word)
                 .accessibilityHint("Adds this word to the sentence")
                 .accessibilityIdentifier(identifier)
-                .optionalLongPress(enabled: true) { showForms(card) }
+                .optionalLongPress(enabled: true) { handleWordHold(card) }
                 .accessibilityAction(named: "Word forms") { showForms(card) }
         }
     }
@@ -1813,7 +1819,7 @@ struct ContentView: View {
             slug = String(id.dropFirst(7))
         } else if case .word(let card)? = (store.currentItems.first(where: { $0.id == id })
             ?? store.filteredCurrentItems.first(where: { $0.id == id })) {
-            showForms(card)
+            handleTouchWordExtra(card)
             return
         } else {
             slug = id
@@ -1821,8 +1827,23 @@ struct ContentView: View {
         if let card = store.coreCards.first(where: { $0.slug == slug })
             ?? store.recentCards.first(where: { $0.slug == slug })
             ?? store.cards.first(where: { $0.slug == slug }) {
+            handleTouchWordExtra(card)
+        }
+    }
+
+    /// A hold can jump; a double-tap still only opens word forms, so the two don't fight.
+    private func handleTouchWordExtra(_ card: Card) {
+        if store.settings.resolvedExtraAction == .hold {
+            handleWordHold(card)
+        } else {
             showForms(card)
         }
+    }
+
+    private func handleWordHold(_ card: Card) {
+        guard !mode.isEditing else { return }
+        if store.applyHoldFollowUp(for: card.slug) { return }
+        showForms(card)
     }
 
     private func showChipForms(_ chip: SentenceChip) {

@@ -33,6 +33,10 @@ struct ButtonEditorDraft: Equatable, Identifiable {
     var hint: String = ""
     /// How a photo is framed in the square button (zoom and drag in the editor preview).
     var photoCrop = PhotoCrop()
+    /// After the child chooses this word. Nil means use the Settings default.
+    var afterWord: AfterWord? = nil
+    /// Optional hold follow-up. Nil (off) keeps the usual word-forms hold.
+    var holdAfterWord: AfterWord? = nil
 
     var isNew: Bool { existingID == nil }
 
@@ -66,6 +70,9 @@ struct ButtonEditorDraft: Equatable, Identifiable {
 struct ButtonEditorSheet: View {
     @Binding var draft: ButtonEditorDraft
     var availableFolders: [(id: String, name: String)] = []
+    /// Tiny folder pictures for the After this word menu.
+    var folderImages: [String: UIImage] = [:]
+    var defaultAfterWordLabel: String = "Same as Settings"
     var isBusy: Bool = false
     var errorMessage: String? = nil
     var onSave: () -> Void
@@ -100,6 +107,9 @@ struct ButtonEditorSheet: View {
                     field("Spoken text", text: $draft.speak, identifier: "editorSpeak", prompt: "Defaults to the label")
                     pictureSection
                     colorSection
+                    if draft.kind == .word {
+                        afterWordSection
+                    }
                     if draft.kind == .folder, !availableFolders.isEmpty {
                         folderLinkSection
                     }
@@ -425,6 +435,128 @@ struct ButtonEditorSheet: View {
                 .accessibilityLabel("\(title) \(swatch)")
                 .accessibilityIdentifier("\(identifier)-\(swatch)")
             }
+        }
+    }
+
+    private var afterWordSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("After this word")
+                    .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                    .foregroundStyle(Theme.muted)
+                Text("Where to go after the child chooses it.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("editorAfterWordHelp")
+                afterWordMenu(
+                    selection: Binding(
+                        get: { AfterWordChoice(draft.afterWord) },
+                        set: { draft.afterWord = $0.afterWord }
+                    ),
+                    defaultLabel: defaultAfterWordLabel,
+                    identifier: "editorAfterWord"
+                )
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("On hold")
+                    .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                    .foregroundStyle(Theme.muted)
+                Text("Optional. Off keeps a hold for word forms.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("editorHoldAfterWordHelp")
+                afterWordMenu(
+                    selection: Binding(
+                        get: { AfterWordChoice(draft.holdAfterWord) },
+                        set: { draft.holdAfterWord = $0.afterWord }
+                    ),
+                    defaultLabel: "Off (show word forms)",
+                    identifier: "editorHoldAfterWord"
+                )
+            }
+        }
+    }
+
+    private func afterWordMenu(selection: Binding<AfterWordChoice>, defaultLabel: String, identifier: String) -> some View {
+        Menu {
+            Button(defaultLabel) { selection.wrappedValue = .useDefault }
+            Button("Stay here") { selection.wrappedValue = .stay }
+            Button("Go Home") { selection.wrappedValue = .home }
+            Button("Go Back") { selection.wrappedValue = .back }
+            ForEach(availableFolders, id: \.id) { folder in
+                Button {
+                    selection.wrappedValue = .folder(folder.id)
+                } label: {
+                    if let image = folderImages[folder.id] {
+                        Label {
+                            Text(folder.name)
+                        } icon: {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                        }
+                    } else {
+                        Text(folder.name)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                afterWordThumb(selection.wrappedValue)
+                Text(afterWordTitle(selection.wrappedValue, defaultLabel: defaultLabel))
+                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.cream))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Theme.cardStroke, lineWidth: 1)
+            )
+        }
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(afterWordTitle(selection.wrappedValue, defaultLabel: defaultLabel))
+    }
+
+    private func afterWordTitle(_ choice: AfterWordChoice, defaultLabel: String) -> String {
+        switch choice {
+        case .useDefault: return defaultLabel
+        case .stay: return "Stay here"
+        case .home: return "Go Home"
+        case .back: return "Go Back"
+        case .folder(let id):
+            return availableFolders.first(where: { $0.id == id })?.name ?? "Open folder"
+        }
+    }
+
+    @ViewBuilder
+    private func afterWordThumb(_ choice: AfterWordChoice) -> some View {
+        switch choice {
+        case .folder(let id):
+            if let image = folderImages[id] {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 28, height: 28)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                Image(systemName: "folder.fill")
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(Theme.slate)
+                    .frame(width: 28, height: 28)
+            }
+        default:
+            Image(systemName: "arrow.uturn.backward")
+                .font(.body.weight(.bold))
+                .foregroundStyle(Theme.slate)
+                .frame(width: 28, height: 28)
+                .opacity(0.7)
         }
     }
 
