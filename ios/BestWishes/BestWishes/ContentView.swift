@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -42,6 +43,8 @@ struct ContentView: View {
     @State private var voice = VoiceRecognizer()
     @State private var pendingVoiceWord: String?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var pinSheetPurpose: CaregiverPINChallenge?
     @State private var viewWidth: CGFloat = Self.initialViewWidth
     @State private var viewHeight: CGFloat = UIScreen.main.bounds.height
 
@@ -295,6 +298,7 @@ struct ContentView: View {
                 grid: grid,
                 sync: sync,
                 profiles: profiles,
+                mode: mode,
                 onDismiss: { showingSettings = false },
                 onImport: {
                     showingSettings = false
@@ -322,6 +326,18 @@ struct ContentView: View {
             applyStarterLaunchHookIfNeeded()
         }
         .onAppear { consumeLaunchArguments() }
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { now in
+            if mode.shouldAutoLock(at: now) { lockEditing() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, mode.shouldAutoLock() { lockEditing() }
+        }
+        .sheet(item: pinSheetBinding) { purpose in
+            CaregiverPINPad(mode: mode, purpose: purpose) { _ in
+                pinSheetPurpose = nil
+                mode.cancelPIN()
+            }
+        }
         .background(SyncHooks(sync: sync, busy: mode.isEditing || showingSettings || editorDraft != nil))
         .onChange(of: voice.finishedTranscript) { _, transcript in
             consumeVoiceTranscript(transcript)
@@ -346,6 +362,9 @@ struct ContentView: View {
     private var contentStack: some View {
         VStack(spacing: 0) {
             topBar
+            if mode.isCaregiver {
+                caregiverBanner
+            }
             if let banner = store.banner {
                 HStack(spacing: 12) {
                     Text(banner)
@@ -521,9 +540,10 @@ struct ContentView: View {
                 title.layoutPriority(1)
                 Spacer(minLength: 0)
                 if !mode.isEditing {
-                    if mode.isCaregiver {
+                    if mode.showsHistory {
                         Button {
                             showingHistory = true
+                            mode.noteInteraction()
                         } label: {
                             Image(systemName: "clock.fill")
                                 .font(.system(size: chrome.isCompact ? 16 : 20, weight: .bold))
@@ -534,8 +554,10 @@ struct ContentView: View {
                         .accessibilityLabel("History")
                         .accessibilityIdentifier("openHistory")
                     }
+                    if mode.showsPhrases {
                     Button {
                         showingPhrases = true
+                        mode.noteInteraction()
                     } label: {
                         Image(systemName: "text.bubble.fill")
                             .font(.system(size: chrome.isCompact ? 16 : 20, weight: .bold))
@@ -545,8 +567,11 @@ struct ContentView: View {
                     }
                     .accessibilityLabel("Phrases")
                     .accessibilityIdentifier("openPhrases")
+                    }
+                    if mode.showsKeyboard {
                     Button {
                         showingKeyboard = true
+                        mode.noteInteraction()
                     } label: {
                         Image(systemName: "keyboard")
                             .font(.system(size: chrome.isCompact ? 16 : 20, weight: .bold))
@@ -556,6 +581,7 @@ struct ContentView: View {
                     }
                     .accessibilityLabel("Keyboard")
                     .accessibilityIdentifier("openKeyboard")
+                    }
                 }
                 if mode.showsEditChrome {
                     Button {
@@ -595,7 +621,9 @@ struct ContentView: View {
                     .accessibilityLabel("Settings")
                     .accessibilityIdentifier("boardSettings")
                 }
-                EditLockButton(mode: mode, isCompact: chrome.isCompact, onLock: lockEditing)
+                if mode.showsEditLock {
+                    EditLockButton(mode: mode, isCompact: chrome.isCompact, onLock: lockEditing, onRequestUnlock: requestCaregiverUnlock)
+                }
             }
             if mode.showsProfileSwitcher {
                 if chrome.isCompact {
@@ -794,10 +822,12 @@ struct ContentView: View {
     /// Folder Home / Back — not the sentence-strip backspace (that control is already labeled Back).
     private var folderNav: some View {
         HStack(spacing: chrome.isCompact ? 6 : 10) {
+            if mode.showsHomeButton {
             Button {
                 if store.advanceGuide(ifMatching: "folderHome") { return }
                 if store.isGuidingSearch { return }
                 store.goHome()
+                mode.noteInteraction()
                 Task { await store.refresh() }
             } label: {
                 VStack(spacing: 2) {
@@ -818,10 +848,12 @@ struct ContentView: View {
             .accessibilityIdentifier("folderHome")
             .accessibilityLabel("Home")
             .accessibilityHint("Returns to the first board")
+            }
 
             Button {
                 if store.isGuidingSearch { return }
                 store.goBack()
+                mode.noteInteraction()
                 Task { await store.refresh() }
             } label: {
                 VStack(spacing: 2) {
@@ -878,17 +910,21 @@ struct ContentView: View {
                     .foregroundStyle(Theme.cream.opacity(0.9))
                     .accessibilityIdentifier("currentFolderName")
             }
-            if mode.showsAddChrome && !slim {
+            if mode.isCaregiver {
                 Text(mode.showsEditChrome ? "Caregiver · Edit" : "Caregiver")
-                    .font(.system(.subheadline, design: .rounded).weight(.medium))
-                    .foregroundStyle(Theme.cream.opacity(0.75))
-                    .accessibilityIdentifier("caregiverIndicator")
+                    .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                    .foregroundStyle(Theme.cream)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3)
+                    .background(Theme.coral)
+                    .clipShape(Capsule())
+                    .accessibilityLabel("Caregiver mode is on")
             }
         }
         .padding(.trailing, 8)
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: CaregiverMode.unlockHoldDuration) {
-            mode.unlockAndEdit()
+            requestCaregiverUnlock()
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("boardTitle")
@@ -2041,6 +2077,44 @@ struct ContentView: View {
         return "Ask a grown-up to add a word.\nHope's Voice will make the picture and the voice."
     }
 
+    private var caregiverBanner: some View {
+        HStack(spacing: 12) {
+            Text(mode.showsEditChrome ? "Caregiver mode is on · Edit" : "Caregiver mode is on")
+                .font(.system(.headline, design: .rounded).weight(.heavy))
+                .foregroundStyle(Theme.cream)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Lock") { lockEditing() }
+                .font(.system(.headline, design: .rounded).weight(.heavy))
+                .foregroundStyle(Theme.cream)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.cream, lineWidth: 2))
+                .accessibilityLabel("Lock")
+                .accessibilityIdentifier("caregiverBannerLock")
+        }
+        .padding(.horizontal, chrome.isCompact ? 12 : 24)
+        .padding(.vertical, 8)
+        .background(Theme.coral)
+        .accessibilityIdentifier("caregiverIndicator")
+        .accessibilityLabel("Caregiver mode is on")
+    }
+
+    private var pinSheetBinding: Binding<CaregiverPINChallenge?> {
+        Binding(
+            get: { pinSheetPurpose ?? mode.pinChallenge },
+            set: { newValue in
+                pinSheetPurpose = newValue
+                if newValue == nil { mode.cancelPIN() }
+            }
+        )
+    }
+
+    private func requestCaregiverUnlock() {
+        if mode.requestUnlock(enterEdit: true) == .needsPIN {
+            pinSheetPurpose = .unlock
+        }
+    }
+
     private func lockEditing() {
         fieldFocused = false
         searchFieldFocused = false
@@ -2053,6 +2127,7 @@ struct ContentView: View {
         editorDraft = nil
         pendingVoiceWord = nil
         voice.cancel()
+        pinSheetPurpose = nil
         mode.lock()
     }
 
@@ -2185,6 +2260,7 @@ struct ContentView: View {
     }
 
     private func handleBoardTap(_ item: BoardItem, at coord: GridCoord?) {
+        mode.noteInteraction()
         if store.isGuidingSearch {
             if store.advanceGuide(ifMatching: item.id), case .folder = item {
                 Task { await store.refresh() }
