@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Type any word, with big keys and word prediction. Speak says it; Add to bar puts each
-/// word on the message bar. Opens from the toolbar keyboard button, in kid mode too.
+/// Type any word, with big keys and word prediction. Speak says it and adds the
+/// words to the message bar. Opens from the toolbar keyboard button, in kid mode too.
 struct KeyboardPage: View {
     let store: CardStore
     let onClose: () -> Void
@@ -15,13 +15,27 @@ struct KeyboardPage: View {
         ["z", "x", "c", "v", "b", "n", "m", "'"],
     ]
 
+    private static let punctuation: [(key: String, id: String)] = [
+        (".", "key-period"),
+        (",", "key-comma"),
+        ("?", "key-question"),
+        ("!", "key-exclamation"),
+    ]
+
     var body: some View {
         GeometryReader { geo in
             let compact = geo.size.width < 600
             let gap: CGFloat = compact ? 5 : 8
             let pad: CGFloat = compact ? 8 : 16
+            let big = store.settings.usesBigKeyboardKeys
             let keyWidth = ((geo.size.width - pad * 2 - gap * 9) / 10).rounded(.down)
-            let keyHeight = min(keyWidth * 1.1, (geo.size.height - (compact ? 230 : 300)) / 4)
+            let punctWidth = ((geo.size.width - pad * 2 - gap * 3) / 4).rounded(.down)
+            // Top bar, predictions, and padding; the five key rows fill what is left.
+            let reserved: CGFloat = compact ? 200 : 260
+            let rowGaps = gap * 4
+            let available = max(geo.size.height - reserved - rowGaps, 1)
+            let filled = available / 5
+            let keyHeight = big ? filled : min(filled, compact ? 40 : 48)
             VStack(spacing: compact ? 8 : 14) {
                 topRow(compact: compact)
                 predictions(compact: compact)
@@ -35,8 +49,18 @@ struct KeyboardPage: View {
                         }
                     }
                     HStack(spacing: gap) {
-                        action("Clear", system: "xmark", width: keyWidth * 1.6, height: keyHeight, fill: Theme.muted) { text = "" }
-                            .accessibilityIdentifier("keyboardClear")
+                        ForEach(Self.punctuation, id: \.id) { mark in
+                            key(mark.key, width: punctWidth, height: keyHeight, compact: compact) { type(mark.key) }
+                                .accessibilityLabel(TypingSpeak.punctuationName(mark.key) ?? mark.key)
+                                .accessibilityIdentifier(mark.id)
+                        }
+                    }
+                    HStack(spacing: gap) {
+                        action("Clear", system: "xmark", width: keyWidth * 1.6, height: keyHeight, fill: Theme.muted) {
+                            text = ""
+                            store.stopSpeaking()
+                        }
+                        .accessibilityIdentifier("keyboardClear")
                         key("space", width: keyWidth * 4.6, height: keyHeight, compact: compact) { type(" ") }
                             .accessibilityLabel("Space")
                             .accessibilityIdentifier("keySpace")
@@ -84,13 +108,19 @@ struct KeyboardPage: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.muted.opacity(0.4), lineWidth: 2))
                 .accessibilityIdentifier("keyboardText")
                 .accessibilityValue(text)
-            Button { store.speakTyped(text) } label: {
-                Label("Speak", systemImage: "speaker.wave.2.fill")
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: compact ? 22 : 28, weight: .heavy))
-                    .foregroundStyle(Theme.cream)
-                    .frame(width: compact ? 64 : 96, height: compact ? 56 : 72)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.coral))
+            Button {
+                store.speakTyped(text)
+                text = ""
+            } label: {
+                VStack(spacing: 0) {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: compact ? 18 : 24, weight: .heavy))
+                    Text("Speak")
+                        .font(.system(size: compact ? 12 : 16, weight: .heavy, design: .rounded))
+                }
+                .foregroundStyle(Theme.cream)
+                .frame(width: compact ? 64 : 96, height: compact ? 56 : 72)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.coral))
             }
             .accessibilityLabel("Speak")
             .accessibilityIdentifier("keyboardSpeak")
@@ -122,6 +152,9 @@ struct KeyboardPage: View {
 
     private func type(_ s: String) {
         if s == " ", text.isEmpty || text.last == " " { return }
+        if let spoken = TypingSpeak.speech(before: text, addition: s, settings: store.settings.typingSpeak) {
+            store.speakTypingCue(spoken)
+        }
         text += s
     }
 

@@ -676,13 +676,28 @@ final class CardStore {
         )
     }
 
-    /// Speak button on the keyboard page.
+    /// Speak button on the keyboard page. Typed words join the message bar first.
     func speakTyped(_ text: String) {
         onInteraction?()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        if trimmed.isEmpty {
+            speakStrip()
+            return
+        }
+        addTypedToMessageBar(text)
         player.speakText(trimmed)
-        learnTyped(trimmed)
+    }
+
+    /// Quiet cue while typing (letter, word, sentence, or punctuation name).
+    func speakTypingCue(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        onInteraction?()
+        player.speakText(trimmed)
+    }
+
+    func stopSpeaking() {
+        player.stop()
     }
 
     /// "Add to bar": each typed word becomes its own message-bar chip.

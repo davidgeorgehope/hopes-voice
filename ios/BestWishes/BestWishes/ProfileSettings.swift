@@ -68,6 +68,16 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var showPageButtons: Bool? = nil
     /// Swipe moves one whole page. Nil means on, matching today's snap-to-page board.
     var scrollByPage: Bool? = nil
+    /// Speak each letter as it is typed. Nil means off.
+    var speakTypedLetters: Bool? = nil
+    /// Speak each word when a space or punctuation finishes it. Nil means off.
+    var speakTypedWords: Bool? = nil
+    /// Speak the sentence when a period, question mark, or exclamation is typed. Nil means on.
+    var speakTypedSentences: Bool? = nil
+    /// Speak the name of punctuation as it is typed. Nil means off.
+    var speakTypedPunctuation: Bool? = nil
+    /// Larger keyboard letter tiles. Nil means on, matching today's keyboard.
+    var bigKeyboardKeys: Bool? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -106,6 +116,20 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var scrollsByPage: Bool { scrollByPage ?? true }
     var boardPaging: BoardPaging {
         BoardPaging(showButtons: showsPageButtons, scrollByPage: scrollsByPage)
+    }
+    var speaksTypedLetters: Bool { speakTypedLetters ?? false }
+    var speaksTypedWords: Bool { speakTypedWords ?? false }
+    var speaksTypedSentences: Bool { speakTypedSentences ?? true }
+    var speaksTypedPunctuation: Bool { speakTypedPunctuation ?? false }
+    var usesBigKeyboardKeys: Bool { bigKeyboardKeys ?? true }
+    var typingSpeak: TypingSpeak.Settings {
+        TypingSpeak.Settings(
+            letters: speaksTypedLetters,
+            words: speaksTypedWords,
+            sentences: speaksTypedSentences,
+            punctuation: speaksTypedPunctuation,
+            bigKeys: usesBigKeyboardKeys
+        )
     }
     /// When true, the board uses the custom touch path instead of a plain tap.
     var usesCustomTouch: Bool {
