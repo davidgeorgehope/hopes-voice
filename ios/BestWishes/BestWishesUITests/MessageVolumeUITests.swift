@@ -30,10 +30,11 @@ final class MessageVolumeUITests: XCTestCase {
         app.launch()
         let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         var found = app.descendants(matching: .any)["settingsMessageVolume"]
-        if !found.waitForExistence(timeout: 6) {
-            for _ in 0..<12 {
+        if !found.waitForExistence(timeout: 4) || !found.isHittable {
+            for _ in 0..<20 {
                 form.swipeUp()
-                if app.descendants(matching: .any)["settingsMessageVolume"].exists { break }
+                found = app.descendants(matching: .any)["settingsMessageVolume"]
+                if found.exists, found.isHittable { break }
             }
         }
         found = app.descendants(matching: .any)["settingsMessageVolume"]
