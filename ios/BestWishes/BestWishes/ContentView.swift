@@ -170,6 +170,7 @@ struct ContentView: View {
             Text(importError ?? "")
         }
         .environment(\.boardChrome, chrome)
+        .environment(\.pictureUnderLabel, store.settings.messageBar.textAboveImage)
         .task { await store.bootstrap() }
         .onAppear { consumeLaunchArguments() }
         .background(SyncHooks(sync: sync, busy: mode.isEditing || showingSettings || editorDraft != nil))
@@ -914,6 +915,7 @@ struct ContentView: View {
                         card: card,
                         image: store.image(for: card),
                         backgroundColor: Color(hex: store.style(forCard: card.slug).backgroundHex),
+                        fillHex: store.style(forCard: card.slug).backgroundHex,
                         remoteURL: store.remoteImageURL(for: card),
                         revision: store.imageRevision[card.slug, default: 0],
                         highlighted: store.lastSpokenSlug == card.slug
@@ -951,6 +953,7 @@ struct ContentView: View {
                         label: store.displayLabel(for: card),
                         image: store.image(for: card),
                         backgroundColor: Color(hex: store.style(forCard: card.slug).backgroundHex),
+                        fillHex: store.style(forCard: card.slug).backgroundHex,
                         remoteURL: store.remoteImageURL(for: card),
                         revision: store.imageRevision[card.slug, default: 0],
                         highlighted: store.lastSpokenSlug == card.slug
@@ -1011,54 +1014,71 @@ struct ContentView: View {
     /// The default board: exactly `columnCount` columns across the width and `rowCount`
     /// rows filling the height. Extra rows (more buttons than seats) scroll vertically;
     /// cells never get shorter than `chrome.minimumCellHeight` and never scroll sideways.
+
     private var defaultBoardGrid: some View {
         GeometryReader { geo in
             let slots = boardSlots
             let cols = max(store.importedBoardCols ?? defaultBoardColumns, 1)
-            let totalRows = max((slots.count + cols - 1) / cols, 1)
+            let occupiedRows = max((slots.lastIndex(where: { $0.item != nil }).map { $0 / cols + 1 } ?? 1), 1)
+            // Kid mode grows a small board to fill the screen; Edit keeps every empty seat.
+            let rowsForSize = mode.isEditing ? max(defaultBoardRows, occupiedRows) : occupiedRows
+            let totalRows = mode.isEditing ? max((slots.count + cols - 1) / cols, rowsForSize) : occupiedRows
             let verticalPadding = chrome.gridPadding + chrome.highlightStroke
             let cellWidth = chrome.cellWidth(columns: cols)
-            // iPad keeps buttons from going flat (fewer rows on screen, the rest scroll);
-            // iPhone fits the Rows setting exactly.
-            let cellHeight = chrome.isCompact
-                ? BoardChrome.fittedCellHeight(
-                    available: geo.size.height,
-                    rows: max(grid.rowCount, 1),
-                    verticalPadding: verticalPadding,
-                    spacing: chrome.gridSpacing,
-                    minimum: chrome.minimumCellHeight
-                )
-                : BoardChrome.shapedCellHeight(
-                    available: geo.size.height,
-                    rows: max(defaultBoardRows, 1),
-                    cellWidth: cellWidth,
-                    verticalPadding: verticalPadding,
-                    spacing: chrome.gridSpacing,
-                    minimum: chrome.minimumCellHeight
-                )
+            let usableHeight = max(geo.size.height - geo.safeAreaInsets.bottom, 1)
+            let cellHeight = chrome.boardCellHeight(
+                available: usableHeight,
+                rows: max(rowsForSize, 1),
+                cellWidth: cellWidth,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing
+            )
+            let visibleRows = chrome.rowsThatFit(
+                available: usableHeight,
+                cellHeight: cellHeight,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing
+            )
+            let rowsPerPage = max(visibleRows, 1)
+            let pageCount = max((totalRows + rowsPerPage - 1) / rowsPerPage, 1)
+            let pageHeight = geo.size.height
             ScrollView(.vertical) {
-                // Lazy, so a board with hundreds of buttons only builds the rows on screen.
-                // Fixed columns keep every cell exactly `cellWidth` wide.
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: chrome.gridSpacing), count: cols),
-                    spacing: chrome.gridSpacing
-                ) {
-                    ForEach(0..<(totalRows * cols), id: \.self) { index in
-                        Group {
-                            if index < slots.count {
-                                boardSlotCell(slots[index])
-                            } else {
-                                Color.clear
+                // A regular VStack + a hard frame, so a page is exactly the board
+                // height. LazyVStack was sizing each page to the rows' intrinsic
+                // height and the next row peeked at the bottom.
+                VStack(spacing: 0) {
+                    ForEach(0..<pageCount, id: \.self) { page in
+                        ZStack(alignment: .top) {
+                            Color.clear
+                            LazyVGrid(
+                                columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: chrome.gridSpacing), count: cols),
+                                spacing: chrome.gridSpacing
+                            ) {
+                                ForEach(0..<(rowsPerPage * cols), id: \.self) { index in
+                                    let slotIndex = page * rowsPerPage * cols + index
+                                    Group {
+                                        if slotIndex < totalRows * cols, slotIndex < slots.count {
+                                            boardSlotCell(slots[slotIndex])
+                                        } else {
+                                            Color.clear
+                                        }
+                                    }
+                                    .frame(width: cellWidth, height: cellHeight)
+                                }
                             }
+                            .padding(.horizontal, chrome.gridPadding)
+                            .padding(.vertical, verticalPadding)
                         }
-                        .frame(width: cellWidth, height: cellHeight)
+                        .frame(width: geo.size.width, height: pageHeight, alignment: .top)
+                        .clipped()
                     }
                 }
-                .padding(.horizontal, chrome.gridPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(width: geo.size.width)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollTargetBehavior(.paging)
+            .contentMargins(.bottom, 0, for: .scrollContent)
+            .frame(width: geo.size.width, height: pageHeight)
+            .clipped()
         }
     }
 
@@ -1107,21 +1127,69 @@ struct ContentView: View {
         let rows = max(rows, 1)
         let cols = max(cols, 1)
         let lookup = Dictionary(uniqueKeysWithValues: slots.map { ($0.coord, $0) })
-        return Grid(horizontalSpacing: chrome.gridSpacing, verticalSpacing: chrome.gridSpacing) {
-            ForEach(0..<rows, id: \.self) { row in
-                GridRow {
-                    ForEach(0..<cols, id: \.self) { col in
-                        let coord = GridCoord(row: rowStart + row, col: col)
-                        boardSlotCell(lookup[coord] ?? .empty(coord))
-                            .frame(width: chrome.cellWidth(columns: cols))
-                            .frame(maxHeight: .infinity)
+        let verticalPadding = chrome.gridPadding + chrome.highlightStroke
+        return GeometryReader { geo in
+            let cellWidth = chrome.cellWidth(columns: cols)
+            let occupied = (0..<rows).filter { row in
+                (0..<cols).contains { col in
+                    lookup[GridCoord(row: rowStart + row, col: col)]?.item != nil
+                }
+            }.count
+            let rowsForSize = mode.isEditing ? rows : max(occupied, 1)
+            let usableHeight = max(geo.size.height - geo.safeAreaInsets.bottom, 1)
+            let cellHeight = chrome.boardCellHeight(
+                available: usableHeight,
+                rows: rowsForSize,
+                cellWidth: cellWidth,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing
+            )
+            let visibleRows = chrome.rowsThatFit(
+                available: usableHeight,
+                cellHeight: cellHeight,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing
+            )
+            let rowsPerPage = max(visibleRows, 1)
+            let pageCount = max((rows + rowsPerPage - 1) / rowsPerPage, 1)
+            let pageHeight = geo.size.height
+            ScrollView(.vertical) {
+                VStack(spacing: 0) {
+                    ForEach(0..<pageCount, id: \.self) { page in
+                        ZStack(alignment: .top) {
+                            Color.clear
+                            LazyVGrid(
+                                columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: chrome.gridSpacing), count: cols),
+                                spacing: chrome.gridSpacing
+                            ) {
+                                ForEach(0..<(rowsPerPage * cols), id: \.self) { index in
+                                    let row = rowStart + page * rowsPerPage + index / cols
+                                    let col = index % cols
+                                    let coord = GridCoord(row: row, col: col)
+                                    Group {
+                                        if row < rowStart + rows {
+                                            boardSlotCell(lookup[coord] ?? .empty(coord))
+                                        } else {
+                                            Color.clear
+                                        }
+                                    }
+                                    .frame(width: cellWidth, height: cellHeight)
+                                }
+                            }
+                            .padding(.horizontal, chrome.gridPadding)
+                            .padding(.vertical, verticalPadding)
+                        }
+                        .frame(width: geo.size.width, height: pageHeight, alignment: .top)
+                        .clipped()
                     }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollTargetBehavior(.paging)
+            .contentMargins(.bottom, 0, for: .scrollContent)
+            .frame(width: geo.size.width, height: pageHeight)
+            .clipped()
         }
-        .padding(.horizontal, chrome.gridPadding)
-        .padding(.vertical, chrome.gridPadding + chrome.highlightStroke)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     /// Fixed row × column slots. Empty cells stay put so buttons never slide.
@@ -1496,7 +1564,8 @@ struct ContentView: View {
                     revision: store.imageRevision[card.slug, default: 0],
                     highlighted: store.lastSpokenSlug == card.slug,
                     backgroundColor: background,
-                    borderColor: border
+                    borderColor: border,
+                    fillHex: style.backgroundHex
                 )
             }
             .opacity(dimmed ? 0.45 : 1)
@@ -1526,7 +1595,8 @@ struct ContentView: View {
                     remoteURL: store.remoteImageURL(for: folder),
                     revision: store.imageRevision[folder.id, default: 0],
                     backgroundColor: background,
-                    borderColor: border
+                    borderColor: border,
+                    fillHex: style.backgroundHex
                 )
             }
             .opacity(dimmed ? 0.45 : 1)
@@ -2139,43 +2209,48 @@ struct CoreWordCell: View {
     var label: String? = nil
     let image: UIImage?
     var backgroundColor: Color? = nil
+    var fillHex: String? = nil
     let remoteURL: URL?
     let revision: Int
     let highlighted: Bool
     @Environment(\.boardChrome) private var chrome
+    @Environment(\.pictureUnderLabel) private var pictureUnderLabel
 
     private var shown: String { label ?? card.word }
+    private var paper: Color { PecsCard.paper(backgroundColor, hex: fillHex) }
+    private var rim: Color { PecsCard.rim(fill: backgroundColor, fillHex: fillHex, border: Theme.cardStroke, highlighted: highlighted) }
 
     var body: some View {
         VStack(spacing: 0) {
+            if pictureUnderLabel { coreLabel }
             PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 28)
-                // A small inset so the word-type color shows around the picture.
-                .padding(.horizontal, 5)
-                .padding(.top, 5)
+                .padding(3)
                 .frame(maxWidth: .infinity)
                 .frame(height: chrome.coreImageHeight)
-                .background(backgroundColor ?? Theme.cream)
-
-            Text(shown)
-                .font(.system(size: chrome.coreTitleSize, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.cream)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .frame(height: chrome.coreLabelHeight)
-                .padding(.horizontal, 2)
-                .background(Theme.labelWell)
+            if !pictureUnderLabel { coreLabel }
         }
         .frame(maxWidth: .infinity)
         .frame(height: chrome.coreRowHeight)
+        .background(paper)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(highlighted ? Theme.coral : Theme.cardStroke, lineWidth: highlighted ? 4 : 3)
+                .stroke(rim, lineWidth: highlighted ? 4 : 3)
         )
-        .shadow(color: .black.opacity(0.16), radius: highlighted ? 6 : 3, y: 2)
+        .shadow(color: .black.opacity(0.14), radius: highlighted ? 6 : 3, y: 2)
         .id("core-\(card.slug)-\(revision)")
+    }
+
+    private var coreLabel: some View {
+        Text(shown)
+            .font(.system(size: chrome.coreTitleSize, weight: .heavy, design: .rounded))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .frame(height: chrome.coreLabelHeight)
+            .padding(.horizontal, 2)
     }
 }
 
@@ -2206,12 +2281,12 @@ struct StripChipView: View {
 
             Text(shown)
                 .font(.system(size: chrome.stripLabelSize, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.cream)
+                .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
                 .frame(width: chrome.chipWidth, height: chrome.chipLabelHeight)
-                .background(Theme.labelWell)
         }
+        .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -2283,14 +2358,19 @@ struct FolderCell: View {
     var revision: Int = 0
     var backgroundColor: Color? = nil
     var borderColor: Color? = nil
+    var fillHex: String? = nil
     @Environment(\.boardChrome) private var chrome
     @Environment(\.boardCellExpands) private var expands
+    @Environment(\.pictureUnderLabel) private var pictureUnderLabel
 
     private var shown: String { label ?? folder.name }
     private var lineWidth: CGFloat { chrome.isCompact ? 3 : 5 }
+    private var paper: Color { PecsCard.paper(backgroundColor, hex: fillHex) }
+    private var rim: Color { PecsCard.rim(fill: backgroundColor, fillHex: fillHex, border: borderColor, highlighted: false) }
 
     var body: some View {
         VStack(spacing: 0) {
+            if pictureUnderLabel { folderLabel }
             ZStack {
                 if image != nil || remoteURL != nil {
                     PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 44)
@@ -2298,34 +2378,27 @@ struct FolderCell: View {
                     folderFallbackIcon
                 }
             }
+            .padding(6)
             .frame(maxWidth: .infinity)
             .frame(maxHeight: expands ? .infinity : nil)
             .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
-            .padding(.top, 12)
-
-            Text(shown)
-                .font(.system(size: chrome.cellTitleSize, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.cream)
-                // One word shrinks to fit instead of breaking mid-word ("chocolat-e").
-                .lineLimit(shown.contains(" ") ? 2 : 1)
-                .minimumScaleFactor(0.5)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: chrome.cellLabelMinHeight)
-                .padding(.horizontal, 6)
-                // The label takes only the height it needs; the picture gets the rest.
-                .fixedSize(horizontal: false, vertical: true)
-                .background(Theme.labelWell)
+            .padding(.top, pictureUnderLabel ? 0 : 12)
+            if !pictureUnderLabel { folderLabel }
         }
         .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
-        .background(backgroundColor ?? Theme.cream)
+        .background(paper)
         .clipShape(FolderTabShape())
         .overlay(
             FolderTabShape()
-                .stroke(borderColor ?? Theme.cardStroke, lineWidth: lineWidth)
+                .stroke(rim, lineWidth: lineWidth)
         )
         .shadow(color: .black.opacity(0.18), radius: 6, y: 5)
         .id("folder-\(folder.id)-\(revision)")
         .accessibilityLabel("\(shown) folder")
+    }
+
+    private var folderLabel: some View {
+        PecsCardLabel(text: shown, size: chrome.cellTitleSize, compact: chrome.isCompact)
     }
 
     private var folderFallbackIcon: some View {
@@ -2345,47 +2418,42 @@ struct CardCell: View {
     let highlighted: Bool
     var backgroundColor: Color? = nil
     var borderColor: Color? = nil
+    var fillHex: String? = nil
     @Environment(\.boardChrome) private var chrome
     @Environment(\.boardCellExpands) private var expands
+    @Environment(\.pictureUnderLabel) private var pictureUnderLabel
 
     private var shown: String { label ?? card.word }
+    private var corner: CGFloat { chrome.isCompact ? 16 : 22 }
     private var lineWidth: CGFloat {
         highlighted ? chrome.highlightStroke : (chrome.isCompact ? 3 : 5)
     }
+    private var paper: Color { PecsCard.paper(backgroundColor, hex: fillHex) }
+    private var rim: Color { PecsCard.rim(fill: backgroundColor, fillHex: fillHex, border: borderColor, highlighted: highlighted) }
 
     var body: some View {
         VStack(spacing: 0) {
+            if pictureUnderLabel { cardLabel }
             PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 36)
+                .padding(5)
                 .frame(maxWidth: .infinity)
                 .frame(maxHeight: expands ? .infinity : nil)
                 .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
-                .background((backgroundColor ?? Theme.cream))
-
-            Text(shown)
-                .font(.system(size: chrome.cellTitleSize, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.cream)
-                // One word shrinks to fit instead of breaking mid-word ("chocolat-e").
-                .lineLimit(shown.contains(" ") ? 2 : 1)
-                .minimumScaleFactor(0.5)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: chrome.cellLabelMinHeight)
-                .padding(.horizontal, 6)
-                // The label takes only the height it needs; the picture gets the rest.
-                .fixedSize(horizontal: false, vertical: true)
-                .background(Theme.labelWell)
+            if !pictureUnderLabel { cardLabel }
         }
         .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
-        .background(backgroundColor ?? Theme.cream)
-        .clipShape(RoundedRectangle(cornerRadius: chrome.isCompact ? 16 : 22, style: .continuous))
+        .background(paper)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: chrome.isCompact ? 16 : 22, style: .continuous)
-                .stroke(
-                    highlighted ? Theme.coral : (borderColor ?? Theme.cardStroke),
-                    lineWidth: lineWidth
-                )
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .stroke(rim, lineWidth: lineWidth)
         )
         .shadow(color: .black.opacity(0.18), radius: highlighted ? 8 : 5, y: 4)
         .id("\(card.slug)-\(revision)")
+    }
+
+    private var cardLabel: some View {
+        PecsCardLabel(text: shown, size: chrome.cellTitleSize, compact: chrome.isCompact)
     }
 }
 

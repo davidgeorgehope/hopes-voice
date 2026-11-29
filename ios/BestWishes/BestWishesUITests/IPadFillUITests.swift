@@ -58,10 +58,9 @@ final class IPadFillUITests: XCTestCase {
         let median = ratios[ratios.count / 2]
         let shortest = onScreen.map(\.height).min() ?? 0
         print("FILL \(name) cells=\(onScreen.count) medianHeightToWidth=\(String(format: "%.2f", median)) minHeight=\(Int(shortest))")
-        guard isPad else { return }
-        // A button reads well when it's no flatter than about 2:1 and tall enough for a picture.
-        XCTAssertGreaterThanOrEqual(median, 0.5, "\(name): buttons are squashed (height/width \(median))")
-        XCTAssertGreaterThanOrEqual(shortest, 90, "\(name): buttons too short for a picture (\(shortest) pt)")
+        // Square or slightly portrait, tall enough for a large picture (classic PECS card).
+        XCTAssertGreaterThanOrEqual(median, 0.98, "\(name): buttons should be at least as tall as they are wide (height/width \(median))")
+        XCTAssertGreaterThanOrEqual(shortest, isPad ? 100 : 70, "\(name): buttons too short for a picture (\(shortest) pt)")
         app.terminate()
     }
 

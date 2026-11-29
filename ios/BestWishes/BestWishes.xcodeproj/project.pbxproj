@@ -20,6 +20,7 @@
 		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ContentView.swift */; };
 		A10000000000000000000003 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* Theme.swift */; };
 		A10000000000000000000023 /* PecsImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000023 /* PecsImage.swift */; };
+		C14857EE3F779695BE782EE5 /* PecsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24857EE3F779695BE782EE5 /* PecsCard.swift */; };
 		A10000000000000000000024 /* BoardChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000024 /* BoardChrome.swift */; };
 		A10000000000000000000025 /* PecsImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000025 /* PecsImageTests.swift */; };
 		A10000000000000000000026 /* BoardChromeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000026 /* BoardChromeTests.swift */; };
@@ -144,6 +145,7 @@
 		A20000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		A20000000000000000000023 /* PecsImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PecsImage.swift; sourceTree = "<group>"; };
+		C24857EE3F779695BE782EE5 /* PecsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PecsCard.swift; sourceTree = "<group>"; };
 		A20000000000000000000024 /* BoardChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardChrome.swift; sourceTree = "<group>"; };
 		A20000000000000000000025 /* PecsImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PecsImageTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000026 /* BoardChromeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardChromeTests.swift; sourceTree = "<group>"; };
@@ -286,6 +288,7 @@
 				A20000000000000000000003 /* Theme.swift */,
 				B20000000000000000000011 /* ThumbnailCache.swift */,
 				A20000000000000000000023 /* PecsImage.swift */,
+				C24857EE3F779695BE782EE5 /* PecsCard.swift */,
 				A20000000000000000000024 /* BoardChrome.swift */,
 				A20000000000000000000027 /* GridCoord.swift */,
 				C2ED94DFC55BD121B6A844F2 /* WordClass.swift */,
@@ -554,6 +557,7 @@
 				A10000000000000000000003 /* Theme.swift in Sources */,
 				B10000000000000000000011 /* ThumbnailCache.swift in Sources */,
 				A10000000000000000000023 /* PecsImage.swift in Sources */,
+				C14857EE3F779695BE782EE5 /* PecsCard.swift in Sources */,
 				A10000000000000000000024 /* BoardChrome.swift in Sources */,
 				A10000000000000000000027 /* GridCoord.swift in Sources */,
 				C1ED94DFC55BD121B6A844F2 /* WordClass.swift in Sources */,
