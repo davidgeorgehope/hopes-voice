@@ -12,8 +12,17 @@ final class ButtonDisplayUITests: XCTestCase {
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Buttons"].waitForExistence(timeout: 20), "the Buttons section should open at the top of Settings")
-        let pictureOnly = app.descendants(matching: .any)["settingsButtonContent-pictureOnly"]
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Settings should open")
+        XCTAssertTrue(app.descendants(matching: .any)["settingsKidKeyboard"].waitForExistence(timeout: 8), "Kid mode is at the top of Settings")
+        var pictureOnly = app.descendants(matching: .any)["settingsButtonContent-pictureOnly"]
+        if !pictureOnly.waitForExistence(timeout: 2) {
+            for _ in 0..<14 {
+                app.swipeUp()
+                pictureOnly = app.descendants(matching: .any)["settingsButtonContent-pictureOnly"]
+                if pictureOnly.exists || app.staticTexts["Buttons"].exists { break }
+            }
+        }
+        pictureOnly = app.descendants(matching: .any)["settingsButtonContent-pictureOnly"]
         if !pictureOnly.waitForExistence(timeout: 3) {
             // Fallback: the sample's spoken name is the mode title.
             let byName = app.buttons["Picture only"]
@@ -26,9 +35,8 @@ final class ButtonDisplayUITests: XCTestCase {
             return
         }
         if !pictureOnly.isHittable {
-            let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
             for _ in 0..<8 {
-                form.swipeUp()
+                app.swipeUp()
                 if pictureOnly.isHittable { break }
             }
         }

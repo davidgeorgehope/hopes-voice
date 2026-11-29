@@ -316,6 +316,7 @@ final class CaregiverMode {
         })
         if testLaunch {
             clearPIN()
+            defaults.set(0, forKey: Self.failedAttemptsKey)
             // Restore today's defaults first so one test cannot leak switches into the next.
             kidShowsKeyboard = true
             kidShowsPhrases = true
@@ -363,6 +364,11 @@ final class CaregiverMode {
         }
         if arguments.contains("-KidMode") {
             lock()
+        }
+        // After KidMode lock, which would otherwise clear the challenge.
+        if arguments.contains("-OpenPINPad") {
+            pinChallenge = .unlock
+            pendingEnterEdit = true
         }
     }
 
