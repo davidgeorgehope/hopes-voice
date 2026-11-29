@@ -36,6 +36,12 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     private(set) var lastSpeakAudioURLs: [URL] = []
     /// On-device voice used when spoken text differs from the cached MP3, or when there is no MP3.
     var voiceSettings: BoardImportVoice = .default
+    /// 0...1 level for the current message. Never above the hearing cap. Default 1, same as today.
+    private var _playbackVolume: Float = 1
+    var playbackVolume: Float {
+        get { stateLock.withLock { _playbackVolume } }
+        set { stateLock.withLock { _playbackVolume = MessageVolumeLevel.clamped(newValue) } }
+    }
     /// Lives for the whole app, so a synthesizer still talking never calls back into a freed player.
     private static let utteranceWaits = UtteranceWaits()
 
@@ -190,7 +196,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
                     player.prepareToPlay()
                     guard playbackToken == token else { return } // a newer tap or Stop replaced this one
                     audioPlayer = player
-                    player.play()
+                    startPlayer(player)
                     if playbackToken != token { player.stop() }
                     SpeakTrace.log("speak cached mp3 slug=\(slug) audio=\(local.path)")
                 } catch {
@@ -204,6 +210,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         if let remote = api.absoluteURL(for: card.audioURL) {
             let item = AVPlayerItem(url: remote)
             let player = AVPlayer(playerItem: item)
+            player.volume = MessageVolumeLevel.clamped(playbackVolume)
             player.play()
             streamPlayer = player
             SpeakTrace.log("speak remote stream slug=\(card.slug) url=\(remote.absoluteString)")
@@ -225,7 +232,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
                 player.delegate = self
                 player.prepareToPlay()
                 let duration = player.duration
-                player.play()
+                startPlayer(player)
                 audioPlayer = player
                 SpeakTrace.log("speak-strip cached mp3 slug=\(card.slug) audio=\(local.path)")
                 let wait = duration > 0.05 ? duration : 0.3
@@ -250,6 +257,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
             ) { _ in done.flag = true }
             endObserver = observer
             streamPlayer = player
+            player.volume = MessageVolumeLevel.clamped(playbackVolume)
             player.play()
             let deadline = Date().addingTimeInterval(6)
             while !done.flag && Date() < deadline && playbackToken == token {
@@ -274,7 +282,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
                 player.prepareToPlay()
                 guard playbackToken == token else { return }
                 audioPlayer = player
-                player.play()
+                startPlayer(player)
                 if playbackToken != token { player.stop() }
                 SpeakTrace.log("speak \(label) slug=\(slug) audio=\(url.path)")
             } catch {
@@ -290,7 +298,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
             player.delegate = self
             player.prepareToPlay()
             let duration = player.duration
-            player.play()
+            startPlayer(player)
             audioPlayer = player
             SpeakTrace.log("speak-strip \(label) slug=\(slug) audio=\(url.path)")
             let wait = duration > 0.05 ? duration : 0.3
@@ -306,7 +314,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             // The utterance is made and spoken on the audio queue, like every other utterance.
             audioQueue.async { [synthesizer, audioQueue] in
-                let utterance = Self.makeUtterance(text, settings: settings)
+                let utterance = Self.makeUtterance(text, settings: settings, volume: self.playbackVolume)
                 waits.wait(for: utterance, done: done)
                 synthesizer.speak(utterance)
                 audioQueue.asyncAfter(deadline: .now() + 4.0 + Double(text.count) * 0.2) {
@@ -318,18 +326,25 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
 
     private func speakFallback(_ word: String) {
         let settings = voiceSettings
+        let volume = playbackVolume
         audioQueue.async { [synthesizer] in
-            synthesizer.speak(Self.makeUtterance(word, settings: settings))
+            synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
         }
     }
 
-    static func makeUtterance(_ word: String, settings: BoardImportVoice) -> AVSpeechUtterance {
+    static func makeUtterance(_ word: String, settings: BoardImportVoice, volume: Float = 1) -> AVSpeechUtterance {
         let utterance = AVSpeechUtterance(string: word)
         utterance.voice = AVSpeechSynthesisVoice(identifier: settings.voiceId) ?? AVSpeechSynthesisVoice(language: "en-US")
         let rate = max(0.1, min(settings.rate, 2.0))
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (0.92 * Float(rate))
         utterance.pitchMultiplier = Float(max(0.5, min(settings.pitch, 2.0))) * 1.05
+        utterance.volume = MessageVolumeLevel.clamped(volume)
         return utterance
+    }
+
+    private func startPlayer(_ player: AVAudioPlayer) {
+        player.volume = MessageVolumeLevel.clamped(playbackVolume)
+        player.play()
     }
 
     /// Set up the audio session off the main thread. Called at launch, and again by any tap that
