@@ -126,7 +126,11 @@ struct ContentView: View {
     }
 
     private var rootStack: some View {
-        boardChrome
+        // AnyView cuts this giant SwiftUI type off from boardChrome's type. Together they
+        // overflowed the main-thread stack on a real iPhone while decoding type metadata
+        // (EXC_BAD_ACCESS / KERN_PROTECTION_FAILURE at first layout). Simulator stacks are
+        // large enough that the same build often did not crash there.
+        AnyView(boardChrome)
         .alert("Hide this card?", isPresented: hideAlertPresented, presenting: pendingHide) { card in
             Button("Hide", role: .destructive) {
                 store.hideAfterConfirm(card.slug)
@@ -292,7 +296,7 @@ struct ContentView: View {
     }
 
     private var boardChrome: some View {
-        contentStack
+        AnyView(contentStack)
         .background((Color(hex: store.settings.backgroundHex) ?? Theme.board).ignoresSafeArea())
         .sheet(isPresented: $showingSettings) {
             BoardSettingsSheet(
