@@ -48,6 +48,9 @@ final class VocabularyBackupTests: XCTestCase {
         settings.colorScheme = "custom"
         cache.saveProfileSettings(settings, for: .child2)
         cache.saveRecents(["juice", "car"], for: .child1)
+        cache.saveMessageHistory([
+            MessageHistoryItem(parts: [.init(slug: "juice", text: "juice"), .init(slug: "car", text: "car")])
+        ], for: .child1)
         defaults.set(5, forKey: GridLayout.rowsKey(for: .child1))
         defaults.set(7, forKey: GridLayout.columnsKey(for: .child1))
         return (cache, defaults)
@@ -68,6 +71,7 @@ final class VocabularyBackupTests: XCTestCase {
         XCTAssertEqual(store.speakText(for: Card(word: "juice", slug: "juice", imageURL: "", audioURL: "")), "I want juice please")
         XCTAssertEqual(store.styleOverlays["juice"]?.backgroundHex, "#93C47D")
         XCTAssertEqual(store.recentSlugs, ["juice", "car"])
+        XCTAssertEqual(store.messageHistory.first?.displayText, "juice car")
         XCTAssertEqual(cache.loadLabelOverlays(for: .child2), ["dog": "puppy"])
         XCTAssertEqual(cache.loadProfileSettings(for: .child2).colorScheme, "custom")
         XCTAssertTrue(cache.isLocalImage("grandma"))

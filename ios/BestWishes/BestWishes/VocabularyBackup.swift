@@ -50,6 +50,8 @@ nonisolated struct VocabularyBackup: Codable, Equatable, Sendable {
         var gridRows: Int?
         var gridColumns: Int?
         var recents: [String]
+        /// Spoken messages. Missing on backups made before history existed.
+        var history: [MessageHistoryItem]? = nil
     }
 }
 
@@ -93,7 +95,8 @@ enum VocabularyBackupIO {
                 messageBar: cache.loadMessageBarSettings(for: profile),
                 gridRows: defaults.object(forKey: GridLayout.rowsKey(for: profile)) as? Int,
                 gridColumns: defaults.object(forKey: GridLayout.columnsKey(for: profile)) as? Int,
-                recents: cache.loadRecents(for: profile)
+                recents: cache.loadRecents(for: profile),
+                history: cache.loadMessageHistory(for: profile)
             )
         }
         return backup
@@ -160,6 +163,9 @@ enum VocabularyBackupIO {
                 cache.saveProfileSettings(saved.settings, for: profile)
                 cache.saveMessageBarSettings(saved.messageBar, for: profile)
                 cache.saveRecents(saved.recents, for: profile)
+                if let history = saved.history {
+                    cache.saveMessageHistory(history, for: profile)
+                }
                 if let rows = saved.gridRows { defaults.set(rows, forKey: GridLayout.rowsKey(for: profile)) }
                 if let cols = saved.gridColumns { defaults.set(cols, forKey: GridLayout.columnsKey(for: profile)) }
             }

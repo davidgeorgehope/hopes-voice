@@ -10,6 +10,33 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
     var overlays = Overlays()
     /// Cache slug → sha256 of the caregiver photo (PNG bytes).
     var images: [String: String] = [:]
+    /// Spoken messages, only when this profile has turned on history sync. Nil means
+    /// this side is not sending or replacing history.
+    var history: [MessageHistoryItem]? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case format, board, overlays, images, history
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        format = try c.decodeIfPresent(String.self, forKey: .format) ?? SyncDoc.format
+        board = try c.decodeIfPresent(JSONValue.self, forKey: .board)
+        overlays = try c.decodeIfPresent(Overlays.self, forKey: .overlays) ?? Overlays()
+        images = try c.decodeIfPresent([String: String].self, forKey: .images) ?? [:]
+        history = try c.decodeIfPresent([MessageHistoryItem].self, forKey: .history)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(format, forKey: .format)
+        try c.encode(board, forKey: .board)
+        try c.encode(overlays, forKey: .overlays)
+        try c.encode(images, forKey: .images)
+        try c.encodeIfPresent(history, forKey: .history)
+    }
 
     struct Overlays: Codable, Equatable, Sendable {
         var hidden: [String] = []
@@ -48,6 +75,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
     static func == (lhs: SyncDoc, rhs: SyncDoc) -> Bool {
         lhs.overlays == rhs.overlays && lhs.images == rhs.images
             && lhs.board.map(normalised) == rhs.board.map(normalised)
+            && lhs.history == rhs.history
     }
 
     /// Integer-valued doubles equal ints, so a round trip through the server never looks like an edit.
@@ -93,6 +121,7 @@ nonisolated struct SyncDoc: Codable, Equatable, Sendable {
             if !merged.isEmpty { positions[key] = merged }
         }
         out.overlays.positions = positions
+        out.history = MessageHistory.merge(base: base.history, local: local.history, remote: remote.history)
         return out
     }
 
