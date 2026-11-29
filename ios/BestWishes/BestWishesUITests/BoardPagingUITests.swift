@@ -56,7 +56,7 @@ final class BoardPagingUITests: XCTestCase {
         let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         var found = app.descendants(matching: .any)["settingsPageButtons"]
         if !found.waitForExistence(timeout: 6) {
-            for _ in 0..<8 {
+            for _ in 0..<16 {
                 form.swipeUp()
                 if app.descendants(matching: .any)["settingsPageButtons"].exists { break }
             }

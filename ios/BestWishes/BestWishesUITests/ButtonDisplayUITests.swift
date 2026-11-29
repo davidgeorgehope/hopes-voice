@@ -16,7 +16,7 @@ final class ButtonDisplayUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["settingsKidKeyboard"].waitForExistence(timeout: 8), "Kid mode is at the top of Settings")
         var pictureOnly = app.descendants(matching: .any)["settingsButtonContent-pictureOnly"]
         if !pictureOnly.waitForExistence(timeout: 2) {
-            for _ in 0..<14 {
+            for _ in 0..<20 {
                 app.swipeUp()
                 pictureOnly = app.descendants(matching: .any)["settingsButtonContent-pictureOnly"]
                 if pictureOnly.exists || app.staticTexts["Buttons"].exists { break }

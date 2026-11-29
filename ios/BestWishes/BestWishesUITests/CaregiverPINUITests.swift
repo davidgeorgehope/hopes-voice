@@ -13,7 +13,8 @@ final class CaregiverPINUITests: XCTestCase {
         app.launch()
 
         let keyboardSwitch = app.descendants(matching: .any)["settingsKidKeyboard"]
-        XCTAssertTrue(keyboardSwitch.waitForExistence(timeout: 20), "the Kid mode section should be at the top of Settings")
+        XCTAssertTrue(keyboardSwitch.waitForExistence(timeout: 20), "the Kid mode section should be near the top of Settings")
+        let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         for ident in [
             "settingsKidKeyboard",
             "settingsKidPhrases",
@@ -21,12 +22,29 @@ final class CaregiverPINUITests: XCTestCase {
             "settingsKidHome",
             "settingsKidSettingsAccess",
         ] {
+            var control = app.descendants(matching: .any)[ident]
+            if !control.exists || !control.isHittable {
+                for _ in 0..<8 {
+                    form.swipeUp()
+                    control = app.descendants(matching: .any)[ident]
+                    if control.exists, control.isHittable { break }
+                }
+            }
             XCTAssertTrue(
-                app.descendants(matching: .any)[ident].exists,
+                control.exists,
                 "\(ident) should be one of the five big switches"
             )
         }
-        XCTAssertTrue(app.buttons["settingsAddPIN"].exists, "Add a PIN should be offered when none is set")
+        // Help at the top of Settings can leave Add a PIN just below the fold.
+        var addPIN = app.buttons["settingsAddPIN"]
+        if !addPIN.exists || !addPIN.isHittable {
+            for _ in 0..<10 {
+                form.swipeUp()
+                addPIN = app.buttons["settingsAddPIN"]
+                if addPIN.exists, addPIN.isHittable { break }
+            }
+        }
+        XCTAssertTrue(addPIN.waitForExistence(timeout: 5), "Add a PIN should be offered when none is set")
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "caregiver-kid-mode-settings"

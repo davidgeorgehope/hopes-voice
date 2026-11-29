@@ -30,11 +30,11 @@ final class BackupUITests: XCTestCase {
         let save = app.buttons["settingsBackupSave"]
         let list = app.collectionViews.firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 15), "settings did not open")
-        for _ in 0..<8 where !save.isHittable { list.swipeUp() }
+        for _ in 0..<20 where !save.waitForExistence(timeout: 0.4) || !save.isHittable { list.swipeUp() }
         XCTAssertTrue(save.isHittable)
         // Rows below the fold aren't built until they scroll into view.
         let restore = app.buttons["settingsBackupRestore"]
-        for _ in 0..<3 where !restore.isHittable { list.swipeUp() }
+        for _ in 0..<8 where !restore.waitForExistence(timeout: 0.4) || !restore.isHittable { list.swipeUp() }
         XCTAssertTrue(restore.isHittable)
         keep(app, "settings-backup")
     }
