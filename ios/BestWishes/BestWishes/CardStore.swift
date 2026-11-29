@@ -59,6 +59,8 @@ final class CardStore {
     }
     var imageRevision: [String: Int] = [:]
     var strip = SentenceStrip()
+    /// Soft / Normal / Loud for the next spoken message. Resets to Normal after Speak.
+    var pendingMessageVolume: MessageVolumeLevel = .normal
     /// See `homeLayout`.
     var storedHomeLayout: HomeLayout = .myBoard
     private var makingPendingPictures = false
@@ -520,7 +522,9 @@ final class CardStore {
         strip.append(card, text: text)
         if messageBar.speakOnTap {
             lastSpokenSlug = card.slug
-            player.speak(card: card, spokenText: text ?? speakText(for: card), cache: cache, api: api)
+            speakWithPendingVolume {
+                player.speak(card: card, spokenText: text ?? speakText(for: card), cache: cache, api: api)
+            }
         }
         recordSpoken(slugs: [card.slug])
     }
@@ -540,7 +544,9 @@ final class CardStore {
         let text = form == base ? nil : form
         strip.setText(text, forChip: chipID)
         if messageBar.speakOnTap {
-            player.speak(card: chip.card, spokenText: text ?? speakText(for: chip.card), cache: cache, api: api)
+            speakWithPendingVolume {
+                player.speak(card: chip.card, spokenText: text ?? speakText(for: chip.card), cache: cache, api: api)
+            }
         }
     }
 
@@ -580,7 +586,9 @@ final class CardStore {
 
     /// Speak a form without adding it (Preview in the forms popup).
     func previewForm(_ card: Card, form: String) {
-        player.speak(card: card, spokenText: form, cache: cache, api: api)
+        speakWithPendingVolume {
+            player.speak(card: card, spokenText: form, cache: cache, api: api)
+        }
     }
 
     func setPreviewWordForms(_ on: Bool) {
@@ -640,7 +648,9 @@ final class CardStore {
     /// Phrases page: say a saved sentence right away.
     func speakPhrase(_ phrase: String) {
         onInteraction?()
-        player.speakText(phrase)
+        speakWithPendingVolume {
+            player.speakText(phrase)
+        }
         recordSpokenMessage(parts: [MessageHistoryItem.Part(slug: Self.phraseSlugPrefix + phrase.lowercased(), text: phrase)])
     }
 
@@ -685,7 +695,9 @@ final class CardStore {
             return
         }
         addTypedToMessageBar(text)
-        player.speakText(trimmed)
+        speakWithPendingVolume {
+            player.speakText(trimmed)
+        }
     }
 
     /// Quiet cue while typing (letter, word, sentence, or punctuation name).
@@ -693,11 +705,22 @@ final class CardStore {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         onInteraction?()
-        player.speakText(trimmed)
+        speakWithPendingVolume(consume: false) {
+            player.speakText(trimmed)
+        }
     }
 
     func stopSpeaking() {
         player.stop()
+    }
+
+    /// Apply Soft / Normal / Loud to the next playback. Resets to Normal afterwards unless `consume` is false.
+    private func speakWithPendingVolume(consume: Bool = true, _ work: () -> Void) {
+        player.playbackVolume = settings.showsMessageVolume ? pendingMessageVolume.output : 1
+        work()
+        if consume, settings.showsMessageVolume {
+            pendingMessageVolume = .normal
+        }
     }
 
     /// "Add to bar": each typed word becomes its own message-bar chip.
@@ -959,7 +982,9 @@ final class CardStore {
     func preview(_ card: Card) {
 
         lastSpokenSlug = card.slug
-        player.speak(card: card, spokenText: speakText(for: card), cache: cache, api: api)
+        speakWithPendingVolume {
+            player.speak(card: card, spokenText: speakText(for: card), cache: cache, api: api)
+        }
         Task { await cache.ensureAssets(for: card, api: api) }
     }
 
@@ -968,7 +993,9 @@ final class CardStore {
         guard !strip.isEmpty else { return }
         lastSpokenSlug = strip.cards.first?.slug
         let texts = strip.chips.map { $0.text ?? speakText(for: $0.card) }
-        player.speakSequence(strip.cards, spokenTexts: texts, cache: cache, api: api)
+        speakWithPendingVolume {
+            player.speakSequence(strip.cards, spokenTexts: texts, cache: cache, api: api)
+        }
         recordSpoken(slugs: strip.cards.map(\.slug).filter { !Self.isTextChip($0) })
         recordSpokenMessage(from: strip.chips)
         if messageBar.clearAfterSpeak {
@@ -1311,7 +1338,9 @@ final class CardStore {
         if speak, !strip.isEmpty {
             lastSpokenSlug = strip.cards.first?.slug
             let texts = strip.chips.map { $0.text ?? speakText(for: $0.card) }
-            player.speakSequence(strip.cards, spokenTexts: texts, cache: cache, api: api)
+            speakWithPendingVolume {
+                player.speakSequence(strip.cards, spokenTexts: texts, cache: cache, api: api)
+            }
             recordSpoken(slugs: strip.cards.map(\.slug).filter { !Self.isTextChip($0) })
             recordSpokenMessage(from: strip.chips)
         }

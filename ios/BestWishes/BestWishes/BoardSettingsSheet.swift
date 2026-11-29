@@ -213,6 +213,10 @@ struct BoardSettingsSheet: View {
         Binding(get: { draft.usesBigKeyboardKeys }, set: { draft.bigKeyboardKeys = $0 })
     }
 
+    private var messageVolumeBinding: Binding<Bool> {
+        Binding(get: { draft.showsMessageVolume }, set: { draft.showMessageVolume = $0 })
+    }
+
     private var previewFormsBinding: Binding<Bool> {
         Binding(
             get: { draft.previewsWordForms },
@@ -601,6 +605,13 @@ struct BoardSettingsSheet: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Text("Enhanced and Premium voices sound most natural. Add more in Settings › Accessibility › Spoken Content › Voices.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Section("Softer or louder") {
+                    Toggle("Show Soft, Normal, and Loud", isOn: messageVolumeBinding)
+                        .accessibilityIdentifier("settingsMessageVolume")
+                    Text("They appear next to Speak. The level is for the next message, then goes back to Normal. Loud is capped so it stays safe for hearing.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

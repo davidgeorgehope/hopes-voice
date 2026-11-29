@@ -78,6 +78,8 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var speakTypedPunctuation: Bool? = nil
     /// Larger keyboard letter tiles. Nil means on, matching today's keyboard.
     var bigKeyboardKeys: Bool? = nil
+    /// Soft / Normal / Loud next to Speak, for the next message only. Nil means off.
+    var showMessageVolume: Bool? = nil
 
     static let ignoreRepeatChoices: [Double] = [0, 0.5, 1, 1.5, 2]
     static let holdToSelectChoices: [Double] = [0, 0.2, 0.5, 1, 2, 3]
@@ -122,6 +124,7 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var speaksTypedSentences: Bool { speakTypedSentences ?? true }
     var speaksTypedPunctuation: Bool { speakTypedPunctuation ?? false }
     var usesBigKeyboardKeys: Bool { bigKeyboardKeys ?? true }
+    var showsMessageVolume: Bool { showMessageVolume ?? false }
     var typingSpeak: TypingSpeak.Settings {
         TypingSpeak.Settings(
             letters: speaksTypedLetters,

@@ -457,6 +457,10 @@ struct ContentView: View {
                 .background(Theme.slate)
                 .accessibilityIdentifier("showMoreWords")
             }
+            if store.settings.showsMessageVolume {
+                MessageVolumePicker(level: $store.pendingMessageVolume, isCompact: chrome.isCompact)
+                    .padding(.horizontal, chrome.stripPadding)
+            }
             sentenceStrip
             if !store.coreCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
                 coreRow
@@ -2538,6 +2542,7 @@ struct ContentView: View {
         if let on = hookFlag("-SpeakSentences") { store.settings.speakTypedSentences = on }
         if let on = hookFlag("-SpeakPunctuation") { store.settings.speakTypedPunctuation = on }
         if let on = hookFlag("-BigKeys") { store.settings.bigKeyboardKeys = on }
+        if let on = hookFlag("-MessageVolume") { store.settings.showMessageVolume = on }
         if args.contains("-OpenHistory") { showingHistory = true }
         if args.contains("-OpenProfiles") { showingProfiles = true }
         if args.contains("-AddProfile") { _ = profiles.addProfile() }
