@@ -929,27 +929,10 @@ struct ContentView: View {
     private var coreRow: some View {
         HStack(spacing: chrome.coreSpacing) {
             ForEach(store.coreCards) { card in
-                Button {
-                    // Ignore repeated taps covers the core row too.
+                coreOrRecentCell(card, id: "core:\(card.slug)", identifier: "coreWord-\(card.slug)") {
                     guard store.acceptTouch() else { return }
                     store.tapCore(card)
-                } label: {
-                    CoreWordCell(
-                        card: card,
-                        image: store.image(for: card),
-                        backgroundColor: Color(hex: store.style(forCard: card.slug).backgroundHex),
-                        fillHex: store.style(forCard: card.slug).backgroundHex,
-                        remoteURL: store.remoteImageURL(for: card),
-                        revision: store.imageRevision[card.slug, default: 0],
-                        highlighted: store.lastSpokenSlug == card.slug
-                    )
-                    .frame(width: chrome.coreCellWidth)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(card.word)
-                .accessibilityHint("Adds this word to the sentence")
-                .accessibilityIdentifier("coreWord-\(card.slug)")
             }
         }
         .padding(.horizontal, chrome.corePadding)
@@ -959,6 +942,7 @@ struct ContentView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Core words")
         .accessibilityIdentifier("coreRow")
+        .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
     }
 
     /// Sticky Recents. Hidden when empty. Same cream/ink/slate cells as cores.
@@ -968,26 +952,14 @@ struct ContentView: View {
         // always fits the screen and never scrolls.
         HStack(spacing: chrome.coreSpacing) {
             ForEach(store.recentCards) { card in
-                Button {
+                coreOrRecentCell(
+                    card,
+                    id: "recent:\(card.slug)",
+                    identifier: "recentWord-\(card.slug)",
+                    label: store.displayLabel(for: card)
+                ) {
                     store.tapRecent(card)
-                } label: {
-                    CoreWordCell(
-                        card: card,
-                        label: store.displayLabel(for: card),
-                        image: store.image(for: card),
-                        backgroundColor: Color(hex: store.style(forCard: card.slug).backgroundHex),
-                        fillHex: store.style(forCard: card.slug).backgroundHex,
-                        remoteURL: store.remoteImageURL(for: card),
-                        revision: store.imageRevision[card.slug, default: 0],
-                        highlighted: store.lastSpokenSlug == card.slug
-                    )
-                    .frame(width: chrome.coreCellWidth)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(store.displayLabel(for: card))
-                .accessibilityHint("Adds this word to the sentence")
-                .accessibilityIdentifier("recentWord-\(card.slug)")
             }
             Spacer(minLength: 0)
         }
@@ -999,6 +971,7 @@ struct ContentView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Recents")
         .accessibilityIdentifier("recentsRow")
+        .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
     }
 
     private var board: some View {
@@ -1017,6 +990,7 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, chrome.gridPadding)
                     .padding(.vertical, chrome.gridPadding + chrome.highlightStroke)
+                    .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
                 }
             } else if store.hasImportedBoard {
                 // Imported boards fill the remaining space with equal cells so a
@@ -1102,6 +1076,7 @@ struct ContentView: View {
             .contentMargins(.bottom, 0, for: .scrollContent)
             .frame(width: geo.size.width, height: pageHeight)
             .clipped()
+            .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
         }
     }
 
@@ -1212,6 +1187,7 @@ struct ContentView: View {
             .contentMargins(.bottom, 0, for: .scrollContent)
             .frame(width: geo.size.width, height: pageHeight)
             .clipped()
+            .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: handleTouchSelect, onExtra: handleTouchExtra)
         }
     }
 
@@ -1317,14 +1293,16 @@ struct ContentView: View {
                                 )
                                 .id(chip.id)
                                 .accessibilityIdentifier("stripChip-\(store.strip.chips.firstIndex(of: chip) ?? 0)")
-                                // Hold a word on the bar to change its form: dog → dogs, go → went.
-                                .onLongPressGesture(minimumDuration: 0.45) { showChipForms(chip) }
+                                // Hold or double-tap a word on the bar to change its form.
+                                .touchSelectTarget("chip:\(chip.id.uuidString)")
+                                .optionalLongPress(enabled: touchLogic.extra == .hold) { showChipForms(chip) }
                                 .accessibilityAction(named: "Word forms") { showChipForms(chip) }
                             }
                         }
                     }
                     .padding(.horizontal, 8)
                     .frame(minHeight: chrome.stripHeight)
+                    .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: { _ in }, onExtra: handleTouchExtra)
                 }
                 .onChange(of: store.strip.chips.count) {
                     if let last = store.strip.chips.last {
@@ -1430,10 +1408,14 @@ struct ContentView: View {
                                 }
                             }
                             .id(chip.id)
+                            .touchSelectTarget("chip:\(chip.id.uuidString)")
+                            .optionalLongPress(enabled: touchLogic.extra == .hold) { showChipForms(chip) }
+                            .accessibilityAction(named: "Word forms") { showChipForms(chip) }
                         }
                     }
                 }
                 .padding(.horizontal, 8)
+                .touchSelectSurface(logic: touchLogic, enabled: !mode.isEditing, onSelect: { _ in }, onExtra: handleTouchExtra)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -1592,9 +1574,10 @@ struct ContentView: View {
                 )
             }
             .opacity(dimmed ? 0.45 : 1)
-            .onLongPressGesture(minimumDuration: 0.45) { showForms(card) }
+            .touchSelectTarget(item.id)
+            .optionalLongPress(enabled: mode.isEditing || !store.settings.usesCustomTouch) { showForms(card) }
             .overlay(alignment: .topTrailing) { if dimmed { hiddenBadge } }
-            .onTapGesture { handleBoardTap(item, at: coord) }
+            .optionalTap(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleBoardTap(item, at: coord) }
             .modifier(BoardReorderSupport(
                 itemID: item.id,
                 enabled: mode.showsEditChrome,
@@ -1623,8 +1606,9 @@ struct ContentView: View {
                 )
             }
             .opacity(dimmed ? 0.45 : 1)
+            .touchSelectTarget(item.id)
             .overlay(alignment: .topTrailing) { if dimmed { hiddenBadge } }
-            .onTapGesture { handleBoardTap(item, at: coord) }
+            .optionalTap(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleBoardTap(item, at: coord) }
             .modifier(BoardReorderSupport(
                 itemID: item.id,
                 enabled: mode.showsEditChrome,
@@ -1746,6 +1730,98 @@ struct ContentView: View {
         editorDraft = store.draftForNewButton(at: coord)
         if !mode.isEditing {
             mode.enterEdit()
+        }
+    }
+
+    private var touchLogic: TouchSelectLogic { TouchSelectLogic(settings: store.settings) }
+
+    @ViewBuilder
+    private func coreOrRecentCell(
+        _ card: Card,
+        id: String,
+        identifier: String,
+        label: String? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        let cell = CoreWordCell(
+            card: card,
+            label: label,
+            image: store.image(for: card),
+            backgroundColor: Color(hex: store.style(forCard: card.slug).backgroundHex),
+            fillHex: store.style(forCard: card.slug).backgroundHex,
+            remoteURL: store.remoteImageURL(for: card),
+            revision: store.imageRevision[card.slug, default: 0],
+            highlighted: store.lastSpokenSlug == card.slug
+        )
+        .frame(width: chrome.coreCellWidth)
+        .touchSelectTarget(id)
+        if store.settings.usesCustomTouch, !mode.isEditing {
+            cell
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(label ?? card.word)
+                .accessibilityHint("Adds this word to the sentence")
+                .accessibilityIdentifier(identifier)
+                .accessibilityAction { action() }
+                .accessibilityAction(named: "Word forms") { showForms(card) }
+        } else {
+            Button(action: action) { cell }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(label ?? card.word)
+                .accessibilityHint("Adds this word to the sentence")
+                .accessibilityIdentifier(identifier)
+                .optionalLongPress(enabled: true) { showForms(card) }
+                .accessibilityAction(named: "Word forms") { showForms(card) }
+        }
+    }
+
+    private func handleTouchSelect(_ id: String) {
+        if id.hasPrefix("core:") {
+            let slug = String(id.dropFirst(5))
+            if let card = store.coreCards.first(where: { $0.slug == slug }) {
+                guard store.acceptTouch() else { return }
+                store.tapCore(card)
+            }
+            return
+        }
+        if id.hasPrefix("recent:") {
+            let slug = String(id.dropFirst(7))
+            if let card = store.recentCards.first(where: { $0.slug == slug }) {
+                store.tapRecent(card)
+            }
+            return
+        }
+        if id.hasPrefix("chip:") { return }
+        if let item = store.currentItems.first(where: { $0.id == id })
+            ?? store.filteredCurrentItems.first(where: { $0.id == id }) {
+            handleBoardTap(item, at: nil)
+        }
+    }
+
+    private func handleTouchExtra(_ id: String) {
+        if id.hasPrefix("chip:") {
+            let raw = String(id.dropFirst(5))
+            if let chip = store.strip.chips.first(where: { $0.id.uuidString == raw }) {
+                showChipForms(chip)
+            }
+            return
+        }
+        let slug: String
+        if id.hasPrefix("core:") {
+            slug = String(id.dropFirst(5))
+        } else if id.hasPrefix("recent:") {
+            slug = String(id.dropFirst(7))
+        } else if case .word(let card)? = (store.currentItems.first(where: { $0.id == id })
+            ?? store.filteredCurrentItems.first(where: { $0.id == id })) {
+            showForms(card)
+            return
+        } else {
+            slug = id
+        }
+        if let card = store.coreCards.first(where: { $0.slug == slug })
+            ?? store.recentCards.first(where: { $0.slug == slug })
+            ?? store.cards.first(where: { $0.slug == slug }) {
+            showForms(card)
         }
     }
 
