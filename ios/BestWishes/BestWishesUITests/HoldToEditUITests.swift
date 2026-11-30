@@ -2,6 +2,8 @@ import XCTest
 
 /// Regression tests for issue #28: holding the toolbar Edit lock must switch to Edit mode
 /// as soon as the hold completes, with no navigation (such as tapping Home) in between.
+/// Issue #122: the lock reads "Hold to edit", counts down 3-2-1, explains itself after a quick
+/// tap, and an optional PIN can be set from Edit mode.
 final class HoldToEditUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -21,7 +23,7 @@ final class HoldToEditUITests: XCTestCase {
         XCTAssertTrue(lock.waitForExistence(timeout: 10), "kid-mode Edit lock should be visible")
         XCTAssertFalse(app.buttons["doneEditing"].exists)
 
-        lock.press(forDuration: 2.2)
+        lock.press(forDuration: 3.4)
 
         XCTAssertTrue(
             app.buttons["doneEditing"].waitForExistence(timeout: 2),
@@ -45,7 +47,7 @@ final class HoldToEditUITests: XCTestCase {
         XCTAssertTrue(lock.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
         let before = app.screenshot().image
-        lock.press(forDuration: 2.2)
+        lock.press(forDuration: 3.4)
         Thread.sleep(forTimeInterval: 1)
         let after = app.screenshot().image
         for (name, image) in [("before", before), ("after", after)] {
@@ -96,7 +98,7 @@ final class HoldToEditUITests: XCTestCase {
         let app = launchKidMode()
         let lock = app.descendants(matching: .any)["editLock"]
         XCTAssertTrue(lock.waitForExistence(timeout: 10))
-        lock.press(forDuration: 2.2)
+        lock.press(forDuration: 3.4)
         let done = app.buttons["doneEditing"]
         XCTAssertTrue(done.waitForExistence(timeout: 2))
         done.tap()
@@ -108,7 +110,7 @@ final class HoldToEditUITests: XCTestCase {
         for round in 1...2 {
             let lock = app.descendants(matching: .any)["editLock"]
             XCTAssertTrue(lock.waitForExistence(timeout: 10), "round \(round): lock visible")
-            lock.press(forDuration: 2.0)
+            lock.press(forDuration: 3.4)
             let done = app.buttons["doneEditing"]
             XCTAssertTrue(done.waitForExistence(timeout: 2), "round \(round): Done visible after hold")
             done.tap()
@@ -127,7 +129,7 @@ final class HoldToEditUITests: XCTestCase {
 
     func testHoldJustPastThresholdThenQuickLift() {
         let app = launchKidMode(live: true)
-        for (round, duration) in [1.55, 1.7].enumerated() {
+        for (round, duration) in [3.1, 3.25].enumerated() {
             let lock = app.descendants(matching: .any)["editLock"]
             XCTAssertTrue(lock.waitForExistence(timeout: 10), "round \(round)")
             lock.press(forDuration: duration)
@@ -156,5 +158,117 @@ final class HoldToEditUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         app.buttons["doneEditing"].tap()
+    }
+
+    // MARK: Issue #122
+
+    func testKidModeLockReadsHoldToEdit() {
+        let app = launchKidMode()
+        let lock = app.descendants(matching: .any)["editLock"]
+        XCTAssertTrue(lock.waitForExistence(timeout: 10))
+        XCTAssertEqual(lock.label, "Hold to edit", "the lock tells a grown-up what to do")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "hold-to-edit-label"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testShortTapShowsHoldForThreeSecondsHint() {
+        let app = launchKidMode(live: true)
+        let lock = app.descendants(matching: .any)["editLock"]
+        XCTAssertTrue(lock.waitForExistence(timeout: 10))
+        lock.tap()
+        let hint = app.descendants(matching: .any)["holdToEditHint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 2), "a quick tap explains how to unlock")
+        XCTAssertTrue(hint.label.contains("Hold for 3 seconds to edit"), "hint was \(hint.label)")
+        XCTAssertFalse(app.buttons["doneEditing"].exists, "a tap never enters Edit")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "hold-to-edit-tap-hint"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(
+            waitForDisappearance(hint, timeout: 6),
+            "the hint goes away on its own"
+        )
+    }
+
+    func testLettingGoBeforeTheCountdownEndsDoesNotUnlock() {
+        let app = launchKidMode()
+        let lock = app.descendants(matching: .any)["editLock"]
+        XCTAssertTrue(lock.waitForExistence(timeout: 10))
+        lock.press(forDuration: 1.6)
+        XCTAssertFalse(app.buttons["doneEditing"].waitForExistence(timeout: 1), "1.6s is not long enough any more")
+        XCTAssertTrue(app.descendants(matching: .any)["holdToEditHint"].waitForExistence(timeout: 2))
+        XCTAssertTrue(lock.exists)
+    }
+
+    func testPINSetInEditModeIsAskedAfterTheNextHold() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-APIBaseURL", "http://127.0.0.1:9"]
+        app.launch()
+
+        let pinButton = app.buttons["editPINButton"]
+        XCTAssertTrue(pinButton.waitForExistence(timeout: 20), "Edit mode offers a PIN option")
+        XCTAssertEqual(pinButton.label, "Caregiver PIN is off")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "edit-mode-pin-option"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        pinButton.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pinPad"].waitForExistence(timeout: 5))
+        enterPIN(app, "2468")
+        enterPIN(app, "2468")
+        XCTAssertTrue(waitForDisappearance(app.descendants(matching: .any)["pinPad"], timeout: 5))
+        XCTAssertTrue(
+            app.buttons["Caregiver PIN is on"].waitForExistence(timeout: 5),
+            "the PIN button shows the PIN is on"
+        )
+
+        app.buttons["lockCaregiver"].tap()
+        let lock = app.descendants(matching: .any)["editLock"]
+        XCTAssertTrue(lock.waitForExistence(timeout: 5))
+        lock.press(forDuration: 3.4)
+        XCTAssertTrue(app.descendants(matching: .any)["pinPad"].waitForExistence(timeout: 5), "the hold asks for the PIN")
+        XCTAssertFalse(app.buttons["doneEditing"].exists)
+        enterPIN(app, "2468")
+        XCTAssertTrue(app.buttons["doneEditing"].waitForExistence(timeout: 5), "the right PIN opens Edit")
+    }
+
+    func testPINCanBeTurnedOffFromEditMode() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ClearImportedBoard", "-SetCaregiverPIN", "1234", "-EditMode", "-APIBaseURL", "http://127.0.0.1:9"]
+        app.launch()
+
+        let pinButton = app.buttons["editPINButton"]
+        XCTAssertTrue(pinButton.waitForExistence(timeout: 20))
+        XCTAssertEqual(pinButton.label, "Caregiver PIN is on")
+        pinButton.tap()
+        let turnOff = app.buttons["Turn off PIN"].firstMatch
+        XCTAssertTrue(turnOff.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Change PIN"].firstMatch.exists)
+        turnOff.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pinPad"].waitForExistence(timeout: 5))
+        enterPIN(app, "1234")
+        XCTAssertTrue(app.buttons["Caregiver PIN is off"].waitForExistence(timeout: 5))
+
+        app.buttons["lockCaregiver"].tap()
+        let lock = app.descendants(matching: .any)["editLock"]
+        XCTAssertTrue(lock.waitForExistence(timeout: 5))
+        lock.press(forDuration: 3.4)
+        XCTAssertTrue(app.buttons["doneEditing"].waitForExistence(timeout: 3), "no PIN means the hold goes straight to Edit")
+    }
+
+    private func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+    }
+
+    private func enterPIN(_ app: XCUIApplication, _ pin: String) {
+        for digit in pin {
+            let key = app.descendants(matching: .any)["pinDigit-\(digit)"].firstMatch
+            XCTAssertTrue(key.waitForExistence(timeout: 3), "PIN key \(digit) should be on the pad")
+            key.tap()
+        }
     }
 }

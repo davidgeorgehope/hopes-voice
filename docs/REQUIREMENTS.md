@@ -14,7 +14,7 @@ The app should work like the familiar AAC apps in layout and interaction — mes
 
 Priority familiar-AAC workflow:
 
-- A visible but low-contrast Edit / lock control in the top toolbar. Unlock is kid-proof (long-press or two-finger hold). Once unlocked, Edit mode is obvious, and there is a clear “+ Add button” action (type or mic).
+- A visible but low-contrast Edit / lock control in the top toolbar. Unlock is kid-proof (a 3-second hold with a visible 3-2-1 countdown, or a two-finger hold). The control reads “Hold to edit”, and a quick tap explains how to unlock. An optional 4-digit caregiver PIN can be turned on from caregiver mode and is asked after the hold. Once unlocked, Edit mode is obvious, and there is a clear “+ Add button” action (type or mic).
 - In Edit, tapping a button opens a button editor: label, spoken text, picture (generate a new symbol or pick a photo on the device), border / background color, and folder link.
 - Tapping an empty grid cell adds a button in that position.
 - A consistent fixed grid: buttons keep their row and column so motor memory stays stable. Grid size is configurable (rows × columns). Default is 4×6 on iPad and a smaller default on iPhone.
