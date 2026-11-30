@@ -4,6 +4,7 @@ Short note for weekly check-ins. Agents should update this when something ships.
 
 ## What shipped
 
+- Per-folder grid size on the default board (issue #1): in Edit, inside a folder, the Columns / Rows steppers say **This folder** and size that folder only. Home and other folders keep the board size, **Use board size** puts the folder back, and folder sizes are saved per profile and survive a relaunch. Imported boards keep the sizes from their file. Covered by `GridLayoutTests` and `FolderGridSizeUITests`.
 - The product is now **Hope's Voice**. The public repo is [davidgeorgehope/hopes-voice](https://github.com/davidgeorgehope/hopes-voice) (the previous repo URL redirects here), MIT-licensed, with the existing SwiftUI iPad app and the FastAPI backend (no secrets, no family data, no screenshots).
 - Home-screen display name and user-facing copy say Hope's Voice. The iOS bundle ID is `com.davidgeorgehope.hopesvoice` (tests: `com.davidgeorgehope.hopesvoice.tests`).
 - Production API host is [hopesvoice.davidgeorgehope.com](https://hopesvoice.davidgeorgehope.com), configured in the app as the single constant `APIClient.productionBaseURL`. Apps never hold an xAI key; the backend generates original PECS pictures and spoken audio through the xAI API (Grok models only).
@@ -39,7 +40,7 @@ Short note for weekly check-ins. Agents should update this when something ships.
 - Android parity for [#122](https://github.com/davidgeorgehope/hopes-voice/issues/122): "Hold to edit" label, 3-2-1 countdown, tap hint, and the PIN button in caregiver mode.
 
 - Performance: the iPad auto-push builds Debug, which is several times slower than Release for Swift. Switching `bestwishes-autopush.sh` to `-configuration Release` would make the family's iPad feel faster still (not changed here, it is outside the repo).
-- Settings follow-ups: a caregiver control to set a size for one folder on the default (non-imported) board; today per-board sizes come from an imported board file.
+- Settings follow-ups: the Edit toolbar is getting crowded on an iPad in portrait (the type-a-word field gets squeezed when a folder has its own size); consider moving grid size into the Settings sheet.
 - Remaining familiar-AAC polish: Folder buttons use a tab silhouette, short folders keep empty rows so cells on the last rows sit at the bottom, and the kid-mode Edit control no longer shows on-screen hint text. See issue #3, and `docs/REQUIREMENTS.md`.
 - Finish recreating the first family's existing setup from the *private* import file (held outside this repo): generate original pictures for the remaining stock-symbol cells (after owner approval of the remaining batch), and close any layout differences found in side-by-side screenshots.
 - Continue Android parity after caregiver editing, spoken-message history, and touch settings (import/export, recorded voices, Fitzgerald colors, voice-add, search, and Play signing) from `docs/ANDROID_PARITY.md`. Play signing is blocked on owner approval of the Play developer fee.

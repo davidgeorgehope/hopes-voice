@@ -165,4 +165,75 @@ final class GridLayoutTests: XCTestCase {
         let reopened = GridLayout(defaults: defaults)
         XCTAssertEqual(reopened.rowCount, GridLayout.defaultRows)
     }
+
+    // MARK: Per-folder size on the default board
+
+    func testFolderUsesBoardSizeUntilGivenItsOwn() {
+        let layout = GridLayout(defaults: defaults)
+        layout.setColumnCount(4)
+        layout.setRowCount(6)
+
+        XCTAssertNil(layout.folderSize(for: "food"))
+        XCTAssertEqual(layout.columnCount(forFolder: "food"), 4)
+        XCTAssertEqual(layout.rowCount(forFolder: "food"), 6)
+        XCTAssertEqual(layout.columnCount(forFolder: nil), 4)
+    }
+
+    func testFolderSizeChangesOnlyThatFolderAndSurvivesRelaunch() {
+        let layout = GridLayout(defaults: defaults)
+        layout.setColumnCount(4)
+        layout.setRowCount(6)
+
+        layout.setFolderColumnCount(2, for: "food")
+
+        XCTAssertEqual(layout.folderSize(for: "food"), FolderGridSize(columns: 2, rows: 6), "first change copies the board rows")
+        XCTAssertEqual(layout.columnCount, 4, "home board keeps its size")
+        XCTAssertEqual(layout.columnCount(forFolder: "drinks"), 4, "other folders keep the board size")
+
+        layout.setFolderRowCount(3, for: "food")
+        let reopened = GridLayout(defaults: defaults)
+        XCTAssertEqual(reopened.folderSize(for: "food"), FolderGridSize(columns: 2, rows: 3))
+        XCTAssertEqual(reopened.columnCount, 4)
+        XCTAssertEqual(reopened.rowCount, 6)
+        XCTAssertNil(reopened.folderSize(for: "drinks"))
+    }
+
+    func testFolderFollowsBoardAgainAfterReset() {
+        let layout = GridLayout(defaults: defaults)
+        layout.setColumnCount(4)
+        layout.setFolderColumnCount(6, for: "food")
+
+        layout.clearFolderSize(for: "food")
+        layout.setColumnCount(5)
+
+        XCTAssertNil(layout.folderSize(for: "food"))
+        XCTAssertEqual(layout.columnCount(forFolder: "food"), 5)
+        XCTAssertNil(defaults.object(forKey: GridLayout.folderSizesKey(for: .child1)), "no stale key once every folder is back on the board size")
+        XCTAssertNil(GridLayout(defaults: defaults).folderSize(for: "food"))
+    }
+
+    func testFolderSizesAreKeptPerProfile() {
+        let layout = GridLayout(defaults: defaults, profile: .child1)
+        layout.setFolderColumnCount(2, for: "food")
+
+        layout.applyProfile(.child2)
+        XCTAssertNil(layout.folderSize(for: "food"), "Child 2 has its own folder sizes")
+        layout.setFolderColumnCount(5, for: "food")
+
+        layout.applyProfile(.child1)
+        XCTAssertEqual(layout.columnCount(forFolder: "food"), 2)
+        XCTAssertEqual(GridLayout(defaults: defaults, profile: .child2).columnCount(forFolder: "food"), 5)
+    }
+
+    func testFolderSizesClampLikeTheBoard() {
+        let layout = GridLayout(defaults: defaults)
+        layout.setFolderColumnCount(99, for: "food")
+        layout.setFolderRowCount(1, for: "food")
+
+        XCTAssertEqual(layout.folderSize(for: "food"), FolderGridSize(columns: GridLayout.defaultCount, rows: GridLayout.defaultRows))
+
+        let stored = try! JSONEncoder().encode(["food": FolderGridSize(columns: 40, rows: -2)])
+        defaults.set(stored, forKey: GridLayout.folderSizesKey(for: .child1))
+        XCTAssertEqual(GridLayout(defaults: defaults).folderSize(for: "food"), FolderGridSize(columns: GridLayout.defaultCount, rows: GridLayout.defaultRows))
+    }
 }

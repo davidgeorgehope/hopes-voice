@@ -22,6 +22,9 @@ final class GridLayout {
 
     private(set) var columnCount: Int
     private(set) var rowCount: Int
+    /// Per-folder sizes on the default board, keyed by folder id. A folder that is not
+    /// listed uses the board's own `columnCount` × `rowCount`.
+    private(set) var folderSizes: [String: FolderGridSize]
     private var profile: KidProfile
     private let defaults: UserDefaults
 
@@ -30,6 +33,7 @@ final class GridLayout {
         self.profile = profile
         self.columnCount = Self.loadColumnCount(defaults: defaults, profile: profile)
         self.rowCount = Self.loadRowCount(defaults: defaults, profile: profile)
+        self.folderSizes = Self.loadFolderSizes(defaults: defaults, profile: profile)
     }
 
     static func columnsKey(for profile: KidProfile) -> String {
@@ -40,7 +44,70 @@ final class GridLayout {
         "bestwishes.gridRows.\(profile.rawValue)"
     }
 
+    static func folderSizesKey(for profile: KidProfile) -> String {
+        "bestwishes.folderGridSizes.\(profile.rawValue)"
+    }
+
     var cellCount: Int { rowCount * columnCount }
+
+    /// The folder's own size, or nil when it uses the board size.
+    func folderSize(for folderId: String?) -> FolderGridSize? {
+        guard let folderId else { return nil }
+        return folderSizes[folderId]
+    }
+
+    /// Columns for the board or one folder (falls back to the board size).
+    func columnCount(forFolder folderId: String?) -> Int {
+        folderSize(for: folderId)?.columns ?? columnCount
+    }
+
+    /// Rows for the board or one folder (falls back to the board size).
+    func rowCount(forFolder folderId: String?) -> Int {
+        folderSize(for: folderId)?.rows ?? rowCount
+    }
+
+    /// Give one folder its own columns. The first change copies the board's rows too.
+    func setFolderColumnCount(_ count: Int, for folderId: String) {
+        var size = folderSizes[folderId] ?? FolderGridSize(columns: columnCount, rows: rowCount)
+        size.columns = Self.clampedColumns(count)
+        storeFolderSize(size, for: folderId)
+    }
+
+    /// Give one folder its own rows. The first change copies the board's columns too.
+    func setFolderRowCount(_ count: Int, for folderId: String) {
+        var size = folderSizes[folderId] ?? FolderGridSize(columns: columnCount, rows: rowCount)
+        size.rows = Self.clampedRows(count)
+        storeFolderSize(size, for: folderId)
+    }
+
+    /// Put a folder back on the board size.
+    func clearFolderSize(for folderId: String) {
+        folderSizes[folderId] = nil
+        saveFolderSizes()
+    }
+
+    private func storeFolderSize(_ size: FolderGridSize, for folderId: String) {
+        folderSizes[folderId] = size
+        saveFolderSizes()
+    }
+
+    private func saveFolderSizes() {
+        let key = Self.folderSizesKey(for: profile)
+        if folderSizes.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else if let data = try? JSONEncoder().encode(folderSizes) {
+            defaults.set(data, forKey: key)
+        }
+    }
+
+    private static func loadFolderSizes(defaults: UserDefaults, profile: KidProfile) -> [String: FolderGridSize] {
+        guard let data = defaults.data(forKey: folderSizesKey(for: profile)),
+              let decoded = try? JSONDecoder().decode([String: FolderGridSize].self, from: data)
+        else { return [:] }
+        return decoded.mapValues {
+            FolderGridSize(columns: clampedColumns($0.columns), rows: clampedRows($0.rows))
+        }
+    }
 
     /// Same path the caregiver 2 / 3 / 4 control uses.
     func setColumnCount(_ count: Int) {
@@ -77,6 +144,7 @@ final class GridLayout {
         self.profile = profile
         columnCount = Self.loadColumnCount(defaults: defaults, profile: profile)
         rowCount = Self.loadRowCount(defaults: defaults, profile: profile)
+        folderSizes = Self.loadFolderSizes(defaults: defaults, profile: profile)
     }
 
     private static func hasSavedColumns(defaults: UserDefaults, profile: KidProfile) -> Bool {
@@ -145,4 +213,10 @@ final class GridLayout {
     static func clampedRows(_ raw: Int) -> Int {
         allowedRowRange.contains(raw) ? raw : defaultRows
     }
+}
+
+/// One folder's own size on the default board.
+struct FolderGridSize: Codable, Equatable {
+    var columns: Int
+    var rows: Int
 }
