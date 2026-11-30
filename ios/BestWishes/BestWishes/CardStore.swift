@@ -383,6 +383,8 @@ final class CardStore {
         applyBoard(starter)
         cache.saveBoard(starter)
         persistSnapshot()
+        // New installs open on the core-word home: the starter words in their fixed spots.
+        setHomeLayout(.coreWords)
     }
 
     /// Tests and launch-arg hooks seed the same tree the UI navigates.
