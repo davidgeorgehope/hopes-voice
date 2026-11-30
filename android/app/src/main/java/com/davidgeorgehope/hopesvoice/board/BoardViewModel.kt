@@ -3,6 +3,12 @@ package com.davidgeorgehope.hopesvoice.board
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.davidgeorgehope.hopesvoice.caregiver.CaregiverCopy
+import com.davidgeorgehope.hopesvoice.caregiver.CaregiverMode
+import com.davidgeorgehope.hopesvoice.caregiver.FilePINStore
+import com.davidgeorgehope.hopesvoice.caregiver.KidProfile
+import com.davidgeorgehope.hopesvoice.caregiver.LegacyCacheMigration
+import com.davidgeorgehope.hopesvoice.caregiver.ProfileStore
 import com.davidgeorgehope.hopesvoice.data.ApiBoardRepository
 import com.davidgeorgehope.hopesvoice.data.AssetStore
 import com.davidgeorgehope.hopesvoice.data.BoardItem
@@ -21,11 +27,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class BoardViewModel(
-    private val session: BoardSession,
-    private val imageCache: ImageCache? = null,
+    private var session: BoardSession,
+    private var imageCache: ImageCache? = null,
+    private val caregiver: CaregiverMode,
+    private val profiles: ProfileStore,
+    private val rebuild: (KidProfile) -> Pair<BoardSession, ImageCache>,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(session.state)
+    private val _state = MutableStateFlow(decorate(session.state))
     val state: StateFlow<BoardUiState> = _state.asStateFlow()
+
+    private var showProfiles: Boolean = false
+    private var settingPIN: Boolean = false
 
     init {
         refreshHome()
@@ -73,9 +85,140 @@ class BoardViewModel(
         publish()
     }
 
-    private fun publish() {
-        _state.value = session.state.copy(imagePaths = currentImagePaths())
+    fun requestUnlock() {
+        caregiver.unlock()
+        publish()
     }
+
+    fun submitPIN(pin: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { caregiver.submitPIN(pin) }
+            publish()
+        }
+    }
+
+    fun cancelPIN() {
+        caregiver.cancelPIN()
+        publish()
+    }
+
+    fun lock() {
+        caregiver.lock()
+        showProfiles = false
+        settingPIN = false
+        publish()
+    }
+
+    fun startSetPIN() {
+        if (!caregiver.isCaregiver) return
+        settingPIN = true
+        showProfiles = false
+        publish()
+    }
+
+    fun setPIN(pin: String) {
+        if (!caregiver.isCaregiver) return
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { caregiver.setPIN(pin) }
+            if (saved) settingPIN = false
+            publish()
+        }
+    }
+
+    fun cancelSetPIN() {
+        settingPIN = false
+        publish()
+    }
+
+    fun clearPIN() {
+        if (!caregiver.isCaregiver) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { caregiver.clearPIN() }
+            publish()
+        }
+    }
+
+    fun openProfiles() {
+        if (!caregiver.isCaregiver) return
+        showProfiles = true
+        publish()
+    }
+
+    fun closeProfiles() {
+        showProfiles = false
+        publish()
+    }
+
+    fun switchProfile(id: String) {
+        if (!caregiver.isCaregiver) return
+        val profile = profiles.profiles.firstOrNull { it.id == id } ?: return
+        if (profile.id == profiles.active.id) return
+        if (!profiles.switchTo(profile)) return
+        bindActiveProfile()
+    }
+
+    fun addProfile() {
+        if (!caregiver.isCaregiver) return
+        profiles.addProfile()
+        publish()
+    }
+
+    fun duplicateProfile(id: String) {
+        if (!caregiver.isCaregiver) return
+        val profile = profiles.profiles.firstOrNull { it.id == id } ?: return
+        profiles.duplicate(profile)
+        publish()
+    }
+
+    fun deleteProfile(id: String) {
+        if (!caregiver.isCaregiver) return
+        val profile = profiles.profiles.firstOrNull { it.id == id } ?: return
+        val previous = profiles.active.id
+        if (profiles.delete(profile) != null) return
+        if (profiles.active.id != previous) {
+            bindActiveProfile()
+        } else {
+            publish()
+        }
+    }
+
+    fun renameProfile(id: String, name: String) {
+        if (!caregiver.isCaregiver) return
+        val profile = profiles.profiles.firstOrNull { it.id == id } ?: return
+        profiles.setDisplayName(name, profile)
+        publish()
+    }
+
+    private fun bindActiveProfile() {
+        val (newSession, newCache) = rebuild(profiles.active)
+        session = newSession
+        imageCache = newCache
+        loadThenWarm { session.loadHome() }
+    }
+
+    private fun publish() {
+        _state.value = decorate(session.state)
+    }
+
+    private fun decorate(board: BoardUiState): BoardUiState =
+        board.copy(
+            imagePaths = currentImagePaths(),
+            isCaregiver = caregiver.isCaregiver,
+            awaitingPIN = caregiver.awaitingPIN,
+            settingPIN = settingPIN,
+            pinMessage = if (settingPIN) null else CaregiverCopy.pinMessage(caregiver),
+            hasPIN = caregiver.hasPIN,
+            profiles = profiles.profiles.map { profile ->
+                ProfileRow(
+                    id = profile.id,
+                    name = profiles.displayName(profile),
+                    active = profile.id == profiles.active.id,
+                )
+            },
+            activeProfileId = profiles.active.id,
+            activeProfileName = profiles.activeName,
+            showProfiles = showProfiles && caregiver.isCaregiver,
+        )
 
     private fun currentImagePaths(): Map<String, String> {
         val cache = imageCache ?: return emptyMap()
@@ -109,25 +252,42 @@ class BoardViewModel(
     class Factory(
         private val baseUrl: String,
         private val speaker: Speaker,
-        private val cacheDir: File,
+        private val filesDir: File,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val store = AssetStore(cacheDir)
+            val root = File(filesDir, "hopesvoice")
+            val profiles = ProfileStore(root)
+            LegacyCacheMigration.migrate(
+                legacyCache = File(filesDir, "hopesvoice-cache"),
+                profiles = profiles,
+            )
+            val caregiver = CaregiverMode(
+                pinStore = FilePINStore(File(root, "caregiver-pin")),
+                attemptsFile = File(root, "caregiver-pin-attempts"),
+            )
             val client = ApiBoardRepository.defaultClient()
-            val repository = FallbackBoardRepository(
-                api = ApiBoardRepository(baseUrl = baseUrl, client = client),
-                fixture = BundledFixtures.repository(),
-                store = store,
-            )
-            val images = ImageCache(
-                store = store,
-                http = OkHttpGetter(client),
-                baseUrl = baseUrl,
-            )
+            fun stack(profile: KidProfile): Pair<BoardSession, ImageCache> {
+                val store = AssetStore(profiles.directoryFor(profile))
+                val repository = FallbackBoardRepository(
+                    api = ApiBoardRepository(baseUrl = baseUrl, client = client),
+                    fixture = BundledFixtures.repository(),
+                    store = store,
+                )
+                val images = ImageCache(
+                    store = store,
+                    http = OkHttpGetter(client),
+                    baseUrl = baseUrl,
+                )
+                return BoardSession(repository = repository, speaker = speaker) to images
+            }
+            val (session, images) = stack(profiles.active)
             return BoardViewModel(
-                session = BoardSession(repository = repository, speaker = speaker),
+                session = session,
                 imageCache = images,
+                caregiver = caregiver,
+                profiles = profiles,
+                rebuild = ::stack,
             ) as T
         }
     }

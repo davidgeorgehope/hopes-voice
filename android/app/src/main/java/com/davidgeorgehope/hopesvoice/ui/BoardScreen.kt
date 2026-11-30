@@ -1,8 +1,10 @@
 package com.davidgeorgehope.hopesvoice.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,13 +55,15 @@ import com.davidgeorgehope.hopesvoice.ui.theme.SpeakGreen
 import com.davidgeorgehope.hopesvoice.ui.theme.Tile
 
 /**
- * v0 board shell: message bar at the top (Speak, Backspace, Clear), optional Home
- * when a folder is open, then a grid of core words and folders.
+ * Board shell: message bar at the top (Speak, Backspace, Clear), optional Home
+ * when a folder is open, then a grid of core words and folders. Long-press the
+ * title to unlock caregiver tools; kid mode stays a simple board.
  *
  * Home uses six columns so core-word rows stay in a fixed order on every device.
  * Inside a folder the grid is four columns on a tablet-width screen and three
  * on a phone, as a first stand-in for the later per-board column setting.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BoardScreen(
     state: BoardUiState,
@@ -69,11 +73,26 @@ fun BoardScreen(
     onBackspace: () -> Unit,
     onClear: () -> Unit,
     onHome: () -> Unit,
+    onRequestUnlock: () -> Unit = {},
+    onSubmitPIN: (String) -> Unit = {},
+    onCancelPIN: () -> Unit = {},
+    onLock: () -> Unit = {},
+    onStartSetPIN: () -> Unit = {},
+    onSetPIN: (String) -> Unit = {},
+    onCancelSetPIN: () -> Unit = {},
+    onClearPIN: () -> Unit = {},
+    onOpenProfiles: () -> Unit = {},
+    onCloseProfiles: () -> Unit = {},
+    onSwitchProfile: (String) -> Unit = {},
+    onAddProfile: () -> Unit = {},
+    onDuplicateProfile: (String) -> Unit = {},
+    onDeleteProfile: (String) -> Unit = {},
+    onRenameProfile: (String, String) -> Unit = { _, _ -> },
 ) {
+    Box(modifier = Modifier.fillMaxSize().background(Cream)) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Cream)
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("boardScreen"),
     ) {
@@ -85,7 +104,18 @@ fun BoardScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 4.dp)
-                .testTag("boardTitle"),
+                .combinedClickable(onClick = {}, onLongClick = onRequestUnlock)
+                .testTag("boardTitle")
+                .semantics {
+                    contentDescription = "Hope's Voice. Long press for caregiver mode."
+                },
+        )
+        CaregiverToolbar(
+            state = state,
+            onOpenProfiles = onOpenProfiles,
+            onStartSetPIN = onStartSetPIN,
+            onClearPIN = onClearPIN,
+            onLock = onLock,
         )
         when (state.source) {
             BoardSource.FIXTURE -> Text(
@@ -142,6 +172,33 @@ fun BoardScreen(
                 modifier = Modifier.testTag("boardError"),
             )
         }
+    }
+    if (state.awaitingPIN) {
+        PinPadOverlay(
+            title = "Caregiver PIN",
+            message = state.pinMessage,
+            onSubmit = onSubmitPIN,
+            onCancel = onCancelPIN,
+        )
+    } else if (state.settingPIN) {
+        PinPadOverlay(
+            title = "Set a caregiver PIN",
+            message = "Choose a 4-digit PIN.",
+            confirmTwice = true,
+            onSubmit = onSetPIN,
+            onCancel = onCancelSetPIN,
+        )
+    } else if (state.showProfiles) {
+        ProfilesSheet(
+            state = state,
+            onSwitch = onSwitchProfile,
+            onAdd = onAddProfile,
+            onDuplicate = onDuplicateProfile,
+            onDelete = onDeleteProfile,
+            onRename = onRenameProfile,
+            onClose = onCloseProfiles,
+        )
+    }
     }
 }
 

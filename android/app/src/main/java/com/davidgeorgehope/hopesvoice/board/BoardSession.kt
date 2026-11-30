@@ -1,5 +1,7 @@
 package com.davidgeorgehope.hopesvoice.board
 
+import com.davidgeorgehope.hopesvoice.caregiver.KidProfile
+
 import com.davidgeorgehope.hopesvoice.data.BoardItem
 import com.davidgeorgehope.hopesvoice.data.BoardItemKind
 import com.davidgeorgehope.hopesvoice.data.BoardRepository
@@ -11,6 +13,12 @@ import com.davidgeorgehope.hopesvoice.data.MessageBarSettings
 import com.davidgeorgehope.hopesvoice.data.SentenceStrip
 import com.davidgeorgehope.hopesvoice.data.WordCard
 import com.davidgeorgehope.hopesvoice.speech.Speaker
+
+data class ProfileRow(
+    val id: String,
+    val name: String,
+    val active: Boolean,
+)
 
 data class BoardUiState(
     val title: String = "Hope's Voice",
@@ -24,6 +32,15 @@ data class BoardUiState(
     val lastSpoken: String? = null,
     /** Absolute paths of cached button pictures, keyed by the original slug. */
     val imagePaths: Map<String, String> = emptyMap(),
+    val isCaregiver: Boolean = false,
+    val awaitingPIN: Boolean = false,
+    val settingPIN: Boolean = false,
+    val pinMessage: String? = null,
+    val hasPIN: Boolean = false,
+    val profiles: List<ProfileRow> = emptyList(),
+    val activeProfileId: String = KidProfile.CHILD1_ID,
+    val activeProfileName: String = "Child 1",
+    val showProfiles: Boolean = false,
 ) {
     val isHome: Boolean get() = folderId == null
     val spokenSentence: String get() = strip.spokenSentence
@@ -33,6 +50,7 @@ data class BoardUiState(
  * Board + message-bar behavior, independent of Android UI, so unit tests can
  * cover tap-to-speak, Speak / Clear / Backspace, core-word home, and folders.
  */
+
 class BoardSession(
     private val repository: BoardRepository,
     private val speaker: Speaker,
