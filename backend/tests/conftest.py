@@ -51,8 +51,26 @@ def _block_live_xai(monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "request", guarded_request)
 
 
+INSTALL_ID = "test-install-0000-0000-000000000001"
+
+
+@pytest.fixture(autouse=True)
+def _reset_burst():
+    from app import guard
+
+    guard._burst.reset()
+    yield
+
+
 @pytest.fixture
 def client() -> TestClient:
+    """An upgraded app install: every request carries its anonymous install ID."""
+    return TestClient(app_main.app, headers={"X-Install-ID": INSTALL_ID})
+
+
+@pytest.fixture
+def anon_client() -> TestClient:
+    """An older app build (or anyone) with no install ID."""
     return TestClient(app_main.app)
 
 

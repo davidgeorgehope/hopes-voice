@@ -16,7 +16,7 @@ def _fake_image_writer(tag: str):
     return fake_image
 
 
-def test_regenerate_replaces_picture_keeps_audio_and_previous(client, mock_xai, monkeypatch, data_root):
+def test_regenerate_gives_this_board_a_new_picture_and_keeps_audio(client, mock_xai, monkeypatch, data_root):
     assert client.post("/v1/cards", json={"word": "juice"}).status_code == 200
     before = client.get("/assets/juice/image.png")
     audio_before = client.get("/assets/juice/audio.mp3").content
@@ -25,14 +25,12 @@ def test_regenerate_replaces_picture_keeps_audio_and_previous(client, mock_xai, 
     res = client.post("/v1/cards/juice/image")
     assert res.status_code == 200, res.text
     assert res.json()["slug"] == "juice"
-    assert res.json()["image_url"].endswith("/assets/juice/image.png")
+    new_url = res.json()["image_url"]
+    assert new_url.startswith("/assets/juice/history/")
 
-    after = client.get("/assets/juice/image.png")
-    assert after.content.endswith(b"second:juice")
-    assert after.content != before.content
-    assert after.headers.get("etag") != before.headers.get("etag")
+    assert client.get(new_url).content.endswith(b"second:juice")
+    assert client.get("/assets/juice/image.png").content == before.content, "library picture is read-only"
     assert client.get("/assets/juice/audio.mp3").content == audio_before
-    assert (app_main.DATA_DIR / "juice" / "image.prev.png").read_bytes() == before.content
 
 
 def test_regenerate_unknown_card_is_404(client, mock_xai):
@@ -82,7 +80,8 @@ def test_create_with_hint_saves_it_and_regenerate_reuses_or_replaces_it(client, 
 
     assert client.post("/v1/cards/can/image", json={"hint": "be able to do something"}).status_code == 200
     assert calls[-1] == ("can", "be able to do something")
-    assert app_main.read_meta("can")["hint"] == "be able to do something"
+    # The library card keeps its original meaning; the new picture is this board's choice.
+    assert app_main.read_meta("can")["hint"] == "able to"
 
 
 def test_create_without_hint_is_unchanged(client, mock_xai):
