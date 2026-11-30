@@ -3279,8 +3279,19 @@ extension EnvironmentValues {
 
 /// Manila-folder silhouette so folder buttons are distinct from word cells.
 struct FolderTabShape: Shape {
+    /// Height of the protruding tab for a folder of `size`.
+    static func tabHeight(in size: CGSize) -> CGFloat {
+        max(10, min(size.height * 0.11, 20))
+    }
+
+    /// Top inset that keeps 1-line and 2-line titles below the tab notch and stroke.
+    /// Uses the tallest tab (20pt) so a compact iPhone cell is never short-changed.
+    static func contentTopInset(lineWidth: CGFloat) -> CGFloat {
+        20 + max(4, (lineWidth / 2).rounded(.up))
+    }
+
     func path(in rect: CGRect) -> Path {
-        let tabHeight = max(10, min(rect.height * 0.11, 20))
+        let tabHeight = Self.tabHeight(in: rect.size)
         let tabWidth = min(rect.width * 0.42, 96)
         let corner = min(14, rect.width * 0.08, rect.height * 0.08)
         var path = Path()
@@ -3356,10 +3367,12 @@ struct FolderCell: View {
                 .frame(maxWidth: .infinity)
                 .frame(maxHeight: expands ? .infinity : nil)
                 .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
-                .padding(.top, display.wordAbovePicture ? 0 : 12)
             }
             if !display.wordAbovePicture, showsWord { folderLabel }
         }
+        // Keep titles and pictures below the folder tab so two-line names
+        // like "Social Skills" never collide with the notch.
+        .padding(.top, FolderTabShape.contentTopInset(lineWidth: lineWidth))
         .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
         .background(paper)
         .clipShape(FolderTabShape())

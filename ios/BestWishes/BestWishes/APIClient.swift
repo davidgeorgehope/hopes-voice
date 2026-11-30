@@ -239,11 +239,16 @@ struct APIClient: Sendable {
     }
 
     func absoluteURL(for path: String) -> URL? {
-        if path.hasPrefix("http://") || path.hasPrefix("https://") {
-            return URL(string: path)
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Empty paths must not become the API root. Imported buttons have no
+        // server recording, and treating "" as a remote URL would start a silent
+        // stream and skip the on-device voice fallback.
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") {
+            return URL(string: trimmed)
         }
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { return nil }
-        let cleaned = path.hasPrefix("/") ? path : "/" + path
+        let cleaned = trimmed.hasPrefix("/") ? trimmed : "/" + trimmed
         components.path = cleaned
         components.query = nil
         return components.url

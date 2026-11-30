@@ -34,6 +34,14 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     private(set) var lastSpeakSequence: [String] = []
     /// Cached MP3 URLs requested for that sequence, same order.
     private(set) var lastSpeakAudioURLs: [URL] = []
+    /// How the last tap or Speak actually produced sound. Set before playback starts.
+    enum SpeechRoute: Equatable {
+        case recorded
+        case cachedFile
+        case remoteStream
+        case deviceUtterance
+    }
+    private(set) var lastSpeechRoute: SpeechRoute?
     /// On-device voice used when spoken text differs from the cached MP3, or when there is no MP3.
     var voiceSettings: BoardImportVoice = .default
     /// 0...1 level for the current message. Never above the hearing cap. Default 1, same as today.
@@ -91,11 +99,13 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         lastSpeakAudioURLs = [cache.audioURL(for: card.slug)]
         if let spoken = Self.customSpeech(for: card, spokenText: spokenText) {
             SpeakTrace.log("speak utterance slug=\(card.slug) word=\(card.word) text=\(spoken)")
+            lastSpeechRoute = .deviceUtterance
             speakFallback(spoken)
             return
         }
         if voiceSettings.speaksButtonsWithDevice {
             SpeakTrace.log("speak device voice slug=\(card.slug) word=\(card.word)")
+            lastSpeechRoute = .deviceUtterance
             speakFallback(card.word)
             return
         }
@@ -157,6 +167,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         lastSpeakSequence = []
         lastSpeakAudioURLs = []
         SpeakTrace.log("speak typed text=\(trimmed)")
+        lastSpeechRoute = .deviceUtterance
         speakFallback(trimmed)
     }
 
@@ -179,11 +190,13 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
 
     private func playNow(card: Card, cache: AssetCache, api: APIClient) {
         if cache.hasRecordedVoice(card.slug) {
+            lastSpeechRoute = .recorded
             playFile(cache.recordedVoiceURL(for: card.slug), slug: card.slug, word: card.word, label: "recorded voice")
             return
         }
         let local = cache.audioURL(for: card.slug)
         if cache.hasAudio(card.slug) {
+            lastSpeechRoute = .cachedFile
             let token = playbackToken
             let word = card.word
             let slug = card.slug
@@ -208,25 +221,30 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         }
 
         if let remote = api.absoluteURL(for: card.audioURL) {
+            lastSpeechRoute = .remoteStream
             let item = AVPlayerItem(url: remote)
             let player = AVPlayer(playerItem: item)
             player.volume = MessageVolumeLevel.clamped(playbackVolume)
+            ensurePlaybackSession()
             player.play()
             streamPlayer = player
             SpeakTrace.log("speak remote stream slug=\(card.slug) url=\(remote.absoluteString)")
             return
         }
 
+        lastSpeechRoute = .deviceUtterance
         speakFallback(card.word)
     }
 
     private func playAndWait(card: Card, cache: AssetCache, api: APIClient, token: UUID) async {
         if cache.hasRecordedVoice(card.slug) {
+            lastSpeechRoute = .recorded
             await playFileAndWait(cache.recordedVoiceURL(for: card.slug), slug: card.slug, label: "recorded voice")
             return
         }
         let local = cache.audioURL(for: card.slug)
         if cache.hasAudio(card.slug) {
+            lastSpeechRoute = .cachedFile
             do {
                 let player = try AVAudioPlayer(contentsOf: local)
                 player.delegate = self
@@ -247,6 +265,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         }
 
         if let remote = api.absoluteURL(for: card.audioURL) {
+            lastSpeechRoute = .remoteStream
             let item = AVPlayerItem(url: remote)
             let player = AVPlayer(playerItem: item)
             let done = PlaybackDone()
@@ -268,6 +287,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
             return
         }
 
+        lastSpeechRoute = .deviceUtterance
         await speakAndWait(card.word)
     }
 
@@ -316,6 +336,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
             audioQueue.async { [synthesizer, audioQueue] in
                 let utterance = Self.makeUtterance(text, settings: settings, volume: self.playbackVolume)
                 waits.wait(for: utterance, done: done)
+                self.ensurePlaybackSession()
                 synthesizer.speak(utterance)
                 audioQueue.asyncAfter(deadline: .now() + 4.0 + Double(text.count) * 0.2) {
                     waits.finish(utterance)
@@ -328,13 +349,18 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         let settings = voiceSettings
         let volume = playbackVolume
         audioQueue.async { [synthesizer] in
+            self.ensurePlaybackSession()
             synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
         }
     }
 
     static func makeUtterance(_ word: String, settings: BoardImportVoice, volume: Float = 1) -> AVSpeechUtterance {
         let utterance = AVSpeechUtterance(string: word)
-        utterance.voice = AVSpeechSynthesisVoice(identifier: settings.voiceId) ?? AVSpeechSynthesisVoice(language: "en-US")
+        // An unknown or retired identifier (including after an iOS voice-list change)
+        // must not leave the utterance silent: fall back to a language voice, then the default.
+        utterance.voice = AVSpeechSynthesisVoice(identifier: settings.voiceId)
+            ?? AVSpeechSynthesisVoice(language: "en-US")
+            ?? AVSpeechSynthesisVoice(language: "en-GB")
         let rate = max(0.1, min(settings.rate, 2.0))
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (0.92 * Float(rate))
         utterance.pitchMultiplier = Float(max(0.5, min(settings.pitch, 2.0))) * 1.05
@@ -343,8 +369,20 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     private func startPlayer(_ player: AVAudioPlayer) {
+        ensurePlaybackSession()
         player.volume = MessageVolumeLevel.clamped(playbackVolume)
         player.play()
+    }
+
+    /// Playback ignores the hardware mute / Silent switch. That is essential for an AAC app.
+    static let playbackCategory: AVAudioSession.Category = .playback
+    static let playbackMode: AVAudioSession.Mode = .spokenAudio
+    static let playbackOptions: AVAudioSession.CategoryOptions = [.duckOthers]
+
+    /// Activate the spoken-audio playback session. Safe to call from tests.
+    static func configurePlaybackSession(_ session: AVAudioSession = .sharedInstance()) throws {
+        try session.setCategory(playbackCategory, mode: playbackMode, options: playbackOptions)
+        try session.setActive(true)
     }
 
     /// Set up the audio session off the main thread. Called at launch, and again by any tap that
@@ -363,16 +401,36 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         if !sessionReady { warmUp() }
     }
 
+    /// Re-assert `.playback` right before sound starts (already off the main thread
+    /// for file and utterance playback). After an interruption the category can fall
+    /// back to one that respects Silent mode, and a stale `sessionReady` would leave
+    /// the next tap mute.
+    private func ensurePlaybackSession() {
+        let session = AVAudioSession.sharedInstance()
+        if sessionReady, session.category == Self.playbackCategory { return }
+        activateSession()
+    }
+
     private func activateSession() {
         guard sessionLock.try() else { return } // another setup is already running
-        defer { sessionLock.unlock() }
-        guard !sessionReady else { return }
+        let session = AVAudioSession.sharedInstance()
+        if sessionReady, session.category == Self.playbackCategory {
+            sessionLock.unlock()
+            return
+        }
+        // Release the lock before talking to the audio session. setCategory /
+        // setActive may hop to the main thread, and holding the lock across
+        // that hop can stall a tap's main-thread feedback.
+        sessionLock.unlock()
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-            try session.setActive(true)
+            try Self.configurePlaybackSession(session)
+            sessionLock.lock()
             sessionReady = true
+            sessionLock.unlock()
         } catch {
+            sessionLock.lock()
+            sessionReady = false
+            sessionLock.unlock()
             SpeakTrace.log("audio session failed: \(error)")
         }
     }
