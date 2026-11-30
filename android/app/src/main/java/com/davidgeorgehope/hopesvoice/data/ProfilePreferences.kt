@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,6 +22,13 @@ data class ProfilePreferences(
     val display: ButtonDisplay = ButtonDisplay.DEFAULT,
     val childCanSearch: Boolean = false,
     val recentSearches: List<String> = emptyList(),
+    val wordFormKinds: WordForms.Kinds = WordForms.Kinds.ALL,
+    val verbFormLevel: WordForms.VerbLevel = WordForms.VerbLevel.MORE,
+    val typingSpeak: TypingSpeakSettings = TypingSpeakSettings.DEFAULT,
+    val paging: BoardPaging = BoardPaging.DEFAULT,
+    val gridColumns: Int = 0,
+    val gridRows: Int = 0,
+    val showMessageVolume: Boolean = false,
 ) {
     companion object {
         val DEFAULT = ProfilePreferences()
@@ -74,6 +82,21 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "textSize" to JsonPrimitive(value.display.textSize.encode()),
                     "childCanSearch" to JsonPrimitive(value.childCanSearch),
                     "recentSearches" to recents,
+                    "showNounForms" to JsonPrimitive(value.wordFormKinds.nouns),
+                    "showVerbForms" to JsonPrimitive(value.wordFormKinds.verbs),
+                    "showPronounForms" to JsonPrimitive(value.wordFormKinds.pronouns),
+                    "showAdjectiveForms" to JsonPrimitive(value.wordFormKinds.adjectives),
+                    "verbFormLevel" to JsonPrimitive(value.verbFormLevel.encode()),
+                    "speakTypedLetters" to JsonPrimitive(value.typingSpeak.letters),
+                    "speakTypedWords" to JsonPrimitive(value.typingSpeak.words),
+                    "speakTypedSentences" to JsonPrimitive(value.typingSpeak.sentences),
+                    "speakTypedPunctuation" to JsonPrimitive(value.typingSpeak.punctuation),
+                    "bigKeyboardKeys" to JsonPrimitive(value.typingSpeak.bigKeys),
+                    "showPageButtons" to JsonPrimitive(value.paging.showButtons),
+                    "scrollByPage" to JsonPrimitive(value.paging.scrollByPage),
+                    "gridColumns" to JsonPrimitive(value.gridColumns),
+                    "gridRows" to JsonPrimitive(value.gridRows),
+                    "showMessageVolume" to JsonPrimitive(value.showMessageVolume),
                 ),
             )
             return obj.toString()
@@ -118,6 +141,27 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                 ),
                 childCanSearch = obj["childCanSearch"]?.jsonPrimitive?.booleanOrNull ?: false,
                 recentSearches = recents,
+                wordFormKinds = WordForms.Kinds(
+                    nouns = obj["showNounForms"]?.jsonPrimitive?.booleanOrNull ?: true,
+                    verbs = obj["showVerbForms"]?.jsonPrimitive?.booleanOrNull ?: true,
+                    pronouns = obj["showPronounForms"]?.jsonPrimitive?.booleanOrNull ?: true,
+                    adjectives = obj["showAdjectiveForms"]?.jsonPrimitive?.booleanOrNull ?: true,
+                ),
+                verbFormLevel = WordForms.VerbLevel.decode(obj["verbFormLevel"]?.jsonPrimitive?.contentOrNull),
+                typingSpeak = TypingSpeakSettings(
+                    letters = obj["speakTypedLetters"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    words = obj["speakTypedWords"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    sentences = obj["speakTypedSentences"]?.jsonPrimitive?.booleanOrNull ?: true,
+                    punctuation = obj["speakTypedPunctuation"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    bigKeys = obj["bigKeyboardKeys"]?.jsonPrimitive?.booleanOrNull ?: true,
+                ),
+                paging = BoardPaging(
+                    showButtons = obj["showPageButtons"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    scrollByPage = obj["scrollByPage"]?.jsonPrimitive?.booleanOrNull ?: true,
+                ),
+                gridColumns = obj["gridColumns"]?.jsonPrimitive?.intOrNull ?: 0,
+                gridRows = obj["gridRows"]?.jsonPrimitive?.intOrNull ?: 0,
+                showMessageVolume = obj["showMessageVolume"]?.jsonPrimitive?.booleanOrNull ?: false,
             )
         }
     }

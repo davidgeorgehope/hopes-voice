@@ -52,6 +52,13 @@ import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
 import com.davidgeorgehope.hopesvoice.board.CoreWords
 import com.davidgeorgehope.hopesvoice.data.AfterWord
+import com.davidgeorgehope.hopesvoice.data.WordForms
+import com.davidgeorgehope.hopesvoice.data.TypingSpeakSettings
+import com.davidgeorgehope.hopesvoice.data.MessageVolume
+import com.davidgeorgehope.hopesvoice.data.MessageChip
+import com.davidgeorgehope.hopesvoice.data.GridSize
+import com.davidgeorgehope.hopesvoice.data.BoardPaging
+import androidx.compose.runtime.LaunchedEffect
 import com.davidgeorgehope.hopesvoice.data.BoardItem
 import com.davidgeorgehope.hopesvoice.data.MessageHistoryItem
 import com.davidgeorgehope.hopesvoice.data.SearchHit
@@ -74,8 +81,9 @@ import com.davidgeorgehope.hopesvoice.ui.theme.Tile
  * title to unlock caregiver tools; kid mode stays a simple board.
  *
  * Home uses six columns so core-word rows stay in a fixed order on every device.
- * Inside a folder the grid is four columns on a tablet-width screen and three
- * on a phone, as a first stand-in for the later per-board column setting.
+ * Inside a folder the grid uses the profile's column and row setting (2 to 8),
+ * or four by six on a tablet and three by four on a phone when the setting is Auto.
+ * Home core words stay six columns so motor memory is unchanged.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -137,6 +145,32 @@ fun BoardScreen(
     onImportFolder: () -> Unit = {},
     onExportFolder: () -> Unit = {},
     onRemoveImport: () -> Unit = {},
+    onOpenKeyboard: () -> Unit = {},
+    onCloseKeyboard: () -> Unit = {},
+    onTypeKey: (String) -> Unit = {},
+    onBackspaceKeyboard: () -> Unit = {},
+    onClearKeyboard: () -> Unit = {},
+    onSpeakTyped: () -> Unit = {},
+    onAddTypedToBar: () -> Unit = {},
+    onAcceptSuggestion: (String) -> Unit = {},
+    onLongPressItem: (BoardItem) -> Unit = {},
+    onLongPressChip: (MessageChip) -> Unit = {},
+    onPickForm: (String) -> Unit = {},
+    onCloseForms: () -> Unit = {},
+    onSetPendingVolume: (MessageVolume) -> Unit = {},
+    onPreviousPage: () -> Unit = {},
+    onNextPage: () -> Unit = {},
+    onSetViewportWide: (Boolean) -> Unit = {},
+    onWordFormKinds: (WordForms.Kinds) -> Unit = {},
+    onVerbFormLevel: (WordForms.VerbLevel) -> Unit = {},
+    onTypingSpeak: (TypingSpeakSettings) -> Unit = {},
+    onPaging: (BoardPaging) -> Unit = {},
+    onGridColumns: (Int) -> Unit = {},
+    onGridRows: (Int) -> Unit = {},
+    onShowMessageVolume: (Boolean) -> Unit = {},
+    onSaveRecording: (ByteArray) -> Unit = {},
+    onClearRecording: () -> Unit = {},
+    onPlayRecording: () -> Unit = {},
 ) {
     var adding by remember { mutableStateOf<String?>(null) }
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
@@ -170,6 +204,7 @@ fun BoardScreen(
             onOpenHistory = onOpenHistory,
             onOpenSettings = onOpenSettings,
             onOpenSearch = onOpenSearch,
+            onOpenKeyboard = onOpenKeyboard,
         )
         if (!state.isCaregiver) {
             Row {
@@ -185,6 +220,10 @@ fun BoardScreen(
                         modifier = Modifier.testTag("kidSearchButton"),
                     ) { Text("Search") }
                 }
+                TextButton(
+                    onClick = onOpenKeyboard,
+                    modifier = Modifier.testTag("kidKeyboardButton"),
+                ) { Text("Keyboard") }
             }
         }
         when (state.source) {
@@ -214,6 +253,8 @@ fun BoardScreen(
             onTapBar = onTapBar,
             onBackspace = onBackspace,
             onClear = onClear,
+            onLongPressChip = onLongPressChip,
+            onSetPendingVolume = onSetPendingVolume,
         )
         if (!state.isHome) {
             Row {
@@ -258,7 +299,18 @@ fun BoardScreen(
                 }
             }
         }
-        if (state.loading && state.items.isEmpty() && state.slots.isEmpty()) {
+        if (state.showKeyboard) {
+            KeyboardPage(
+                state = state,
+                onType = onTypeKey,
+                onBackspace = onBackspaceKeyboard,
+                onClear = onClearKeyboard,
+                onSpeak = onSpeakTyped,
+                onAddToBar = onAddTypedToBar,
+                onAcceptSuggestion = onAcceptSuggestion,
+                onClose = onCloseKeyboard,
+            )
+        } else if (state.loading && state.items.isEmpty() && state.slots.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
@@ -266,10 +318,17 @@ fun BoardScreen(
             BoardGrid(
                 state = state,
                 onTapItem = onTapItem,
+                onLongPressItem = onLongPressItem,
+                onViewportWide = onSetViewportWide,
                 holdToSelectSeconds = if (state.isEditing) 0.0 else state.holdToSelectSeconds,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
+            )
+            PageButtonsRow(
+                state = state,
+                onPrevious = onPreviousPage,
+                onNext = onNextPage,
             )
         }
         if (state.isEditing) {
@@ -336,6 +395,13 @@ fun BoardScreen(
             onImportFolder = onImportFolder,
             onExportFolder = onExportFolder,
             onRemoveImport = onRemoveImport,
+            onWordFormKinds = onWordFormKinds,
+            onVerbFormLevel = onVerbFormLevel,
+            onTypingSpeak = onTypingSpeak,
+            onPaging = onPaging,
+            onGridColumns = onGridColumns,
+            onGridRows = onGridRows,
+            onShowMessageVolume = onShowMessageVolume,
             onClose = onCloseSettings,
         )
     } else if (state.showSearch) {
@@ -345,6 +411,8 @@ fun BoardScreen(
             onPick = onPickSearchHit,
             onClose = onCloseSearch,
         )
+    } else if (state.showForms) {
+        WordFormsSheet(state = state, onPick = onPickForm, onClose = onCloseForms)
     } else if (state.showEditor && state.editor != null) {
         ButtonEditorSheet(
             draft = state.editor!!,
@@ -353,6 +421,9 @@ fun BoardScreen(
             onDelete = onDeleteEditor,
             onMove = onMoveEditor,
             onOpenFolder = onOpenEditorFolder,
+            onSaveRecording = onSaveRecording,
+            onClearRecording = onClearRecording,
+            onPlayRecording = onPlayRecording,
             onClose = onCloseEditor,
         )
     } else if (adding != null) {
@@ -369,6 +440,7 @@ fun BoardScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageBarRow(
     state: BoardUiState,
@@ -376,6 +448,8 @@ private fun MessageBarRow(
     onTapBar: () -> Unit,
     onBackspace: () -> Unit,
     onClear: () -> Unit,
+    onLongPressChip: (MessageChip) -> Unit,
+    onSetPendingVolume: (MessageVolume) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -414,6 +488,7 @@ private fun MessageBarRow(
                             .clip(RoundedCornerShape(8.dp))
                             .background(Paper)
                             .border(2.dp, Outline, RoundedCornerShape(8.dp))
+                            .combinedClickable(onClick = {}, onLongClick = { onLongPressChip(chip) })
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .testTag("chip-${chip.id}"),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -433,6 +508,23 @@ private fun MessageBarRow(
                             color = Ink,
                         )
                     }
+                }
+            }
+        }
+        if (state.showMessageVolume) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                MessageVolume.entries.forEach { level ->
+                    val active = state.pendingVolume == level
+                    Button(
+                        onClick = { onSetPendingVolume(level) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (active) SpeakGreen else Tile,
+                            contentColor = if (active) androidx.compose.ui.graphics.Color.White else Ink,
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("volume-${level.encode()}"),
+                    ) { Text(level.title, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                 }
             }
         }
@@ -461,17 +553,20 @@ private fun BarButton(label: String, color: androidx.compose.ui.graphics.Color, 
 private fun BoardGrid(
     state: BoardUiState,
     onTapItem: (BoardItem) -> Unit,
+    onLongPressItem: (BoardItem) -> Unit = {},
+    onViewportWide: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     holdToSelectSeconds: Double = 0.0,
 ) {
     BoxWithConstraints(modifier = modifier) {
+        val wide = maxWidth >= 600.dp
+        LaunchedEffect(wide) { onViewportWide(wide) }
         val columns = when {
             state.usesImportedBoard || state.slots.isNotEmpty() -> maxOf(1, state.gridCols)
             state.isHome -> CoreWords.COLUMNS_PER_ROW
-            maxWidth >= 600.dp -> 4
-            else -> 3
+            else -> GridSize.resolveColumns(state.gridColumnsSetting, wide)
         }
-        val slots = if (state.slots.isNotEmpty()) {
+        val allSlots = if (state.slots.isNotEmpty()) {
             state.slots
         } else {
             state.items.mapIndexed { index, item ->
@@ -482,6 +577,23 @@ private fun BoardGrid(
                     style = state.styles[item.slug] ?: com.davidgeorgehope.hopesvoice.data.CellStyle.DEFAULT,
                 )
             }
+        }
+        val rowsPerPage = GridSize.resolveRows(state.gridRowsSetting, wide)
+        val slots = if (state.paging.showButtons) {
+            if (state.slots.isNotEmpty()) BoardPaging.sliceSlots(allSlots, rowsPerPage, state.page)
+            else {
+                val packed = BoardPaging.slicePacked(state.items, columns, rowsPerPage, state.page)
+                packed.mapIndexed { index, item ->
+                    com.davidgeorgehope.hopesvoice.data.BoardSlot(
+                        row = index / columns,
+                        col = index % columns,
+                        item = item,
+                        style = state.styles[item.slug] ?: com.davidgeorgehope.hopesvoice.data.CellStyle.DEFAULT,
+                    )
+                }
+            }
+        } else {
+            allSlots
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
@@ -502,6 +614,7 @@ private fun BoardGrid(
                             item = item,
                             imagePath = state.imagePaths[item.slug],
                             onClick = { onTapItem(item) },
+                            onLongClick = if (holdToSelectSeconds <= 0.0) {{ onLongPressItem(item) }} else null,
                             holdToSelectSeconds = holdToSelectSeconds,
                             style = state.styles[item.slug] ?: slot.style,
                             display = state.display,

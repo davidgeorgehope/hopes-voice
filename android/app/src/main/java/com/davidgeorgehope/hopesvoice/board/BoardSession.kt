@@ -27,11 +27,24 @@ import com.davidgeorgehope.hopesvoice.data.FolderShareException
 import com.davidgeorgehope.hopesvoice.data.FolderShareIO
 import com.davidgeorgehope.hopesvoice.data.ImportedBoard
 import com.davidgeorgehope.hopesvoice.data.ImportedBoardStore
+import com.davidgeorgehope.hopesvoice.data.isTypedSlug
+import com.davidgeorgehope.hopesvoice.data.WordForms
+import com.davidgeorgehope.hopesvoice.data.WordClass
+import com.davidgeorgehope.hopesvoice.data.VoiceStore
+import com.davidgeorgehope.hopesvoice.data.TypingSpeakSettings
+import com.davidgeorgehope.hopesvoice.data.TypingSpeak
+import com.davidgeorgehope.hopesvoice.data.TYPED_SLUG_PREFIX
+import com.davidgeorgehope.hopesvoice.data.MessageVolume
+import com.davidgeorgehope.hopesvoice.data.MemoryVoiceStore
+import com.davidgeorgehope.hopesvoice.data.KeyboardPredictor
+import com.davidgeorgehope.hopesvoice.data.GridSize
+import com.davidgeorgehope.hopesvoice.data.BoardPaging
 import com.davidgeorgehope.hopesvoice.data.MemoryBoardOverlayStore
 import com.davidgeorgehope.hopesvoice.data.MemoryImportedBoardStore
 import com.davidgeorgehope.hopesvoice.data.MemoryMessageHistoryStore
 import com.davidgeorgehope.hopesvoice.data.MemoryProfilePreferencesStore
 import com.davidgeorgehope.hopesvoice.data.MessageBarSettings
+import com.davidgeorgehope.hopesvoice.data.MessageChip
 import com.davidgeorgehope.hopesvoice.data.MessageHistory
 import com.davidgeorgehope.hopesvoice.data.MessageHistoryItem
 import com.davidgeorgehope.hopesvoice.data.MessageHistoryStore
@@ -102,6 +115,24 @@ data class BoardUiState(
     val recentSearches: List<String> = emptyList(),
     val highlightId: String? = null,
     val importError: String? = null,
+    val showForms: Boolean = false,
+    val formsCard: WordCard? = null,
+    val formsChipId: Long? = null,
+    val formsRows: List<WordForms.Row> = emptyList(),
+    val showKeyboard: Boolean = false,
+    val keyboardText: String = "",
+    val keyboardSuggestions: List<String> = emptyList(),
+    val wordFormKinds: WordForms.Kinds = WordForms.Kinds.ALL,
+    val verbFormLevel: WordForms.VerbLevel = WordForms.VerbLevel.MORE,
+    val typingSpeak: TypingSpeakSettings = TypingSpeakSettings.DEFAULT,
+    val paging: BoardPaging = BoardPaging.DEFAULT,
+    val page: Int = 0,
+    val pageCount: Int = 1,
+    val pageLabel: String = BoardPaging.label(0, 1),
+    val gridColumnsSetting: Int = 0,
+    val gridRowsSetting: Int = 0,
+    val showMessageVolume: Boolean = false,
+    val pendingVolume: MessageVolume = MessageVolume.NORMAL,
 ) {
     val isHome: Boolean get() = folderId == null
     val spokenSentence: String get() = strip.spokenSentence
@@ -115,6 +146,7 @@ data class EditorDraft(
     val spoken: String,
     val afterEncoded: String? = null,
     val isLocal: Boolean = false,
+    val hasRecordedVoice: Boolean = false,
 )
 
 /**
@@ -131,6 +163,7 @@ class BoardSession(
     private val history: MessageHistoryStore = MemoryMessageHistoryStore(),
     private val imported: ImportedBoardStore = MemoryImportedBoardStore(),
     private val assetStore: AssetStore? = null,
+    private val voices: VoiceStore = MemoryVoiceStore(),
     private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
     var state: BoardUiState = BoardUiState()
@@ -138,6 +171,9 @@ class BoardSession(
 
     private var nextChipId: Long = 1
     private val folderStack = mutableListOf<FolderCard>()
+    private var pendingVolume: MessageVolume = MessageVolume.NORMAL
+    private var viewportWide: Boolean = true
+    private var boardPage: Int = 0
     private val repeatGuard = RepeatTapGuard()
     val editor: BoardEditor = BoardEditor(overlays)
     private val knownFolders = LinkedHashMap<String, SearchableFolder>()
@@ -306,15 +342,29 @@ class BoardSession(
         val custom = spoken.takeIf { it != card.word }
         state = state.copy(strip = state.strip.append(card, text = custom, id = id))
         if (messageBar().speakOnTap) {
-            speakText(spoken)
+            speakChip(card, spoken, custom)
         }
         advanceGuideIfNeeded(highlightId = card.slug)
     }
 
     fun speakBar() {
-        val sentence = state.strip.spokenSentence
-        if (sentence.isBlank()) return
-        speakText(sentence)
+        val chips = state.strip.chips
+        if (chips.isEmpty()) return
+        val mixed = chips.any { shouldPlayRecording(it) }
+        if (mixed) {
+            var first = true
+            for (chip in chips) {
+                if (shouldPlayRecording(chip)) {
+                    speakUtterance(chip.spokenText, recording = voices.read(chip.card.slug), consume = false, flush = first)
+                } else {
+                    speakUtterance(chip.spokenText, consume = false, flush = first)
+                }
+                first = false
+            }
+            consumeVolumeIfNeeded()
+        } else {
+            speakUtterance(state.strip.spokenSentence)
+        }
         recordSpokenMessage()
         if (messageBar().clearAfterSpeak) {
             state = state.copy(strip = state.strip.clear())
@@ -383,6 +433,7 @@ class BoardSession(
             spoken = if (item is BoardItem.Word) overlays.spokenFor(item.slug, item.card.word) else "",
             afterEncoded = overlays.followUp(item.slug).after?.encode(),
             isLocal = isLocal,
+            hasRecordedVoice = voices.has(item.slug),
         )
     }
 
@@ -464,15 +515,71 @@ class BoardSession(
             childCanSearch = prefs.childCanSearch,
             recentSearches = prefs.recentSearches,
             highlightId = state.searchGuide?.next?.highlightId,
+            wordFormKinds = prefs.wordFormKinds,
+            verbFormLevel = prefs.verbFormLevel,
+            typingSpeak = prefs.typingSpeak,
+            paging = prefs.paging,
+            gridColumnsSetting = prefs.gridColumns,
+            gridRowsSetting = prefs.gridRows,
+            showMessageVolume = prefs.showMessageVolume,
+            pendingVolume = pendingVolume,
+            page = BoardPaging.clamp(boardPage, pageCountFor(prefs)),
+            pageCount = pageCountFor(prefs),
+            pageLabel = BoardPaging.label(boardPage, pageCountFor(prefs)),
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))
         }
+        boardPage = state.page
     }
 
     private fun speakText(text: String) {
-        speaker.speak(text)
-        state = state.copy(lastSpoken = text)
+        speakUtterance(text)
+    }
+
+    private fun speakChip(card: WordCard, spoken: String, custom: String?) {
+        val recording = if (custom == null && voices.has(card.slug)) voices.read(card.slug) else null
+        speakUtterance(spoken, recording = recording)
+    }
+
+    private fun shouldPlayRecording(chip: MessageChip): Boolean =
+        chip.text == null && !isTypedSlug(chip.card.slug) && voices.has(chip.card.slug)
+
+    private fun speakUtterance(
+        text: String,
+        recording: ByteArray? = null,
+        consume: Boolean = true,
+        flush: Boolean = true,
+    ) {
+        if (text.isBlank() && recording == null) return
+        val volume = if (preferences.read().showMessageVolume) pendingVolume.output else 1f
+        val played = recording != null && speaker.playRecording(recording, volume, flush)
+        if (!played && text.isNotBlank()) {
+            speaker.speak(text, volume, flush)
+        }
+        if (text.isNotBlank()) state = state.copy(lastSpoken = text)
+        if (consume) consumeVolumeIfNeeded()
+    }
+
+    private fun consumeVolumeIfNeeded() {
+        if (!preferences.read().showMessageVolume) return
+        pendingVolume = MessageVolume.NORMAL
+        state = state.copy(pendingVolume = pendingVolume)
+    }
+
+    private fun pageCountFor(prefs: ProfilePreferences = preferences.read()): Int {
+        if (!prefs.paging.showButtons) return 1
+        val cols = currentColumns(prefs)
+        val per = GridSize.resolveRows(prefs.gridRows, wide = viewportWide)
+        val totalRows = if (state.slots.isNotEmpty()) state.slots.maxOf { it.row } + 1
+        else maxOf(1, (state.items.size + maxOf(cols, 1) - 1) / maxOf(cols, 1))
+        return BoardPaging.pageCount(totalRows, per)
+    }
+
+    private fun currentColumns(prefs: ProfilePreferences = preferences.read()): Int {
+        if (state.usesImportedBoard) return maxOf(1, state.gridCols)
+        if (state.isHome) return CoreWords.COLUMNS_PER_ROW
+        return GridSize.resolveColumns(prefs.gridColumns, wide = viewportWide)
     }
 
     private fun currentSource(): BoardSource {
@@ -481,6 +588,197 @@ class BoardSession(
     }
 
     fun importedDocument(): BoardImportDocument? = imported.read()
+
+    fun lastPronounOnBar(): String? {
+        for (chip in state.strip.chips.asReversed()) {
+            if (WordForms.isPronoun(chip.spokenText)) return chip.spokenText
+        }
+        return null
+    }
+
+    fun wordFormLayout(card: WordCard): List<WordForms.Row> {
+        val prefs = preferences.read()
+        val label = overlays.read().labelFor(card.slug, card.word)
+        return WordForms.layout(
+            word = label,
+            wordClass = WordClass.guess(label),
+            kinds = prefs.wordFormKinds,
+            verbLevel = prefs.verbFormLevel,
+            agreeingPronoun = lastPronounOnBar(),
+        )
+    }
+
+    fun wordForms(card: WordCard): List<String> = wordFormLayout(card).flatMap { it.forms }
+
+    fun wordFormsForChip(chip: MessageChip): List<String> {
+        if (isTypedSlug(chip.card.slug)) return emptyList()
+        return wordForms(chip.card)
+    }
+
+    fun openForms(card: WordCard): Boolean {
+        val rows = wordFormLayout(card)
+        val forms = rows.flatMap { it.forms }
+        if (forms.size <= 1) return false
+        state = state.copy(showForms = true, formsCard = card, formsChipId = null, formsRows = rows, showSearch = false, showKeyboard = false)
+        return true
+    }
+
+    fun openChipForms(chip: MessageChip): Boolean {
+        val forms = wordFormsForChip(chip)
+        if (forms.size <= 1) return false
+        state = state.copy(
+            showForms = true,
+            formsCard = chip.card,
+            formsChipId = chip.id,
+            formsRows = wordFormLayout(chip.card),
+            showSearch = false,
+            showKeyboard = false,
+        )
+        return true
+    }
+
+    fun closeForms() {
+        state = state.copy(showForms = false, formsCard = null, formsChipId = null, formsRows = emptyList())
+    }
+
+    fun tapForm(card: WordCard, form: String) {
+        val base = overlays.read().labelFor(card.slug, card.word)
+        val custom = form.takeIf { it != base }
+        val id = nextChipId++
+        state = state.copy(strip = state.strip.append(card, text = custom, id = id), showForms = false, formsCard = null, formsRows = emptyList(), formsChipId = null)
+        if (messageBar().speakOnTap) speakChip(card, form, custom)
+    }
+
+    fun changeChipForm(chipId: Long, form: String) {
+        val chip = state.strip.chips.firstOrNull { it.id == chipId } ?: return
+        val base = overlays.read().labelFor(chip.card.slug, chip.card.word)
+        val custom = form.takeIf { it != base }
+        state = state.copy(strip = state.strip.replaceText(chipId, custom), showForms = false, formsCard = null, formsRows = emptyList(), formsChipId = null)
+        if (messageBar().speakOnTap) speakChip(chip.card, form, custom)
+    }
+
+    fun setShowKeyboard(show: Boolean) {
+        state = state.copy(showKeyboard = show, showSearch = false, showForms = false)
+        if (show) refreshKeyboardSuggestions()
+    }
+
+    fun typeIntoKeyboard(addition: String) {
+        val before = state.keyboardText
+        if (addition == " " && (before.isEmpty() || before.last() == ' ')) return
+        val cue = TypingSpeak.speech(before, addition, preferences.read().typingSpeak)
+        state = state.copy(keyboardText = before + addition)
+        if (cue != null) speakUtterance(cue, consume = false)
+        refreshKeyboardSuggestions()
+    }
+
+    fun backspaceKeyboard() {
+        val text = state.keyboardText
+        if (text.isEmpty()) return
+        state = state.copy(keyboardText = text.dropLast(1))
+        refreshKeyboardSuggestions()
+    }
+
+    fun clearKeyboard() {
+        speaker.stop()
+        state = state.copy(keyboardText = "", keyboardSuggestions = emptyList())
+    }
+
+    fun addTypedToMessageBar(text: String = state.keyboardText) {
+        val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return
+        var strip = state.strip
+        for (word in words) {
+            val existing = findBoardWord(word)
+            val id = nextChipId++
+            strip = if (existing != null) {
+                strip.append(existing, text = null, id = id)
+            } else {
+                strip.append(
+                    WordCard(word = word, slug = TYPED_SLUG_PREFIX + word.lowercase(), imageUrl = "", audioUrl = ""),
+                    text = word,
+                    id = id,
+                )
+            }
+        }
+        state = state.copy(strip = strip)
+    }
+
+    fun speakTyped() {
+        val trimmed = state.keyboardText.trim()
+        if (trimmed.isEmpty()) {
+            speakBar()
+            return
+        }
+        addTypedToMessageBar(trimmed)
+        speakUtterance(trimmed)
+        state = state.copy(keyboardText = "", keyboardSuggestions = emptyList(), showKeyboard = false)
+    }
+
+    fun acceptKeyboardSuggestion(word: String) {
+        state = state.copy(keyboardText = KeyboardPredictor.accept(word, state.keyboardText))
+        refreshKeyboardSuggestions()
+    }
+
+    fun setPendingVolume(level: MessageVolume) {
+        pendingVolume = level
+        state = state.copy(pendingVolume = level)
+    }
+
+    fun setPage(page: Int) {
+        boardPage = page
+        publishPrefs()
+    }
+
+    fun setViewportWide(wide: Boolean) {
+        if (viewportWide == wide) return
+        viewportWide = wide
+        publishPrefs()
+    }
+
+    fun previewRecordedVoice(slug: String) {
+        val bytes = voices.read(slug) ?: return
+        speaker.playRecording(bytes, 1f, true)
+    }
+
+
+    fun setRecordedVoice(slug: String, bytes: ByteArray): Boolean {
+        val ok = voices.write(slug, bytes)
+        refreshEditorVoice(slug)
+        return ok
+    }
+
+    fun clearRecordedVoice(slug: String) {
+        voices.delete(slug)
+        refreshEditorVoice(slug)
+    }
+
+    private fun refreshEditorVoice(slug: String) {
+        val editor = state.editor
+        if (editor != null && editor.slug == slug) {
+            state = state.copy(editor = editor.copy(hasRecordedVoice = voices.has(slug)))
+        }
+    }
+
+    fun hasRecordedVoice(slug: String): Boolean = voices.has(slug)
+
+    fun recordedVoice(slug: String): ByteArray? = voices.read(slug)
+
+    private fun refreshKeyboardSuggestions() {
+        val words = (knownWords.values.map { it.word } + state.items.map { it.displayName }).distinct()
+        val limit = 5
+        state = state.copy(keyboardSuggestions = KeyboardPredictor.suggestions(state.keyboardText, words, limit))
+    }
+
+    private fun findBoardWord(word: String): WordCard? {
+        val match = { item: BoardItem -> item is BoardItem.Word && item.displayName.equals(word, ignoreCase = true) }
+        state.items.firstOrNull(match)?.let { return (it as BoardItem.Word).card }
+        knownWords.values.firstOrNull { it.word.equals(word, ignoreCase = true) }?.let {
+            return wordCardFor(it.slug, it.word)
+        }
+        overlays.read().addedWords.firstOrNull { it.word.equals(word, ignoreCase = true) }?.let { return it.asCard() }
+        return null
+    }
+
 
     fun importBoard(document: BoardImportDocument, sidecarDir: File? = null) {
         val report = BoardImport.validate(document)

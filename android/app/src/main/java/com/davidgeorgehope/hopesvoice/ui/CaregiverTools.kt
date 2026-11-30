@@ -1,5 +1,16 @@
 package com.davidgeorgehope.hopesvoice.ui
 
+import com.davidgeorgehope.hopesvoice.speech.ButtonVoiceRecorder
+import com.davidgeorgehope.hopesvoice.data.WordForms
+import com.davidgeorgehope.hopesvoice.data.TypingSpeakSettings
+import com.davidgeorgehope.hopesvoice.data.GridSize
+import com.davidgeorgehope.hopesvoice.data.BoardPaging
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.pm.PackageManager
+import android.Manifest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,6 +146,13 @@ fun SettingsSheet(
     onImportFolder: () -> Unit = {},
     onExportFolder: () -> Unit = {},
     onRemoveImport: () -> Unit = {},
+    onWordFormKinds: (WordForms.Kinds) -> Unit = {},
+    onVerbFormLevel: (WordForms.VerbLevel) -> Unit = {},
+    onTypingSpeak: (TypingSpeakSettings) -> Unit = {},
+    onPaging: (BoardPaging) -> Unit = {},
+    onGridColumns: (Int) -> Unit = {},
+    onGridRows: (Int) -> Unit = {},
+    onShowMessageVolume: (Boolean) -> Unit = {},
     onClose: () -> Unit,
 ) {
     OverlaySheet(tag = "settingsSheet", onClose = onClose) {
@@ -247,6 +265,79 @@ fun SettingsSheet(
                     modifier = Modifier.testTag("childCanSearchToggle"),
                 ) {
                     Text(if (state.childCanSearch) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                }
+            }
+            Text("Word forms", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(
+                "Long-press a word to pick a form such as goes, going, went, or gone. Turn a kind off to leave those words as they are.",
+                color = Ink.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+            )
+            val kinds = state.wordFormKinds
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Nouns", kinds.nouns, "forms-nouns") { onWordFormKinds(kinds.copy(nouns = !kinds.nouns)) }
+                ModeChip("Verbs", kinds.verbs, "forms-verbs") { onWordFormKinds(kinds.copy(verbs = !kinds.verbs)) }
+                ModeChip("Pronouns", kinds.pronouns, "forms-pronouns") { onWordFormKinds(kinds.copy(pronouns = !kinds.pronouns)) }
+                ModeChip("Adjectives", kinds.adjectives, "forms-adjectives") { onWordFormKinds(kinds.copy(adjectives = !kinds.adjectives)) }
+            }
+            Text("Verb forms", fontWeight = FontWeight.SemiBold, color = Ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                WordForms.VerbLevel.entries.forEach { level ->
+                    ModeChip(level.title, state.verbFormLevel == level, "verbLevel-${level.encode()}") {
+                        onVerbFormLevel(level)
+                    }
+                }
+            }
+            Text("Typing keyboard", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(
+                "Speak as you type letters, finished words, or a finished sentence. Punctuation can be spoken by name.",
+                color = Ink.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+            )
+            val typing = state.typingSpeak
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Letters", typing.letters, "typing-letters") { onTypingSpeak(typing.copy(letters = !typing.letters)) }
+                ModeChip("Words", typing.words, "typing-words") { onTypingSpeak(typing.copy(words = !typing.words)) }
+                ModeChip("Sentences", typing.sentences, "typing-sentences") { onTypingSpeak(typing.copy(sentences = !typing.sentences)) }
+                ModeChip("Punctuation", typing.punctuation, "typing-punctuation") { onTypingSpeak(typing.copy(punctuation = !typing.punctuation)) }
+                ModeChip("Big keys", typing.bigKeys, "typing-bigKeys") { onTypingSpeak(typing.copy(bigKeys = !typing.bigKeys)) }
+            }
+            Text("Grid size", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(
+                "Columns and rows for folders on this profile. Home core words stay six across. Auto uses three by four on a phone and four by six on a tablet.",
+                color = Ink.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+            )
+            Text("Columns", color = Ink, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Auto", state.gridColumnsSetting == 0, "gridCols-auto") { onGridColumns(0) }
+                (GridSize.COLUMN_RANGE).forEach { n ->
+                    ModeChip("$n", state.gridColumnsSetting == n, "gridCols-$n") { onGridColumns(n) }
+                }
+            }
+            Text("Rows", color = Ink, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Auto", state.gridRowsSetting == 0, "gridRows-auto") { onGridRows(0) }
+                (GridSize.ROW_RANGE).forEach { n ->
+                    ModeChip("$n", state.gridRowsSetting == n, "gridRows-$n") { onGridRows(n) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Page buttons (Next / Previous)", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                TextButton(
+                    onClick = { onPaging(state.paging.copy(showButtons = !state.paging.showButtons)) },
+                    modifier = Modifier.testTag("pageButtonsToggle"),
+                ) {
+                    Text(if (state.paging.showButtons) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Soft / Normal / Loud on the message bar", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                TextButton(
+                    onClick = { onShowMessageVolume(!state.showMessageVolume) },
+                    modifier = Modifier.testTag("messageVolumeToggle"),
+                ) {
+                    Text(if (state.showMessageVolume) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
                 }
             }
             Text("Move a board or folder", fontWeight = FontWeight.SemiBold, color = Ink)
@@ -409,12 +500,43 @@ fun ButtonEditorSheet(
     onDelete: () -> Unit,
     onMove: (Int) -> Unit,
     onOpenFolder: () -> Unit,
+    onSaveRecording: (ByteArray) -> Unit = {},
+    onClearRecording: () -> Unit = {},
+    onPlayRecording: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     var label by remember(draft.slug) { mutableStateOf(draft.label) }
     var spoken by remember(draft.slug) { mutableStateOf(draft.spoken) }
     var after by remember(draft.slug) { mutableStateOf(draft.afterEncoded) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val recorder = remember(draft.slug) { ButtonVoiceRecorder(context) }
+    var recording by remember(draft.slug) { mutableStateOf(false) }
+    var recordError by remember(draft.slug) { mutableStateOf<String?>(null) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            recordError = null
+            recording = recorder.start()
+            if (!recording) recordError = "Could not start recording."
+        } else {
+            recordError = "Microphone permission is needed to record a voice."
+        }
+    }
+    fun startRecording() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            recordError = null
+            recording = recorder.start()
+            if (!recording) recordError = "Could not start recording."
+        } else {
+            permission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    fun stopRecording() {
+        val bytes = recorder.stop()
+        recording = false
+        if (bytes != null) onSaveRecording(bytes) else recordError = "Nothing was recorded."
+    }
     OverlaySheet(tag = "buttonEditor", onClose = onClose) {
         Text(
             if (draft.isFolder) "Edit folder" else "Edit button",
@@ -447,6 +569,42 @@ fun ButtonEditorSheet(
                 EditorAfter("Back one folder", "back", after) { after = it }
                 EditorAfter("Return Home", "home", after) { after = it }
             }
+            Text("Recorded voice", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                "Play this recording when the button is chosen, unless spoken text is set. Up to 30 seconds. If no recording is kept, the spoken word is used.",
+                color = Ink.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+            ) {
+                if (recording) {
+                    Button(
+                        onClick = { stopRecording() },
+                        colors = ButtonDefaults.buttonColors(containerColor = ClearRed),
+                        modifier = Modifier.heightIn(min = 52.dp).testTag("stopRecordingButton"),
+                    ) { Text("Stop and keep") }
+                    TextButton(onClick = { recorder.cancel(); recording = false }, modifier = Modifier.testTag("cancelRecordingButton")) {
+                        Text("Cancel", color = Ink, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Button(
+                        onClick = { startRecording() },
+                        colors = ButtonDefaults.buttonColors(containerColor = SpeakGreen),
+                        modifier = Modifier.heightIn(min = 52.dp).testTag("startRecordingButton"),
+                    ) { Text(if (draft.hasRecordedVoice) "Record again" else "Record voice") }
+                    if (draft.hasRecordedVoice) {
+                        TextButton(onClick = onPlayRecording, modifier = Modifier.testTag("playRecordingButton")) {
+                            Text("Play", color = Ink, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = onClearRecording, modifier = Modifier.testTag("removeRecordingButton")) {
+                            Text("Remove recording", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            recordError?.let { Text(it, color = ClearRed, modifier = Modifier.testTag("recordError")) }
         }
         Row(
             modifier = Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()),
