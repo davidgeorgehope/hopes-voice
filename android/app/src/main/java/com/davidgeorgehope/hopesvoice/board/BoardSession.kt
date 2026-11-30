@@ -35,6 +35,12 @@ import com.davidgeorgehope.hopesvoice.data.TypingSpeakSettings
 import com.davidgeorgehope.hopesvoice.data.TypingSpeak
 import com.davidgeorgehope.hopesvoice.data.TYPED_SLUG_PREFIX
 import com.davidgeorgehope.hopesvoice.data.MessageVolume
+import com.davidgeorgehope.hopesvoice.data.SwitchScanTarget
+import com.davidgeorgehope.hopesvoice.data.SwitchScanSettings
+import com.davidgeorgehope.hopesvoice.data.SwitchScanGroup
+import com.davidgeorgehope.hopesvoice.data.RecentsStore
+import com.davidgeorgehope.hopesvoice.data.Recents
+import com.davidgeorgehope.hopesvoice.data.MemoryRecentsStore
 import com.davidgeorgehope.hopesvoice.data.MemoryVoiceStore
 import com.davidgeorgehope.hopesvoice.data.KeyboardPredictor
 import com.davidgeorgehope.hopesvoice.data.GridSize
@@ -133,6 +139,16 @@ data class BoardUiState(
     val gridRowsSetting: Int = 0,
     val showMessageVolume: Boolean = false,
     val pendingVolume: MessageVolume = MessageVolume.NORMAL,
+    val showRecents: Boolean = true,
+    val recentItems: List<BoardItem.Word> = emptyList(),
+    val switchScan: SwitchScanSettings = SwitchScanSettings.DEFAULT,
+    val scanHighlightId: String? = null,
+    val showChecklist: Boolean = false,
+    val showHelp: Boolean = false,
+    val showScanSetup: Boolean = false,
+    val activeHint: String? = null,
+    val hintText: String? = null,
+    val checklistCompleted: Set<String> = emptySet(),
 ) {
     val isHome: Boolean get() = folderId == null
     val spokenSentence: String get() = strip.spokenSentence
@@ -164,6 +180,7 @@ class BoardSession(
     private val imported: ImportedBoardStore = MemoryImportedBoardStore(),
     private val assetStore: AssetStore? = null,
     private val voices: VoiceStore = MemoryVoiceStore(),
+    private val recents: RecentsStore = MemoryRecentsStore(),
     private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
     var state: BoardUiState = BoardUiState()
@@ -344,6 +361,7 @@ class BoardSession(
         if (messageBar().speakOnTap) {
             speakChip(card, spoken, custom)
         }
+        recordSpoken(listOf(card.slug))
         advanceGuideIfNeeded(highlightId = card.slug)
     }
 
@@ -365,6 +383,7 @@ class BoardSession(
         } else {
             speakUtterance(state.strip.spokenSentence)
         }
+        recordSpoken(state.strip.chips.map { it.card.slug })
         recordSpokenMessage()
         if (messageBar().clearAfterSpeak) {
             state = state.copy(strip = state.strip.clear())
@@ -526,6 +545,9 @@ class BoardSession(
             page = BoardPaging.clamp(boardPage, pageCountFor(prefs)),
             pageCount = pageCountFor(prefs),
             pageLabel = BoardPaging.label(boardPage, pageCountFor(prefs)),
+            showRecents = prefs.showRecents,
+            recentItems = recentItems(prefs),
+            switchScan = prefs.switchScan,
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))
@@ -740,6 +762,103 @@ class BoardSession(
         speaker.playRecording(bytes, 1f, true)
     }
 
+    fun speakCue(name: String) {
+        if (name.isBlank()) return
+        speaker.speak(name, 1f, flush = true)
+    }
+
+    fun recentSlugs(): List<String> = Recents.sanitized(recents.read())
+
+    fun clearRecents() {
+        recents.write(emptyList())
+        publishPrefs()
+    }
+
+    fun recordSpoken(slugs: List<String>) {
+        recents.write(Recents.record(recents.read(), slugs))
+        publishPrefs()
+    }
+
+    fun tapRecent(card: WordCard) {
+        tapWord(card)
+    }
+
+    private fun recentItems(prefs: ProfilePreferences = preferences.read()): List<BoardItem.Word> {
+        if (!prefs.showRecents) return emptyList()
+        return Recents.sanitized(recents.read()).mapNotNull { slug ->
+            wordCardForRecent(slug)?.let { BoardItem.Word(it) }
+        }.take(Recents.LIMIT)
+    }
+
+    private fun wordCardForRecent(slug: String): WordCard? {
+        state.items.filterIsInstance<BoardItem.Word>().firstOrNull { it.slug == slug }?.let { return it.card }
+        state.strip.chips.firstOrNull { it.card.slug == slug }?.let { return it.card }
+        knownWords[slug]?.let { return wordCardFor(it.slug, it.word) }
+        knownWords.values.firstOrNull { it.slug == slug }?.let { return wordCardFor(it.slug, it.word) }
+        overlays.read().addedWords.firstOrNull { it.slug == slug }?.let { return it.asCard() }
+        return null
+    }
+
+    fun scanTargets(): List<SwitchScanTarget> {
+        val list = mutableListOf<SwitchScanTarget>()
+        if (state.strip.chips.isNotEmpty()) {
+            list += SwitchScanTarget("speakSentence", "Speak", SwitchScanGroup.BAR)
+            list += SwitchScanTarget("backspaceSentence", "Back", SwitchScanGroup.BAR)
+            list += SwitchScanTarget("clearSentence", "Clear", SwitchScanGroup.BAR)
+        }
+        if (!state.isHome) {
+            list += SwitchScanTarget("folderHome", "Home", SwitchScanGroup.FOLDERS)
+            if (state.canGoBack) list += SwitchScanTarget("folderBack", "Back", SwitchScanGroup.FOLDERS)
+        }
+        for (item in recentItems()) {
+            list += SwitchScanTarget("recentWord-${item.slug}", item.displayName, SwitchScanGroup.RECENTS)
+        }
+        val columns = currentColumns()
+        val items = if (state.slots.isNotEmpty()) {
+            state.slots.mapIndexed { index, slot -> slot.item to (slot.row) }
+        } else {
+            state.items.mapIndexed { index, item -> item to index / maxOf(columns, 1) }
+        }
+        for ((item, row) in items) {
+            if (item == null) continue
+            when (item) {
+                is BoardItem.Word -> list += SwitchScanTarget("card-${item.slug}", item.displayName, SwitchScanGroup.BOARD, row = row)
+                is BoardItem.Folder -> list += SwitchScanTarget("folder-${item.slug}", item.displayName, SwitchScanGroup.BOARD, row = row)
+            }
+        }
+        return list
+    }
+
+    fun activateScanTarget(id: String) {
+        when (id) {
+            "speakSentence" -> speakBar()
+            "backspaceSentence" -> backspace()
+            "clearSentence" -> clear()
+            "folderHome" -> { /* caller loads home */ }
+            "folderBack" -> { /* caller goes back */ }
+            else -> {
+                when {
+                    id.startsWith("recentWord-") -> {
+                        val slug = id.removePrefix("recentWord-")
+                        recentItems().firstOrNull { it.slug == slug }?.let { tapRecent(it.card) }
+                    }
+                    id.startsWith("card-") -> {
+                        val slug = id.removePrefix("card-")
+                        val word = state.items.filterIsInstance<BoardItem.Word>().firstOrNull { it.slug == slug }
+                            ?: state.slots.mapNotNull { it.item }.filterIsInstance<BoardItem.Word>().firstOrNull { it.slug == slug }
+                        word?.let { tap(it) }
+                    }
+                    id.startsWith("folder-") -> {
+                        val slug = id.removePrefix("folder-")
+                        val folder = state.items.filterIsInstance<BoardItem.Folder>().firstOrNull { it.slug == slug }
+                            ?: state.slots.mapNotNull { it.item }.filterIsInstance<BoardItem.Folder>().firstOrNull { it.slug == slug }
+                        folder?.let { /* caller opens */ }
+                    }
+                }
+            }
+        }
+    }
+
 
     fun setRecordedVoice(slug: String, bytes: ByteArray): Boolean {
         val ok = voices.write(slug, bytes)
@@ -796,6 +915,7 @@ class BoardSession(
                 ),
                 messageBar = ImportedBoard.messageBar(document.profile),
                 touch = current.touch.copy(afterWord = ImportedBoard.afterWord(document.profile)),
+                showRecents = false,
             ),
         )
         if (sidecarDir != null && assetStore != null) {
