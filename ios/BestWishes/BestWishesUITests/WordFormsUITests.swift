@@ -32,7 +32,7 @@ final class WordFormsUITests: XCTestCase {
         after.name = "message-bar-went"
         after.lifetime = .keepAlways
         add(after)
-        app.buttons["clearSentence"].tap()
+        app.clearSentenceStrip()
     }
 
     /// Hold a word that is already on the message bar to change its form there.
@@ -59,7 +59,7 @@ final class WordFormsUITests: XCTestCase {
         shot.name = "bar-go-to-going"
         shot.lifetime = .keepAlways
         add(shot)
-        app.buttons["clearSentence"].tap()
+        app.clearSentenceStrip()
     }
 
     /// Preview speaks a form without adding it; Use this puts the last heard form on the bar.
@@ -95,6 +95,6 @@ final class WordFormsUITests: XCTestCase {
         let strip = app.descendants(matching: .any)["sentenceStrip"]
         XCTAssertTrue(strip.waitForExistence(timeout: 5))
         XCTAssertTrue(strip.staticTexts["went"].exists || app.staticTexts["went"].exists, "went is on the message bar")
-        app.buttons["clearSentence"].tap()
+        app.clearSentenceStrip()
     }
 }

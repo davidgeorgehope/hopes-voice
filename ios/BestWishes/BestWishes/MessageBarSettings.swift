@@ -11,7 +11,8 @@ struct MessageBarSettings: Equatable, Codable, Sendable {
     var textAboveImage: Bool
     var showDeleteLast: Bool
 
-    static let `default` = MessageBarSettings(
+    /// Cream chip well with Speak, Back, and Clear. A caregiver can still pick this in Settings.
+    static let standard = MessageBarSettings(
         speakOnTap: true,
         speakOnBarTap: true,
         clearAfterSpeak: false,
@@ -31,7 +32,16 @@ struct MessageBarSettings: Equatable, Codable, Sendable {
         showDeleteLast: true
     )
 
+    /// Built-in default: the thin solid bar shared with imported boards.
+    static let `default` = compactBlue
+
+    /// The cream bar shipped as the built-in default before the thin-bar layout.
+    var hasFactoryStandardLook: Bool {
+        style == "standard" && backgroundHex == nil && textAboveImage == false
+    }
+
     enum CodingKeys: String, CodingKey {
+
         case speakOnTap, speakOnBarTap, clearAfterSpeak, style, backgroundHex, textAboveImage, showDeleteLast
     }
 

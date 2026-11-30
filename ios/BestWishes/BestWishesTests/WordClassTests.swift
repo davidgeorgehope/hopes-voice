@@ -40,9 +40,13 @@ final class WordClassTests: XCTestCase {
         let want = card("want"), juice = card("juice"), me = card("I")
         store.seedLocalBoard(cards: [want, juice, me], folders: [])
         XCTAssertEqual(store.settings.colorScheme, ProfileSettings.fitzgeraldScheme, "new profiles color by word type")
-        XCTAssertEqual(store.style(for: .word(want)).backgroundHex, WordClass.verb.defaultHex)
-        XCTAssertEqual(store.style(for: .word(juice)).backgroundHex, WordClass.noun.defaultHex)
-        XCTAssertEqual(store.style(forCard: me.slug).backgroundHex, WordClass.pronoun.defaultHex)
+        XCTAssertEqual(store.settings.colorMode, "border")
+        XCTAssertEqual(store.style(for: .word(want)).backgroundHex, "FFFFFF")
+        XCTAssertEqual(store.style(for: .word(want)).borderHex, WordClass.verb.defaultHex)
+        XCTAssertEqual(store.style(for: .word(juice)).backgroundHex, "FFFFFF")
+        XCTAssertEqual(store.style(for: .word(juice)).borderHex, WordClass.noun.defaultHex)
+        XCTAssertEqual(store.style(forCard: me.slug).backgroundHex, "FFFFFF")
+        XCTAssertEqual(store.style(forCard: me.slug).borderHex, WordClass.pronoun.defaultHex)
 
         var settings = store.settings
         settings.colorScheme = "custom"
@@ -57,7 +61,8 @@ final class WordClassTests: XCTestCase {
         var settings = store.settings
         settings.colors = ["verb": "#00FF00"]
         store.updateSettings(settings)
-        XCTAssertEqual(store.style(for: .word(want)).backgroundHex, "00FF00")
+        XCTAssertEqual(store.style(for: .word(want)).backgroundHex, "FFFFFF")
+        XCTAssertEqual(store.style(for: .word(want)).borderHex, "00FF00")
 
         let picked = CellStyle(backgroundHex: "123456", borderHex: "000000")
         store.setStyle(picked, for: juice.slug)

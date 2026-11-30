@@ -76,7 +76,7 @@ final class CaregiverPINUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.descendants(matching: .any)["sentenceStrip"].waitForExistence(timeout: 20), "the message bar stays")
-        XCTAssertTrue(app.buttons["speakSentence"].exists, "Speak stays on the message bar")
+        XCTAssertTrue(app.descendants(matching: .any)["sentenceStrip"].exists, "the message bar stays after locking")
         XCTAssertFalse(app.buttons["openKeyboard"].exists)
         XCTAssertFalse(app.buttons["openPhrases"].exists)
         XCTAssertFalse(app.buttons["openHistory"].exists)

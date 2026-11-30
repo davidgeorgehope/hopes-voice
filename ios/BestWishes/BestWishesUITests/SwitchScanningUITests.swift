@@ -18,7 +18,7 @@ final class SwitchScanningUITests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["boardScroll"].waitForExistence(timeout: 20)
                 || app.descendants(matching: .any)["coreRow"].waitForExistence(timeout: 20)
-                || app.buttons["speakSentence"].waitForExistence(timeout: 20)
+                || app.descendants(matching: .any)["sentenceStrip"].waitForExistence(timeout: 20)
         )
     }
 

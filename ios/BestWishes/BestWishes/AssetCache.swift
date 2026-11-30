@@ -808,9 +808,24 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
         if loadImportedBoard(for: profile) != nil {
             return settings
         }
-        let migrated = settings.migratingChromeDefaults()
+        let migrated = settings.migratingUnifiedLayout()
         if migrated != settings {
             saveProfileSettings(migrated, for: profile)
+            // The built-in board keeps the message bar in its own file. Adopt the
+            // thin bar once, but keep any Speak-on-tap choices already saved there.
+            // Only do this during the one-time settings migration so a caregiver
+            // who later switches back to the cream bar is not overwritten.
+            let bar = loadMessageBarSettings(for: profile)
+            if bar.hasFactoryStandardLook {
+                var next = MessageBarSettings.compactBlue
+                next.speakOnTap = bar.speakOnTap
+                next.speakOnBarTap = bar.speakOnBarTap
+                next.showDeleteLast = bar.showDeleteLast
+                if bar.clearAfterSpeak { next.clearAfterSpeak = true }
+                if next != bar {
+                    saveMessageBarSettings(next, for: profile)
+                }
+            }
         }
         return migrated
     }

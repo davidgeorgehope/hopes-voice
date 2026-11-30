@@ -26,7 +26,7 @@ extension CardStore {
             return saved
         }
         if case .word(let card) = item, let fill = wordClassFill(for: card) {
-            return CellStyle(backgroundHex: fill, borderHex: CellStyle.default.borderHex)
+            return styleFromWordClassFill(fill)
         }
         return .default
     }
@@ -35,9 +35,17 @@ extension CardStore {
         if let saved = styleOverlays[slug] { return saved }
         if let card = cards.first(where: { $0.slug == slug }) ?? coreCards.first(where: { $0.slug == slug }),
            let fill = wordClassFill(for: card) {
-            return CellStyle(backgroundHex: fill, borderHex: CellStyle.default.borderHex)
+            return styleFromWordClassFill(fill)
         }
         return .default
+    }
+
+    /// Word-class color is a border on the thin-bar dark canvas, or a fill on the cream canvas.
+    private func styleFromWordClassFill(_ fill: String) -> CellStyle {
+        if settings.colorMode == "border" {
+            return CellStyle(backgroundHex: "FFFFFF", borderHex: fill)
+        }
+        return CellStyle(backgroundHex: fill, borderHex: CellStyle.default.borderHex)
     }
 
     /// Fitzgerald-key fill for a word on the default board, or nil when the profile does not

@@ -249,8 +249,8 @@ final class CardStore {
         speakOverlays = cache.loadSpeakOverlays(for: profile)
         styleOverlays = cache.loadStyleOverlays(for: profile)
         followUps = cache.loadFollowUps(for: profile)
-        messageBar = cache.loadMessageBarSettings(for: profile)
         settings = cache.loadProfileSettings(for: profile)
+        messageBar = cache.loadMessageBarSettings(for: profile)
         recentSlugs = Self.sanitizedRecents(cache.loadRecents(for: profile))
         messageHistory = cache.loadMessageHistory(for: profile)
         storedHomeLayout = cache.loadHomeLayout(for: profile)
@@ -325,8 +325,8 @@ final class CardStore {
         guard profile != activeProfile else { return }
         activeProfile = profile
         reloadOverlaysFromDisk()
-        messageBar = cache.loadMessageBarSettings(for: profile)
         settings = cache.loadProfileSettings(for: profile)
+        messageBar = cache.loadMessageBarSettings(for: profile)
         recentSlugs = Self.sanitizedRecents(cache.loadRecents(for: profile))
         messageHistory = cache.loadMessageHistory(for: profile)
         storedHomeLayout = cache.loadHomeLayout(for: profile)

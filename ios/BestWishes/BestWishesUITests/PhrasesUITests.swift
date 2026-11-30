@@ -47,6 +47,6 @@ final class PhrasesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Say I need help now"].waitForExistence(timeout: 3), "saved phrase is listed")
         keep(app, "phrase-saved")
         app.buttons["phrasesClose"].tap()
-        app.buttons["clearSentence"].tap()
+        app.clearSentenceStrip()
     }
 }

@@ -151,3 +151,18 @@ final class LayoutFitUITests: XCTestCase {
         }
     }
 }
+
+extension XCUIApplication {
+    /// Clears the message bar whether it is the cream Speak/Clear bar or the thin bar's delete-last button.
+    func clearSentenceStrip() {
+        let clear = buttons["clearSentence"]
+        if clear.exists {
+            clear.tap()
+            return
+        }
+        let back = buttons["backspaceSentence"]
+        for _ in 0..<20 where back.exists && back.isEnabled {
+            back.tap()
+        }
+    }
+}

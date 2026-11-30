@@ -147,21 +147,27 @@ struct ProfileSettings: Equatable, Codable, Sendable {
 
     static let fitzgeraldScheme = "fitzgerald"
 
+    /// Cream canvas used before the built-in board adopted the thin-bar dark layout.
+    static let legacyBoardBackgroundHex = "E8DBC2"
+    static let unifiedBoardBackgroundHex = "000000"
+    /// 2 = built-in board uses the thin message bar, dark canvas, and bordered cards.
+    static let currentChromeLayoutVersion = 2
+
     static let `default` = ProfileSettings(
         homeBoard: "home",
         viewportRows: 4,
         viewportCols: 6,
         voice: .default,
-        messageBar: .default,
+        messageBar: .compactBlue,
         returnHomeAfterSelection: false,
         addFolderWordToBar: nil,
         colorScheme: fitzgeraldScheme,
         colors: [:],
-        backgroundHex: "E8DBC2",
-        colorMode: "custom",
+        backgroundHex: unifiedBoardBackgroundHex,
+        colorMode: "border",
         showCoreRow: false,
         showRecents: false,
-        chromeLayoutVersion: 1
+        chromeLayoutVersion: currentChromeLayoutVersion
     )
 
     static func fromImport(_ profile: BoardImportProfile) -> ProfileSettings {
@@ -205,7 +211,7 @@ struct ProfileSettings: Equatable, Codable, Sendable {
             // Most AAC boards have no Recents row, so an imported board starts without one.
             // A caregiver can turn it on in Edit → Settings → Show recents.
             showRecents: false,
-            chromeLayoutVersion: 1
+            chromeLayoutVersion: currentChromeLayoutVersion
         )
     }
 
@@ -217,6 +223,31 @@ struct ProfileSettings: Equatable, Codable, Sendable {
         next.showCoreRow = false
         next.showRecents = false
         next.chromeLayoutVersion = 1
+        return next
+    }
+
+    /// Built-in profiles that still have the cream message bar and cream canvas
+    /// adopt the thin-bar, dark-canvas, bordered-card layout once. A caregiver
+    /// who already picked a different bar, background, or color mode keeps it.
+    func migratingUnifiedLayout() -> ProfileSettings {
+        var next = migratingChromeDefaults()
+        guard (next.chromeLayoutVersion ?? 0) < Self.currentChromeLayoutVersion else { return next }
+        if next.backgroundHex.uppercased() == Self.legacyBoardBackgroundHex {
+            next.backgroundHex = Self.unifiedBoardBackgroundHex
+        }
+        if next.colorMode == "custom" {
+            next.colorMode = "border"
+        }
+        if next.messageBar.hasFactoryStandardLook {
+            let speakOnTap = next.messageBar.speakOnTap
+            let speakOnBarTap = next.messageBar.speakOnBarTap
+            let showDeleteLast = next.messageBar.showDeleteLast
+            next.messageBar = .compactBlue
+            next.messageBar.speakOnTap = speakOnTap
+            next.messageBar.speakOnBarTap = speakOnBarTap
+            next.messageBar.showDeleteLast = showDeleteLast
+        }
+        next.chromeLayoutVersion = Self.currentChromeLayoutVersion
         return next
     }
 
