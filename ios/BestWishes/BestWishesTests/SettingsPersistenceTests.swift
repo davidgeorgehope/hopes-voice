@@ -309,4 +309,58 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertTrue(kept.migratingChromeDefaults().showCoreRow)
         XCTAssertTrue(kept.migratingChromeDefaults().showRecents)
     }
+
+    func testOldBuiltInSettingsAdoptTheThinBarLayoutOnce() {
+        var stale = ProfileSettings.default
+        stale.messageBar = .standard
+        stale.backgroundHex = ProfileSettings.legacyBoardBackgroundHex
+        stale.colorMode = "custom"
+        stale.chromeLayoutVersion = 1
+        let migrated = stale.migratingUnifiedLayout()
+        XCTAssertEqual(migrated.messageBar.style, "compactBlue")
+        XCTAssertEqual(migrated.messageBar.backgroundHex, "0000CB")
+        XCTAssertTrue(migrated.messageBar.textAboveImage)
+        XCTAssertTrue(migrated.messageBar.clearAfterSpeak)
+        XCTAssertEqual(migrated.backgroundHex, ProfileSettings.unifiedBoardBackgroundHex)
+        XCTAssertEqual(migrated.colorMode, "border")
+        XCTAssertEqual(migrated.chromeLayoutVersion, ProfileSettings.currentChromeLayoutVersion)
+
+        var customized = stale
+        customized.backgroundHex = "112233"
+        customized.messageBar = .compactBlue
+        customized.colorMode = "fill"
+        let kept = customized.migratingUnifiedLayout()
+        XCTAssertEqual(kept.backgroundHex, "112233")
+        XCTAssertEqual(kept.colorMode, "fill")
+        XCTAssertEqual(kept.messageBar, .compactBlue)
+        XCTAssertEqual(kept.chromeLayoutVersion, ProfileSettings.currentChromeLayoutVersion)
+
+        var already = ProfileSettings.default
+        already.messageBar = .standard
+        already.backgroundHex = ProfileSettings.legacyBoardBackgroundHex
+        already.colorMode = "custom"
+        already.chromeLayoutVersion = ProfileSettings.currentChromeLayoutVersion
+        XCTAssertEqual(already.migratingUnifiedLayout().messageBar.style, "standard")
+        XCTAssertEqual(already.migratingUnifiedLayout().backgroundHex, ProfileSettings.legacyBoardBackgroundHex)
+    }
+
+    func testLoadingOldBuiltInSettingsMigratesTheMessageBarFile() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-unify-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let cache = AssetCache(root: root)
+        var stale = ProfileSettings.default
+        stale.messageBar = .standard
+        stale.backgroundHex = ProfileSettings.legacyBoardBackgroundHex
+        stale.colorMode = "custom"
+        stale.chromeLayoutVersion = 1
+        cache.saveProfileSettings(stale, for: .child1)
+        cache.saveMessageBarSettings(.standard, for: .child1)
+
+        let store = CardStore(api: APIClient(baseURL: APIClient.unreachableBaseURL), cache: cache, player: SpeechPlayer(), profile: .child1)
+        XCTAssertEqual(store.settings.backgroundHex, ProfileSettings.unifiedBoardBackgroundHex)
+        XCTAssertEqual(store.settings.colorMode, "border")
+        XCTAssertEqual(store.messageBar.style, "compactBlue")
+        XCTAssertEqual(store.settings.chromeLayoutVersion, ProfileSettings.currentChromeLayoutVersion)
+        XCTAssertEqual(cache.loadMessageBarSettings(for: .child1).style, "compactBlue")
+    }
 }

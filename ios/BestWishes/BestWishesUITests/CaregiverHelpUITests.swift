@@ -26,7 +26,7 @@ final class CaregiverHelpUITests: XCTestCase {
         XCTAssertFalse(list.waitForExistence(timeout: 4))
         XCTAssertTrue(
             app.descendants(matching: .any)["boardScroll"].waitForExistence(timeout: 10)
-                || app.buttons["speakSentence"].waitForExistence(timeout: 6),
+                || app.descendants(matching: .any)["sentenceStrip"].waitForExistence(timeout: 6),
             "skipping the checklist must leave the board usable"
         )
     }
@@ -37,7 +37,7 @@ final class CaregiverHelpUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(
             app.descendants(matching: .any)["boardScroll"].waitForExistence(timeout: 20)
-                || app.buttons["speakSentence"].waitForExistence(timeout: 10)
+                || app.descendants(matching: .any)["sentenceStrip"].waitForExistence(timeout: 10)
         )
         XCTAssertFalse(app.descendants(matching: .any)["firstRunChecklist"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["caregiverHelp"].exists)

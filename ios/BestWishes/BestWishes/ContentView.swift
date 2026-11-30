@@ -1576,26 +1576,27 @@ struct ContentView: View {
     }
 
     private var emptyBoard: some View {
-        VStack(spacing: 22) {
+        let ink = Theme.contrastingInk(forBackgroundHex: store.settings.backgroundHex)
+        return VStack(spacing: 22) {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .stroke(Theme.ink.opacity(0.22), style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
+                .stroke(ink.opacity(0.35), style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
                 .frame(width: 280, height: 320)
                 .overlay {
                     VStack(spacing: 12) {
                         Image(systemName: "plus")
                             .font(.system(size: 56, weight: .bold))
-                            .foregroundStyle(Theme.ink.opacity(0.35))
+                            .foregroundStyle(ink.opacity(0.45))
                         Text("empty card")
                             .font(.system(.title3, design: .rounded).weight(.bold))
-                            .foregroundStyle(Theme.muted)
+                            .foregroundStyle(ink.opacity(0.7))
                     }
                 }
             Text("This board is empty.")
                 .font(.system(size: 36, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(ink)
             Text(emptyBoardHint)
                 .font(.system(size: 22, weight: .medium, design: .rounded))
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(ink.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 560)
             if store.isLoading {
@@ -2669,6 +2670,14 @@ struct ContentView: View {
         if let on = hookFlag("-MessageVolume") { store.settings.showMessageVolume = on }
         if let on = hookFlag("-ShowCoreRow") { store.settings.showCoreRow = on }
         if let on = hookFlag("-ShowRecents") { store.settings.showRecents = on }
+        // Test hook: force the cream Speak/Back/Clear bar or the thin solid bar.
+        if let idx = args.firstIndex(of: "-MessageBarStyle"), args.indices.contains(idx + 1) {
+            switch args[idx + 1] {
+            case "standard": store.setMessageBar(.standard)
+            case "compactBlue": store.setMessageBar(.compactBlue)
+            default: break
+            }
+        }
         if let idx = args.firstIndex(of: "-ImportFolder"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
             Task { @MainActor in

@@ -169,6 +169,7 @@ final class OfflineBoardTests: XCTestCase {
         store.clearStrip()
         store.appendSlugsFromBoard(["i", "want", "juice"])
         XCTAssertEqual(store.strip.slugs, ["i", "want", "juice"])
+        store.messageBar.clearAfterSpeak = false
 
         store.speakStrip()
         XCTAssertEqual(player.lastSpeakSequence, ["i", "want", "juice"])

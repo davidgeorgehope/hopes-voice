@@ -20,7 +20,7 @@ final class MessageVolumeUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["boardScroll"].waitForExistence(timeout: 20)
             || app.descendants(matching: .any)["coreRow"].waitForExistence(timeout: 20)
-            || app.buttons["speakSentence"].waitForExistence(timeout: 20))
+            || app.descendants(matching: .any)["sentenceStrip"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.descendants(matching: .any)["messageVolumePicker"].exists)
     }
 
@@ -45,7 +45,7 @@ final class MessageVolumeUITests: XCTestCase {
 
     func testPickerSitsBySpeakAndReturnsToNormalAfterSpeak() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome", "-MessageVolume"]
+        app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome", "-MessageVolume", "-MessageBarStyle", "standard"]
         app.launch()
         let picker = app.descendants(matching: .any)["messageVolumePicker"]
         XCTAssertTrue(picker.waitForExistence(timeout: 20), "volume control should appear when turned on")

@@ -37,7 +37,7 @@ final class CoreWordsUITests: XCTestCase {
         you.tap()
         XCTAssertTrue(app.descendants(matching: .any)["sentenceStrip"].staticTexts["you"].waitForExistence(timeout: 5)
                       || app.staticTexts["you"].exists)
-        app.buttons["clearSentence"].tap()
+        app.clearSentenceStrip()
 
         app.terminate()
         app.launchArguments = ["-HomeLayout", "myBoard", "-KidMode", "-GoHome"]

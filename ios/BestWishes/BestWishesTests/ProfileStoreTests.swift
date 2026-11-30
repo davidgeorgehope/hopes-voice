@@ -148,6 +148,9 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(store.coreSlugs, ["i", "want", "more", "help", "stop", "go"])
         let boardSlugs = store.cards.map(\.slug)
 
+        store.messageBar.clearAfterSpeak = false
+        cache.saveMessageBarSettings(store.messageBar, for: .child1)
+        cache.saveMessageBarSettings(store.messageBar, for: .child2)
         store.hideAfterConfirm("juice")
         store.appendSlugsFromBoard(["i", "want"])
         store.speakStrip()

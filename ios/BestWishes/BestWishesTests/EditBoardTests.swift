@@ -126,6 +126,7 @@ final class EditBoardTests: XCTestCase {
 
         store.appendSlugsFromBoard(["i", "want"])
         XCTAssertEqual(store.strip.slugs, ["i", "want"])
+        store.messageBar.clearAfterSpeak = false
 
         store.hideAfterConfirm("juice")
         XCTAssertFalse(store.currentWordSlugs.contains("juice"))

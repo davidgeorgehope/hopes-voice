@@ -3,10 +3,10 @@ import XCTest
 
 @MainActor
 final class ButtonDisplayTests: XCTestCase {
-    func testDefaultsArePictureAndWordBelowInRoundedMedium() {
+    func testDefaultsArePictureAndWordAboveInRoundedMedium() {
         let settings = ProfileSettings.default
         XCTAssertEqual(settings.resolvedButtonContent, .pictureAndWord)
-        XCTAssertFalse(settings.resolvedButtonWordAbove)
+        XCTAssertTrue(settings.resolvedButtonWordAbove)
         XCTAssertEqual(settings.resolvedButtonTextSize, .medium)
         XCTAssertEqual(settings.resolvedButtonFont, .rounded)
         XCTAssertTrue(settings.resolvedButtonDisplay.showsPicture())

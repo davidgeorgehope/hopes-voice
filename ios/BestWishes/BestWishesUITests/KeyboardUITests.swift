@@ -40,6 +40,6 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["want"].exists, "want is on the message bar")
         XCTAssertTrue(app.staticTexts["I"].exists, "I is on the message bar, capitalized")
         keep(app, "message-bar-typed")
-        app.buttons["clearSentence"].tap()
+        app.clearSentenceStrip()
     }
 }

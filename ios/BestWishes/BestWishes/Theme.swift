@@ -12,6 +12,18 @@ enum Theme {
     static let coral = Color(red: 0.89, green: 0.35, blue: 0.27)
     static let slate = Color(red: 0.12, green: 0.16, blue: 0.22)
     static let muted = Color(red: 0.42, green: 0.38, blue: 0.33)
+
+    /// Readable ink on a board background: cream on dark canvases, dark ink on cream.
+    static func contrastingInk(forBackgroundHex hex: String) -> Color {
+        var raw = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if raw.hasPrefix("#") { raw.removeFirst() }
+        guard raw.count == 6, let value = Int(raw, radix: 16) else { return ink }
+        let r = Double((value >> 16) & 0xFF) / 255
+        let g = Double((value >> 8) & 0xFF) / 255
+        let b = Double(value & 0xFF) / 255
+        let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return luminance < 0.45 ? cream : ink
+    }
 }
 
 

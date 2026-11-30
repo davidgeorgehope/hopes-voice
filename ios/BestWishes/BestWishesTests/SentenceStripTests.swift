@@ -90,6 +90,7 @@ final class CardStoreStripTests: XCTestCase {
         store.tap(first)
         store.tap(second)
         XCTAssertEqual(store.strip.slugs, [first.slug, second.slug])
+        store.messageBar.clearAfterSpeak = false
         XCTAssertEqual(store.strip.cards, [first, second])
 
         store.speakStrip()

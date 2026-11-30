@@ -27,7 +27,7 @@ final class IgnoreRepeatUITests: XCTestCase {
         go.tap()
         let counted = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: barWords(app, "go"))
         wait(for: [counted], timeout: 3)
-        app.buttons["clearSentence"].tap()
+        app.clearSentenceStrip()
     }
 
     func testSettingsOffersIgnoreRepeatedTaps() {

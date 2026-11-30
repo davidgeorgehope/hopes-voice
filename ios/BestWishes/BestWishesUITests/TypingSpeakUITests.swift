@@ -90,6 +90,6 @@ final class TypingSpeakUITests: XCTestCase {
         let hi = app.staticTexts["hi"].exists || app.staticTexts["Hi"].exists || app.staticTexts["HI"].exists
         XCTAssertTrue(hi, "Speak should put the typed word on the message bar")
         keep(app, "typing-speak-on-bar")
-        if app.buttons["clearSentence"].exists { app.buttons["clearSentence"].tap() }
+        app.clearSentenceStrip()
     }
 }

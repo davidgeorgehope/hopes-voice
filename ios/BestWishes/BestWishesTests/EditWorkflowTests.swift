@@ -139,7 +139,8 @@ final class EditWorkflowTests: XCTestCase {
         let store = try makeStore()
         XCTAssertTrue(store.messageBar.speakOnTap)
         XCTAssertTrue(store.messageBar.speakOnBarTap)
-        XCTAssertFalse(store.messageBar.clearAfterSpeak)
+        XCTAssertTrue(store.messageBar.clearAfterSpeak)
+        XCTAssertEqual(store.messageBar.style, "compactBlue")
 
         store.setMessageBar(MessageBarSettings(speakOnTap: false, speakOnBarTap: true, clearAfterSpeak: true))
         XCTAssertFalse(store.messageBar.speakOnTap)
