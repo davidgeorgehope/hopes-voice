@@ -17,6 +17,17 @@ import com.davidgeorgehope.hopesvoice.data.BundledFixtures
 import com.davidgeorgehope.hopesvoice.data.ButtonFollowUp
 import com.davidgeorgehope.hopesvoice.data.FallbackBoardRepository
 import com.davidgeorgehope.hopesvoice.data.FileBoardOverlayStore
+import com.davidgeorgehope.hopesvoice.data.BoardImport
+import com.davidgeorgehope.hopesvoice.data.ButtonContentMode
+import com.davidgeorgehope.hopesvoice.data.ButtonDisplay
+import com.davidgeorgehope.hopesvoice.data.ButtonTextSize
+import com.davidgeorgehope.hopesvoice.data.ColorMode
+import com.davidgeorgehope.hopesvoice.data.ColorSettings
+import com.davidgeorgehope.hopesvoice.data.FileImportedBoardStore
+import com.davidgeorgehope.hopesvoice.data.FolderShareException
+import com.davidgeorgehope.hopesvoice.data.FolderShareIO
+import com.davidgeorgehope.hopesvoice.data.SearchHit
+import com.davidgeorgehope.hopesvoice.data.WordClass
 import com.davidgeorgehope.hopesvoice.data.FileMessageHistoryStore
 import com.davidgeorgehope.hopesvoice.data.FileProfilePreferencesStore
 import com.davidgeorgehope.hopesvoice.data.FolderCard
@@ -67,13 +78,17 @@ class BoardViewModel(
             return
         }
         if (!session.acceptTouch()) return
-        when (item) {
-            is BoardItem.Word -> {
-                session.tapWord(item.card)
-                publish()
-                loadThenWarm { session.applyAfterWord(item.slug) }
+        val action = session.actionFor(item.slug)
+        session.tap(item)
+        publish()
+        when (action) {
+            "home" -> goHome()
+            "back" -> goBack()
+            "clear", "delete-last", "speak-bar" -> return
+            else -> when (item) {
+                is BoardItem.Word -> loadThenWarm { session.applyAfterWord(item.slug) }
+                is BoardItem.Folder -> openFolder(item.folder)
             }
-            is BoardItem.Folder -> openFolder(item.folder)
         }
     }
 
@@ -295,6 +310,110 @@ class BoardViewModel(
         updatePreferences(session.preferences().copy(keepMessageHistory = keep))
     }
 
+    fun setColorMode(mode: ColorMode) {
+        val prefs = session.preferences()
+        val scheme = if (mode == ColorMode.CUSTOM) "custom" else WordClass.FITZGERALD_SCHEME
+        val applied = if (mode == ColorMode.CUSTOM) ColorMode.BORDER else mode
+        updatePreferences(prefs.copy(colors = prefs.colors.copy(scheme = scheme, mode = applied)))
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun setContentMode(mode: ButtonContentMode) {
+        val prefs = session.preferences()
+        updatePreferences(prefs.copy(display = prefs.display.copy(content = mode)))
+    }
+
+    fun setWordAbovePicture(value: Boolean) {
+        val prefs = session.preferences()
+        updatePreferences(prefs.copy(display = prefs.display.copy(wordAbovePicture = value)))
+    }
+
+    fun setTextSize(size: ButtonTextSize) {
+        val prefs = session.preferences()
+        updatePreferences(prefs.copy(display = prefs.display.copy(textSize = size)))
+    }
+
+    fun setChildCanSearch(value: Boolean) {
+        updatePreferences(session.preferences().copy(childCanSearch = value))
+    }
+
+    fun openSearch() {
+        if (!caregiver.isCaregiver && !session.preferences().childCanSearch) return
+        showSettings = false
+        showHistory = false
+        session.setShowSearch(true)
+        publish()
+    }
+
+    fun closeSearch() {
+        session.setShowSearch(false)
+        publish()
+    }
+
+    fun search(query: String) {
+        if (!caregiver.isCaregiver && !session.preferences().childCanSearch) return
+        session.search(query)
+        publish()
+    }
+
+    fun pickSearchHit(hit: SearchHit) {
+        session.startGuide(hit)
+        showSettings = false
+        publish()
+    }
+
+    fun cancelGuide() {
+        session.cancelGuide()
+        publish()
+    }
+
+    fun importBoardJson(text: String, sidecarDir: File? = null) {
+        if (!caregiver.isCaregiver) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                try {
+                    session.importBoard(BoardImport.decodeAndValidate(text), sidecarDir)
+                    session.loadHome()
+                } catch (_: Exception) {
+                    // session.importError already holds the reason
+                }
+            }
+            showSettings = false
+            publish()
+            warmImages()
+        }
+    }
+
+    fun exportBoardJson(): String = BoardImport.encode(session.exportBoard())
+
+    fun exportBoardFileName(): String = "HopesVoice-board.json"
+
+    fun removeImportedBoard() {
+        if (!caregiver.isCaregiver) return
+        session.clearImport()
+        loadThenWarm { session.loadHome() }
+        showSettings = false
+    }
+
+    fun importFolderJson(text: String) {
+        if (!caregiver.isCaregiver) return
+        loadThenWarm {
+            session.importFolderShare(FolderShareIO.decode(text))
+            session.reloadVisibleBoard()
+        }
+        showSettings = false
+    }
+
+    fun exportFolderJson(): Pair<String, String>? {
+        val folderId = session.state.folderId ?: return null
+        return try {
+            val share = session.exportFolderShare(folderId)
+            FolderShareIO.fileName(share.folderName) to FolderShareIO.encode(share)
+        } catch (_: FolderShareException) {
+            null
+        }
+    }
+
     fun closeEditor() {
         editorItem = null
         publish()
@@ -466,6 +585,8 @@ class BoardViewModel(
                     preferences = prefs,
                     overlays = FileBoardOverlayStore(File(dir, "overlays.json")),
                     history = FileMessageHistoryStore(File(dir, "history.json")),
+                    imported = FileImportedBoardStore(File(dir, "import.json")),
+                    assetStore = store,
                 ) to images
             }
             val (session, images) = stack(profiles.active)

@@ -1,0 +1,250 @@
+package com.davidgeorgehope.hopesvoice.data
+
+import java.io.File
+
+data class BoardSlot(
+    val row: Int,
+    val col: Int,
+    val item: BoardItem?,
+    val style: CellStyle = CellStyle.DEFAULT,
+    val action: String? = null,
+    val hidden: Boolean = false,
+) {
+    val slug: String? get() = item?.slug
+}
+
+data class ImportedLayout(
+    val boardId: String,
+    val title: String,
+    val rows: Int,
+    val cols: Int,
+    val slots: List<BoardSlot>,
+) {
+    fun visibleItems(): List<BoardItem> = slots.mapNotNull { if (it.hidden) null else it.item }
+}
+
+object ImportedBoard {
+    fun layout(
+        document: BoardImportDocument,
+        boardId: String,
+        colors: ColorSettings,
+        includeHidden: Boolean = false,
+    ): ImportedLayout? {
+        val board = document.boards.firstOrNull { it.id == boardId } ?: return null
+        val rows = maxOf(1, board.rows ?: document.profile.grid.rows)
+        val cols = maxOf(1, board.cols ?: document.profile.grid.cols)
+        val byPos = board.cells.associateBy { it.row to it.col }
+        val slots = ArrayList<BoardSlot>(rows * cols)
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
+                val cell = byPos[row to col]
+                if (cell == null) {
+                    slots += BoardSlot(row, col, item = null)
+                    continue
+                }
+                if (cell.hidden && !includeHidden) {
+                    slots += BoardSlot(row, col, item = null, hidden = true)
+                    continue
+                }
+                slots += slotFor(cell, colors)
+            }
+        }
+        return ImportedLayout(board.id, board.title, rows, cols, slots)
+    }
+
+    fun slotFor(cell: BoardImportCell, colors: ColorSettings): BoardSlot {
+        val style = colors.styleForImportCell(cell)
+        val item: BoardItem? = when (cell.type) {
+            "folder" -> BoardItem.Folder(
+                FolderCard(
+                    slug = cell.id,
+                    name = cell.label,
+                    imageUrl = null,
+                    folderId = cell.target,
+                    targetId = cell.target,
+                ),
+            )
+            "action" -> BoardItem.Word(WordCard(word = cell.label, slug = cell.id, imageUrl = "", audioUrl = ""))
+            else -> BoardItem.Word(
+                WordCard(word = cell.label, slug = cell.id, imageUrl = "", audioUrl = ""),
+            )
+        }
+        return BoardSlot(
+            row = cell.row,
+            col = cell.col,
+            item = item,
+            style = style,
+            action = if (cell.type == "action") cell.action else null,
+            hidden = cell.hidden,
+        )
+    }
+
+    fun colorSettings(profile: BoardImportProfile): ColorSettings = ColorSettings(
+        scheme = profile.colorScheme,
+        mode = ColorMode.decode(profile.colorMode),
+        colors = profile.colors,
+    )
+
+    fun buttonDisplay(profile: BoardImportProfile): ButtonDisplay = ButtonDisplay(
+        content = ButtonContentMode.PICTURE_AND_WORD,
+        wordAbovePicture = profile.messageBar.textAboveImage ?: false,
+        textSize = ButtonTextSize.MEDIUM,
+    )
+
+    fun messageBar(profile: BoardImportProfile): MessageBarSettings = MessageBarSettings(
+        speakOnTap = profile.messageBar.speakOnTap,
+        speakOnBarTap = profile.messageBar.speakOnBarTap,
+        clearAfterSpeak = profile.messageBar.clearAfterSpeak,
+    )
+
+    fun afterWord(profile: BoardImportProfile): AfterWord =
+        if (profile.folderBehavior.returnHomeAfterSelection) AfterWord.HOME else AfterWord.STAY
+
+    /**
+     * Build a `bestwishes.board/v1` document from the live (or fixture) boards so a
+     * family can move this profile to an iPad. Core-word home uses six columns.
+     */
+    fun exportDefault(
+        homeItems: List<BoardItem>,
+        folders: Map<String, List<BoardItem>>,
+        displayName: String = "Child 1",
+        colors: ColorSettings = ColorSettings.DEFAULT,
+        display: ButtonDisplay = ButtonDisplay.DEFAULT,
+        messageBar: MessageBarSettings = MessageBarSettings.DEFAULT,
+        afterWord: AfterWord = AfterWord.STAY,
+    ): BoardImportDocument {
+        val homeCells = packedCells(homeItems, cols = 6, colors)
+        val boards = mutableListOf(
+            BoardImportBoard(id = "home", title = "Home", rows = rowsNeeded(homeCells, 6), cols = 6, cells = homeCells),
+        )
+        for ((id, items) in folders) {
+            val cols = 6
+            val cells = packedCells(items, cols, colors)
+            val title = items.filterIsInstance<BoardItem.Folder>().firstOrNull()?.displayName
+                ?: homeItems.filterIsInstance<BoardItem.Folder>().firstOrNull { it.slug == id }?.displayName
+                ?: id
+            boards += BoardImportBoard(id = id, title = title, rows = rowsNeeded(cells, cols), cols = cols, cells = cells)
+        }
+        return BoardImportDocument(
+            format = BOARD_IMPORT_FORMAT,
+            source = "hopes-voice-android",
+            profile = BoardImportProfile(
+                displayName = displayName,
+                homeBoard = "home",
+                grid = BoardImportGrid(rows = 6, cols = 6),
+                messageBar = BoardImportMessageBar(
+                    speakOnTap = messageBar.speakOnTap,
+                    speakOnBarTap = messageBar.speakOnBarTap,
+                    clearAfterSpeak = messageBar.clearAfterSpeak,
+                    textAboveImage = display.wordAbovePicture,
+                ),
+                folderBehavior = BoardImportFolderBehavior(returnHomeAfterSelection = afterWord.kind == AfterWordKind.HOME),
+                colorScheme = colors.scheme,
+                colors = colors.colors,
+                colorMode = colors.mode.encode(),
+            ),
+            boards = boards,
+        )
+    }
+
+    private fun packedCells(items: List<BoardItem>, cols: Int, colors: ColorSettings): List<BoardImportCell> =
+        items.mapIndexed { index, item ->
+            val row = index / cols
+            val col = index % cols
+            when (item) {
+                is BoardItem.Folder -> BoardImportCell(
+                    id = item.slug,
+                    row = row,
+                    col = col,
+                    type = "folder",
+                    label = item.displayName,
+                    target = item.slug,
+                    border = "#${colors.styleFor(item.slug, item.displayName, isWord = false).borderHex}",
+                    bg = "#${colors.styleFor(item.slug, item.displayName, isWord = false).backgroundHex}",
+                )
+                is BoardItem.Word -> {
+                    val style = colors.styleFor(item.slug, item.displayName)
+                    val wordClass = WordClass.guess(item.displayName)
+                    BoardImportCell(
+                        id = item.slug,
+                        row = row,
+                        col = col,
+                        type = "word",
+                        label = item.displayName,
+                        pos = wordClass.importName,
+                        bg = "#${style.backgroundHex}",
+                        border = "#${style.borderHex}",
+                    )
+                }
+            }
+        }
+
+    private fun rowsNeeded(cells: List<BoardImportCell>, cols: Int): Int {
+        if (cells.isEmpty()) return 1
+        return maxOf(1, cells.maxOf { it.row } + 1, (cells.size + cols - 1) / cols)
+    }
+
+    /**
+     * Copy pictures that travel next to an import file into the per-profile
+     * asset store. `image.source=generate` is ignored here so we never call
+     * the paid picture API.
+     */
+    fun copySidecarImages(document: BoardImportDocument, baseDir: File, store: AssetStore): Int {
+        var copied = 0
+        for (board in document.boards) {
+            for (cell in board.cells) {
+                val image = cell.image ?: continue
+                if (image.source != "file") continue
+                val path = image.path?.trim().orEmpty()
+                if (path.isEmpty()) continue
+                val file = if (File(path).isAbsolute) File(path) else File(baseDir, path)
+                if (!file.isFile) continue
+                val bytes = file.readBytes()
+                if (bytes.isEmpty()) continue
+                if (store.writeImage(cell.id, bytes)) copied += 1
+            }
+        }
+        return copied
+    }
+}
+
+interface ImportedBoardStore {
+    fun read(): BoardImportDocument?
+    fun write(document: BoardImportDocument)
+    fun delete()
+}
+
+class MemoryImportedBoardStore(
+    initial: BoardImportDocument? = null,
+) : ImportedBoardStore {
+    private var value: BoardImportDocument? = initial
+    override fun read(): BoardImportDocument? = value
+    override fun write(document: BoardImportDocument) {
+        val report = BoardImport.validate(document)
+        if (!report.isValid) throw BoardImportException(report.errors)
+        value = document
+    }
+    override fun delete() { value = null }
+}
+
+class FileImportedBoardStore(private val file: File) : ImportedBoardStore {
+    override fun read(): BoardImportDocument? {
+        if (!file.isFile) return null
+        return try {
+            BoardImport.decodeAndValidate(file.readText())
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override fun write(document: BoardImportDocument) {
+        val report = BoardImport.validate(document)
+        if (!report.isValid) throw BoardImportException(report.errors)
+        file.parentFile?.mkdirs()
+        file.writeText(BoardImport.encode(document))
+    }
+
+    override fun delete() {
+        if (file.exists()) file.delete()
+    }
+}

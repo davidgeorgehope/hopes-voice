@@ -307,6 +307,27 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
 class BoardEditor(private val store: BoardOverlayStore) {
     fun current(): BoardOverlays = store.read()
 
+    fun applyShare(applied: AppliedFolderShare): AppliedFolderShare {
+        val overlays = store.read()
+        val order = overlays.order.toMutableMap()
+        for (folder in applied.addedFolders) {
+            val key = BoardOverlays.orderKey(folder.parentId)
+            order[key] = order[key].orEmpty() + folder.slug
+        }
+        for (word in applied.addedWords) {
+            val key = BoardOverlays.orderKey(word.folderId)
+            order[key] = order[key].orEmpty() + word.slug
+        }
+        store.write(
+            overlays.copy(
+                addedFolders = overlays.addedFolders + applied.addedFolders,
+                addedWords = overlays.addedWords + applied.addedWords,
+                order = order,
+            ),
+        )
+        return applied
+    }
+
     fun addWord(raw: String, folderId: String?): AddedWord? {
         val word = raw.trim()
         if (word.isEmpty()) return null

@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.runtime.key
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +54,10 @@ import com.davidgeorgehope.hopesvoice.board.CoreWords
 import com.davidgeorgehope.hopesvoice.data.AfterWord
 import com.davidgeorgehope.hopesvoice.data.BoardItem
 import com.davidgeorgehope.hopesvoice.data.MessageHistoryItem
+import com.davidgeorgehope.hopesvoice.data.SearchHit
+import com.davidgeorgehope.hopesvoice.data.ButtonContentMode
+import com.davidgeorgehope.hopesvoice.data.ButtonTextSize
+import com.davidgeorgehope.hopesvoice.data.ColorMode
 import com.davidgeorgehope.hopesvoice.data.BoardSource
 import com.davidgeorgehope.hopesvoice.ui.theme.ClearRed
 import com.davidgeorgehope.hopesvoice.ui.theme.Cream
@@ -114,6 +122,21 @@ fun BoardScreen(
     onOpenEditorFolder: () -> Unit = {},
     onAddWord: (String) -> Unit = {},
     onAddFolder: (String) -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onCloseSearch: () -> Unit = {},
+    onSearch: (String) -> Unit = {},
+    onPickSearchHit: (SearchHit) -> Unit = {},
+    onCancelGuide: () -> Unit = {},
+    onColorMode: (ColorMode) -> Unit = {},
+    onContentMode: (ButtonContentMode) -> Unit = {},
+    onWordAbovePicture: (Boolean) -> Unit = {},
+    onTextSize: (ButtonTextSize) -> Unit = {},
+    onChildCanSearch: (Boolean) -> Unit = {},
+    onImportBoard: () -> Unit = {},
+    onExportBoard: () -> Unit = {},
+    onImportFolder: () -> Unit = {},
+    onExportFolder: () -> Unit = {},
+    onRemoveImport: () -> Unit = {},
 ) {
     var adding by remember { mutableStateOf<String?>(null) }
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
@@ -146,12 +169,23 @@ fun BoardScreen(
             onToggleEditing = onToggleEditing,
             onOpenHistory = onOpenHistory,
             onOpenSettings = onOpenSettings,
+            onOpenSearch = onOpenSearch,
         )
-        if (state.keepMessageHistory && !state.isCaregiver) {
-            TextButton(
-                onClick = onOpenHistory,
-                modifier = Modifier.testTag("kidHistoryButton"),
-            ) { Text("History") }
+        if (!state.isCaregiver) {
+            Row {
+                if (state.keepMessageHistory) {
+                    TextButton(
+                        onClick = onOpenHistory,
+                        modifier = Modifier.testTag("kidHistoryButton"),
+                    ) { Text("History") }
+                }
+                if (state.childCanSearch) {
+                    TextButton(
+                        onClick = onOpenSearch,
+                        modifier = Modifier.testTag("kidSearchButton"),
+                    ) { Text("Search") }
+                }
+            }
         }
         when (state.source) {
             BoardSource.FIXTURE -> Text(
@@ -167,6 +201,12 @@ fun BoardScreen(
                 modifier = Modifier.testTag("cacheBanner"),
             )
             BoardSource.API -> Unit
+            BoardSource.IMPORTED -> Text(
+                text = "Showing a board imported onto this profile. Removing it restores the live or saved board.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Ink.copy(alpha = 0.7f),
+                modifier = Modifier.testTag("importedBanner"),
+            )
         }
         MessageBarRow(
             state = state,
@@ -189,21 +229,42 @@ fun BoardScreen(
                     onClick = onHome,
                     modifier = Modifier
                         .testTag("homeButton")
-                        .semantics { contentDescription = "Home" },
+                        .semantics { contentDescription = "Home" }
+                        .then(
+                            if (state.highlightId == "folderHome") Modifier.border(3.dp, SpeakGreen, RoundedCornerShape(8.dp))
+                            else Modifier
+                        ),
                 ) {
                     Text("Home")
                 }
             }
         }
-        if (state.loading && state.items.isEmpty()) {
+        state.searchGuide?.next?.let { step ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .testTag("searchGuideBanner"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Find ${state.searchGuide?.targetLabel}: ${step.instruction}",
+                    modifier = Modifier.weight(1f),
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                TextButton(onClick = onCancelGuide, modifier = Modifier.testTag("cancelGuideButton")) {
+                    Text("Cancel")
+                }
+            }
+        }
+        if (state.loading && state.items.isEmpty() && state.slots.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         } else {
             BoardGrid(
-                items = state.items,
-                isHome = state.isHome,
-                imagePaths = state.imagePaths,
+                state = state,
                 onTapItem = onTapItem,
                 holdToSelectSeconds = if (state.isEditing) 0.0 else state.holdToSelectSeconds,
                 modifier = Modifier
@@ -265,7 +326,24 @@ fun BoardScreen(
             onAfterWord = onAfterWordDefault,
             onKeepHistory = onKeepHistory,
             onClearHistory = onClearHistory,
+            onColorMode = onColorMode,
+            onContentMode = onContentMode,
+            onWordAbovePicture = onWordAbovePicture,
+            onTextSize = onTextSize,
+            onChildCanSearch = onChildCanSearch,
+            onImportBoard = onImportBoard,
+            onExportBoard = onExportBoard,
+            onImportFolder = onImportFolder,
+            onExportFolder = onExportFolder,
+            onRemoveImport = onRemoveImport,
             onClose = onCloseSettings,
+        )
+    } else if (state.showSearch) {
+        SearchSheet(
+            state = state,
+            onSearch = onSearch,
+            onPick = onPickSearchHit,
+            onClose = onCloseSearch,
         )
     } else if (state.showEditor && state.editor != null) {
         ButtonEditorSheet(
@@ -381,38 +459,59 @@ private fun BarButton(label: String, color: androidx.compose.ui.graphics.Color, 
 
 @Composable
 private fun BoardGrid(
-    items: List<BoardItem>,
-    isHome: Boolean,
-    imagePaths: Map<String, String>,
+    state: BoardUiState,
     onTapItem: (BoardItem) -> Unit,
     modifier: Modifier = Modifier,
     holdToSelectSeconds: Double = 0.0,
 ) {
     BoxWithConstraints(modifier = modifier) {
-        val columns = if (isHome) CoreWords.COLUMNS_PER_ROW else if (maxWidth >= 600.dp) 4 else 3
-        val rows = items.chunked(columns)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+        val columns = when {
+            state.usesImportedBoard || state.slots.isNotEmpty() -> maxOf(1, state.gridCols)
+            state.isHome -> CoreWords.COLUMNS_PER_ROW
+            maxWidth >= 600.dp -> 4
+            else -> 3
+        }
+        val slots = if (state.slots.isNotEmpty()) {
+            state.slots
+        } else {
+            state.items.mapIndexed { index, item ->
+                com.davidgeorgehope.hopesvoice.data.BoardSlot(
+                    row = index / columns,
+                    col = index % columns,
+                    item = item,
+                    style = state.styles[item.slug] ?: com.davidgeorgehope.hopesvoice.data.CellStyle.DEFAULT,
+                )
+            }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize().testTag("boardGrid"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            rows.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    row.forEach { item ->
+            itemsIndexed(
+                items = slots,
+                key = { index, slot -> slot.item?.slug ?: "empty-${slot.row}-${slot.col}-$index" },
+            ) { _, slot ->
+                val item = slot.item
+                if (item == null) {
+                    Spacer(Modifier.aspectRatio(1f))
+                } else {
+                    key(item.slug) {
                         PecsBoardTile(
                             item = item,
-                            imagePath = imagePaths[item.slug],
+                            imagePath = state.imagePaths[item.slug],
                             onClick = { onTapItem(item) },
-                            modifier = Modifier.weight(1f),
                             holdToSelectSeconds = holdToSelectSeconds,
+                            style = state.styles[item.slug] ?: slot.style,
+                            display = state.display,
+                            highlighted = state.highlightId == item.slug ||
+                                state.highlightId == "folder:${item.slug}" ||
+                                (item is BoardItem.Folder && (
+                                    state.highlightId == "folder:${item.folder.targetId ?: item.slug}" ||
+                                    state.highlightId == "folderHome" && item.slug == "folderHome"
+                                )),
                         )
-                    }
-                    repeat(columns - row.size) {
-                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
