@@ -31,7 +31,7 @@ import org.junit.Test
 import java.nio.file.Files
 
 private class SilentSpeaker : Speaker {
-    override fun speak(text: String) {}
+    override fun speak(text: String, volume: Float, flush: Boolean) {}
     override fun stop() {}
 }
 

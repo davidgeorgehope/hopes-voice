@@ -22,10 +22,10 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Speak on tap (default on) and speak the bar (default on)
 - [x] Clear after Speak (default off; covered by tests)
 - [x] Offline speech from on-device text-to-speech
-- [ ] Offline speech from cached recorded voices / MP3s
-- [ ] Word forms on long-press
-- [ ] Typing keyboard and speak-as-I-type options
-- [ ] Per-message volume (softer / normal / loud)
+- [x] Offline speech from a recorded voice saved on a button (local recording, play instead of TTS unless spoken text is set; remote sync of recordings is later)
+- [x] Word forms on long-press (and long-press a chip on the message bar to change the form in place)
+- [x] Typing keyboard and speak-as-I-type options (letters, words, sentences, punctuation, big keys)
+- [x] Per-message volume (Soft / Normal / Loud) for the next spoken message, off until a caregiver turns it on
 - [x] Spoken-message history (save, replay, clear, per-profile toggle)
 
 ## Navigation and layout
@@ -33,9 +33,9 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Folders: open, Home back to the root board
 - [x] Sticky core words (36-word home grid, six columns, same order as iOS)
 - [x] Back (folder stack deeper than one level)
-- [ ] 2 / 3 / 4 (and later per-board) grid size as a caregiver setting (v0 uses 6 on home and 3 or 4 in a folder)
+- [x] 2–8 column and row grid size as a caregiver setting (Auto is 3×4 on a phone and 4×6 on a tablet; home core words stay six columns)
 - [x] Fitzgerald color-by-word-type (PECS rim colors by default; fill or off in Settings)
-- [ ] Page buttons and scroll-by-page on tall boards
+- [x] Page buttons and scroll-by-page on tall boards (optional Next / Previous and “page N of M”)
 - [x] Picture-only / word-only / both display modes, word above or below the picture, and small / medium / large labels
 
 ## Caregiver tools
@@ -48,14 +48,14 @@ Legend: done, partial (v0 or a first cut), not started.
 - [ ] Recents (search remembers recent queries; a dedicated recents board is later)
 - [x] Guided folder search (path to a word, highlight the next button; child search is off until a caregiver turns it on)
 - [ ] Voice-add
-- [x] Button editor (label, spoken text, after-word; picture, color, and folder link later)
+- [x] Button editor (label, spoken text, after-word, recorded voice; picture, color, and folder link later)
 - [x] Share and import a single folder (`hopesvoice.folder/v1`, additive, remapped ids, SHA-256 picture checks)
 - [x] Vocabulary backup and restore via `bestwishes.board/v1` export / import (per profile; remove import to restore the live or saved board)
 
 ## Profiles, settings, help
 
 - [x] Multiple profiles on one device
-- [x] Settings that persist for touch (hold to select, ignore repeated taps, after-word), spoken-message history, Fitzgerald colors, button look, and child search; grid size / voice later
+- [x] Settings that persist for touch, spoken-message history, Fitzgerald colors, button look, child search, word forms, typing speak, grid size, page buttons, and per-message volume
 - [ ] First-run checklist and in-app Help
 - [ ] In-app switch scanning
 

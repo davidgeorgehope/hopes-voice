@@ -126,4 +126,8 @@ data class SentenceStrip(
         if (chips.isEmpty()) this else copy(chips = chips.dropLast(1))
 
     fun clear(): SentenceStrip = copy(chips = emptyList())
+
+    /** Change one chip's spoken form in place. The button (and its picture) stay the same. */
+    fun replaceText(id: Long, text: String?): SentenceStrip =
+        copy(chips = chips.map { if (it.id == id) it.copy(text = text) else it })
 }

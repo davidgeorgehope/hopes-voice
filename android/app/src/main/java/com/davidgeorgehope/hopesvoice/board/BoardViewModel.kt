@@ -24,6 +24,13 @@ import com.davidgeorgehope.hopesvoice.data.ButtonTextSize
 import com.davidgeorgehope.hopesvoice.data.ColorMode
 import com.davidgeorgehope.hopesvoice.data.ColorSettings
 import com.davidgeorgehope.hopesvoice.data.FileImportedBoardStore
+import com.davidgeorgehope.hopesvoice.data.WordForms
+import com.davidgeorgehope.hopesvoice.data.WordCard
+import com.davidgeorgehope.hopesvoice.data.TypingSpeakSettings
+import com.davidgeorgehope.hopesvoice.data.MessageVolume
+import com.davidgeorgehope.hopesvoice.data.MessageChip
+import com.davidgeorgehope.hopesvoice.data.FileVoiceStore
+import com.davidgeorgehope.hopesvoice.data.BoardPaging
 import com.davidgeorgehope.hopesvoice.data.FolderShareException
 import com.davidgeorgehope.hopesvoice.data.FolderShareIO
 import com.davidgeorgehope.hopesvoice.data.SearchHit
@@ -90,6 +97,30 @@ class BoardViewModel(
                 is BoardItem.Folder -> openFolder(item.folder)
             }
         }
+    }
+
+    fun onLongPress(item: BoardItem) {
+        if (isEditing && caregiver.isCaregiver) return
+        if (item is BoardItem.Word) {
+            if (session.openForms(item.card)) publish()
+        }
+    }
+
+    fun onLongPressChip(chip: MessageChip) {
+        if (session.openChipForms(chip)) publish()
+    }
+
+    fun closeForms() {
+        session.closeForms()
+        publish()
+    }
+
+    fun pickForm(form: String) {
+        val chipId = session.state.formsChipId
+        val card = session.state.formsCard ?: return
+        if (chipId != null) session.changeChipForm(chipId, form) else session.tapForm(card, form)
+        publish()
+        loadThenWarm { session.applyAfterWord(card.slug) }
     }
 
     fun goBack() {
@@ -335,6 +366,110 @@ class BoardViewModel(
 
     fun setChildCanSearch(value: Boolean) {
         updatePreferences(session.preferences().copy(childCanSearch = value))
+    }
+
+    fun setWordFormKinds(kinds: WordForms.Kinds) {
+        updatePreferences(session.preferences().copy(wordFormKinds = kinds))
+    }
+
+    fun setVerbFormLevel(level: WordForms.VerbLevel) {
+        updatePreferences(session.preferences().copy(verbFormLevel = level))
+    }
+
+    fun setTypingSpeak(value: TypingSpeakSettings) {
+        updatePreferences(session.preferences().copy(typingSpeak = value))
+    }
+
+    fun setPaging(value: BoardPaging) {
+        updatePreferences(session.preferences().copy(paging = value))
+        publish()
+    }
+
+    fun setGridColumns(value: Int) {
+        updatePreferences(session.preferences().copy(gridColumns = value))
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun setGridRows(value: Int) {
+        updatePreferences(session.preferences().copy(gridRows = value))
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun setShowMessageVolume(value: Boolean) {
+        updatePreferences(session.preferences().copy(showMessageVolume = value))
+    }
+
+    fun setPendingVolume(level: MessageVolume) {
+        session.setPendingVolume(level)
+        publish()
+    }
+
+    fun setPage(page: Int) {
+        session.setPage(page)
+        publish()
+    }
+
+    fun setViewportWide(wide: Boolean) {
+        session.setViewportWide(wide)
+        publish()
+    }
+
+    fun previewRecordedVoice(slug: String) {
+        session.previewRecordedVoice(slug)
+    }
+
+    fun openKeyboard() {
+        session.setShowKeyboard(true)
+        publish()
+    }
+
+    fun closeKeyboard() {
+        session.setShowKeyboard(false)
+        publish()
+    }
+
+    fun typeIntoKeyboard(addition: String) {
+        session.typeIntoKeyboard(addition)
+        publish()
+    }
+
+    fun backspaceKeyboard() {
+        session.backspaceKeyboard()
+        publish()
+    }
+
+    fun clearKeyboard() {
+        session.clearKeyboard()
+        publish()
+    }
+
+    fun addTypedToBar() {
+        session.addTypedToMessageBar()
+        session.clearKeyboard()
+        session.setShowKeyboard(false)
+        publish()
+    }
+
+    fun speakTyped() {
+        session.speakTyped()
+        publish()
+    }
+
+    fun acceptKeyboardSuggestion(word: String) {
+        session.acceptKeyboardSuggestion(word)
+        publish()
+    }
+
+    fun saveRecordedVoice(slug: String, bytes: ByteArray) {
+        if (!caregiver.isCaregiver) return
+        session.setRecordedVoice(slug, bytes)
+        publish()
+    }
+
+    fun clearRecordedVoice(slug: String) {
+        if (!caregiver.isCaregiver) return
+        session.clearRecordedVoice(slug)
+        publish()
     }
 
     fun openSearch() {
@@ -587,6 +722,7 @@ class BoardViewModel(
                     history = FileMessageHistoryStore(File(dir, "history.json")),
                     imported = FileImportedBoardStore(File(dir, "import.json")),
                     assetStore = store,
+                    voices = FileVoiceStore(File(dir, "assets")),
                 ) to images
             }
             val (session, images) = stack(profiles.active)

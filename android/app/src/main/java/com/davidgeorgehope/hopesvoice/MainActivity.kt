@@ -121,6 +121,38 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onRemoveImport = viewModel::removeImportedBoard,
+                    onOpenKeyboard = viewModel::openKeyboard,
+                    onCloseKeyboard = viewModel::closeKeyboard,
+                    onTypeKey = viewModel::typeIntoKeyboard,
+                    onBackspaceKeyboard = viewModel::backspaceKeyboard,
+                    onClearKeyboard = viewModel::clearKeyboard,
+                    onSpeakTyped = viewModel::speakTyped,
+                    onAddTypedToBar = viewModel::addTypedToBar,
+                    onAcceptSuggestion = viewModel::acceptKeyboardSuggestion,
+                    onLongPressItem = viewModel::onLongPress,
+                    onLongPressChip = viewModel::onLongPressChip,
+                    onPickForm = viewModel::pickForm,
+                    onCloseForms = viewModel::closeForms,
+                    onSetPendingVolume = viewModel::setPendingVolume,
+                    onPreviousPage = { viewModel.setPage(viewModel.state.value.page - 1) },
+                    onNextPage = { viewModel.setPage(viewModel.state.value.page + 1) },
+                    onSetViewportWide = viewModel::setViewportWide,
+                    onWordFormKinds = viewModel::setWordFormKinds,
+                    onVerbFormLevel = viewModel::setVerbFormLevel,
+                    onTypingSpeak = viewModel::setTypingSpeak,
+                    onPaging = viewModel::setPaging,
+                    onGridColumns = viewModel::setGridColumns,
+                    onGridRows = viewModel::setGridRows,
+                    onShowMessageVolume = viewModel::setShowMessageVolume,
+                    onSaveRecording = { bytes ->
+                        viewModel.state.value.editor?.let { viewModel.saveRecordedVoice(it.slug, bytes) }
+                    },
+                    onClearRecording = {
+                        viewModel.state.value.editor?.let { viewModel.clearRecordedVoice(it.slug) }
+                    },
+                    onPlayRecording = {
+                        viewModel.state.value.editor?.let { viewModel.previewRecordedVoice(it.slug) }
+                    },
                 )
             }
         }

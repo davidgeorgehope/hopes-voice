@@ -4,7 +4,9 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +88,7 @@ object DecodedBitmapCache {
  * on top (or below the word), dark label, and a large hit target. Missing
  * pictures use a letter placeholder instead of a broken-image mark.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PecsBoardTile(
     item: BoardItem,
@@ -96,6 +99,7 @@ fun PecsBoardTile(
     style: CellStyle = CellStyle.DEFAULT,
     display: ButtonDisplay = ButtonDisplay.DEFAULT,
     highlighted: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val isFolder = item is BoardItem.Folder
     val shape = RoundedCornerShape(if (isFolder) 10.dp else 12.dp)
@@ -114,6 +118,8 @@ fun PecsBoardTile(
                 },
             )
         }
+    } else if (onLongClick != null) {
+        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
     } else {
         Modifier.clickable(onClick = onClick)
     }
