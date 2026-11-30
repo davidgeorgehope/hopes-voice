@@ -48,6 +48,46 @@ object MessageHistory {
     /** Cap so a cheap tablet does not keep years of rows. */
     const val CAP = 200
 
+    fun encodeItems(items: List<MessageHistoryItem>): kotlinx.serialization.json.JsonArray {
+        return kotlinx.serialization.json.JsonArray(
+            items.map { item ->
+                kotlinx.serialization.json.JsonObject(
+                    mapOf(
+                        "id" to kotlinx.serialization.json.JsonPrimitive(item.id),
+                        "spokenAtMs" to kotlinx.serialization.json.JsonPrimitive(item.spokenAtMs),
+                        "parts" to kotlinx.serialization.json.JsonArray(
+                            item.parts.map { part ->
+                                kotlinx.serialization.json.JsonObject(
+                                    mapOf(
+                                        "slug" to kotlinx.serialization.json.JsonPrimitive(part.slug),
+                                        "text" to kotlinx.serialization.json.JsonPrimitive(part.text),
+                                    ),
+                                )
+                            },
+                        ),
+                    ),
+                )
+            },
+        )
+    }
+
+    fun decodeItems(raw: kotlinx.serialization.json.JsonElement): List<MessageHistoryItem>? {
+        val array = raw as? kotlinx.serialization.json.JsonArray ?: return null
+        return array.mapNotNull { el ->
+            val obj = el as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+            val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val at = obj["spokenAtMs"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+            val parts = obj["parts"]?.jsonArray?.mapNotNull { partEl ->
+                val part = partEl as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                val slug = part["slug"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val spoken = part["text"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                MessageHistoryItem.Part(slug = slug, text = spoken)
+            }.orEmpty()
+            MessageHistoryItem(id = id, spokenAtMs = at, parts = parts)
+        }
+    }
+
+
     fun sanitized(items: List<MessageHistoryItem>): List<MessageHistoryItem> {
         val seen = mutableSetOf<String>()
         val result = ArrayList<MessageHistoryItem>()
@@ -58,6 +98,31 @@ object MessageHistory {
             if (result.size == CAP) break
         }
         return result
+    }
+
+    /** Union by id, honouring deletes. `null` means this side is not syncing history. */
+    fun merge(
+        base: List<MessageHistoryItem>?,
+        local: List<MessageHistoryItem>?,
+        remote: List<MessageHistoryItem>?,
+    ): List<MessageHistoryItem>? {
+        if (local == null && remote == null) return base
+        if (local == null) return (remote ?: base)?.let { sanitized(it) }
+        if (remote == null) return sanitized(local)
+        val baseItems = base.orEmpty()
+        val localItems = local
+        val remoteItems = remote
+        val byId = LinkedHashMap<String, MessageHistoryItem>()
+        for (item in baseItems + remoteItems + localItems) byId[item.id] = item
+        val baseSet = baseItems.map { it.id }.toSet()
+        val localSet = localItems.map { it.id }.toSet()
+        val remoteSet = remoteItems.map { it.id }.toSet()
+        val keep = ArrayList<MessageHistoryItem>()
+        for (id in baseSet + localSet + remoteSet) {
+            val present = if (localSet.contains(id) != baseSet.contains(id)) localSet.contains(id) else remoteSet.contains(id)
+            if (present) byId[id]?.let { keep.add(it) }
+        }
+        return sanitized(keep)
     }
 
     fun groupFor(spokenAtMs: Long, nowMs: Long, calendar: Calendar = Calendar.getInstance()): MessageHistoryGroup {

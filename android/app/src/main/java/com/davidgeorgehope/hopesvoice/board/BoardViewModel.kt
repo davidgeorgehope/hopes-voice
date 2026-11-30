@@ -50,6 +50,18 @@ import com.davidgeorgehope.hopesvoice.data.FolderCard
 import com.davidgeorgehope.hopesvoice.data.ImageCache
 import com.davidgeorgehope.hopesvoice.data.MessageHistoryItem
 import com.davidgeorgehope.hopesvoice.data.OkHttpGetter
+
+import com.davidgeorgehope.hopesvoice.data.FileSyncStore
+import com.davidgeorgehope.hopesvoice.data.FileSyncTokenStore
+import com.davidgeorgehope.hopesvoice.data.HttpCardApi
+import com.davidgeorgehope.hopesvoice.data.HttpSyncClient
+import com.davidgeorgehope.hopesvoice.data.SyncClient
+import com.davidgeorgehope.hopesvoice.data.SyncError
+import com.davidgeorgehope.hopesvoice.data.SyncPlanner
+import com.davidgeorgehope.hopesvoice.data.SyncStatus
+import com.davidgeorgehope.hopesvoice.data.SyncStore
+import com.davidgeorgehope.hopesvoice.data.SyncWorker
+import okhttp3.OkHttpClient
 import com.davidgeorgehope.hopesvoice.data.ProfilePreferences
 import com.davidgeorgehope.hopesvoice.speech.Speaker
 import kotlinx.coroutines.Dispatchers
@@ -60,13 +72,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+data class ProfileRuntime(
+    val session: BoardSession,
+    val images: ImageCache,
+    val syncStore: SyncStore? = null,
+)
+
 class BoardViewModel(
     private var session: BoardSession,
     private var imageCache: ImageCache? = null,
     private val caregiver: CaregiverMode,
     private val profiles: ProfileStore,
-    private val rebuild: (KidProfile) -> Pair<BoardSession, ImageCache>,
+    private val rebuild: (KidProfile) -> ProfileRuntime,
     private val help: CaregiverHelp = CaregiverHelp(),
+    private val tokenStore: FileSyncTokenStore? = null,
+    private val baseUrl: String = "",
+    private val httpClient: OkHttpClient? = null,
 ) : ViewModel() {
     private var showScanSetup: Boolean = false
     private val scanner: SwitchScanner = SwitchScanner { seconds, action ->
@@ -86,11 +107,177 @@ class BoardViewModel(
     private var showHistory: Boolean = false
     private var showSettings: Boolean = false
     private var editorItem: BoardItem? = null
+    private var syncStore: SyncStore? = null
+    private var syncWorker: SyncWorker? = null
+    private var syncStatus: SyncStatus = SyncStatus.OFF
+    private var syncMessage: String? = null
+    private var lastInteractionMs: Long = System.currentTimeMillis()
 
     init {
         scanner.onActivate = { target -> activateScan(target.id) }
         scanner.onCue = { name -> session.speakCue(name) }
+        // Factory sets syncStore after construction via attachSync; tests leave it unset.
         refreshHome()
+        viewModelScope.launch {
+            while (true) {
+                delay(2_000)
+                maybeIdleSync()
+            }
+        }
+    }
+
+    fun attachSync(store: SyncStore?) {
+        syncStore = store
+        syncWorker = store?.let { SyncWorker(it, deviceName = "Android") }
+        syncStatus = if (tokenStore?.read().isNullOrBlank()) SyncStatus.OFF else SyncStatus.IDLE
+        applyStagedNow()
+        if (hasSyncToken()) {
+            viewModelScope.launch { runSync(quiet = true) }
+        }
+        publish()
+    }
+
+    private fun hasSyncToken(): Boolean = !tokenStore?.read().isNullOrBlank()
+
+    private fun noteInteraction() {
+        lastInteractionMs = System.currentTimeMillis()
+    }
+
+    private fun safeToApply(): Boolean {
+        return session.state.strip.isEmpty && !isEditing && !session.state.showVoiceConfirm && !session.state.showEditor
+    }
+
+    private fun applyStagedNow() {
+        val store = syncStore ?: return
+        val plan = SyncPlanner.applyPlan(store) ?: return
+        SyncPlanner.writeAndCommit(store, plan.first)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { session.reloadVisibleBoard() }
+            publish()
+            warmImages()
+        }
+    }
+
+    private suspend fun maybeIdleSync() {
+        if (!hasSyncToken()) return
+        if (System.currentTimeMillis() - lastInteractionMs < 20_000L) return
+        if (!safeToApply()) return
+        if (syncStore?.loadState()?.pending != null) {
+            withContext(Dispatchers.Main) { applyStagedNow() }
+        }
+        runSync(quiet = true)
+    }
+
+    private suspend fun runSync(quiet: Boolean) {
+        val token = tokenStore?.read() ?: return
+        val client = httpClient ?: return
+        val worker = syncWorker ?: return
+        val store = syncStore ?: return
+        if (!quiet) {
+            syncStatus = SyncStatus.SYNCING
+            withContext(Dispatchers.Main) { publish() }
+        }
+        try {
+            val outcome = withContext(Dispatchers.IO) {
+                worker.sync(profiles.active.fileKey, HttpSyncClient(baseUrl, token, client))
+            }
+            syncStatus = SyncStatus.IDLE
+            syncMessage = null
+            if (outcome.hasPendingUpdate && (safeToApply() || !quiet)) {
+                applyStagedNow()
+            }
+        } catch (_: SyncError.Offline) {
+            syncStatus = SyncStatus.OFFLINE
+        } catch (_: SyncError.Unauthorized) {
+            syncStatus = SyncStatus.UNAUTHORIZED
+        } catch (error: SyncError) {
+            syncStatus = SyncStatus.ERROR
+            syncMessage = error.message
+        } catch (_: Exception) {
+            if (!quiet) {
+                syncStatus = SyncStatus.ERROR
+                syncMessage = "Sync could not finish."
+            }
+        }
+        withContext(Dispatchers.Main) { publish() }
+    }
+
+    fun setSyncToken(token: String) {
+        if (!caregiver.isCaregiver) return
+        tokenStore?.write(token)
+        syncStatus = if (hasSyncToken()) SyncStatus.IDLE else SyncStatus.OFF
+        syncMessage = null
+        publish()
+        if (hasSyncToken()) viewModelScope.launch { runSync(quiet = false) }
+    }
+
+    fun clearSyncToken() {
+        if (!caregiver.isCaregiver) return
+        tokenStore?.write(null)
+        syncStatus = SyncStatus.OFF
+        syncMessage = null
+        publish()
+    }
+
+    fun syncNow() {
+        if (!caregiver.isCaregiver) return
+        noteInteraction()
+        if (!hasSyncToken()) {
+            syncStatus = SyncStatus.OFF
+            publish()
+            return
+        }
+        viewModelScope.launch { runSync(quiet = false) }
+    }
+
+    fun setSyncsMessageHistory(value: Boolean) {
+        if (!caregiver.isCaregiver) return
+        session.updatePreferences(session.preferences().copy(syncsMessageHistory = value))
+        publish()
+    }
+
+    fun startVoiceAdd() {
+        if (!caregiver.isCaregiver) return
+        noteInteraction()
+        session.setVoiceListening(true)
+        publish()
+    }
+
+    fun onVoiceTranscript(transcript: String) {
+        if (!caregiver.isCaregiver) return
+        noteInteraction()
+        session.beginVoiceConfirm(transcript)
+        publish()
+    }
+
+    fun onVoiceListenEnded() {
+        session.setVoiceListening(false)
+        publish()
+    }
+
+    fun onVoiceError(message: String) {
+        session.setVoiceError(message)
+        publish()
+    }
+
+    fun setVoiceConfirmWord(word: String) {
+        session.setVoiceConfirmWord(word)
+        publish()
+    }
+
+    fun cancelVoiceConfirm() {
+        session.cancelVoiceConfirm()
+        publish()
+    }
+
+    fun confirmVoiceAdd() {
+        if (!caregiver.isCaregiver) return
+        noteInteraction()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { session.confirmVoiceAdd() }
+            session.reloadVisibleBoard()
+            publish()
+        }
     }
 
     fun refreshHome() {
@@ -98,6 +285,7 @@ class BoardViewModel(
     }
 
     fun onTap(item: BoardItem) {
+        noteInteraction()
         if (isEditing && caregiver.isCaregiver) {
             editorItem = item
             showHistory = false
@@ -196,6 +384,7 @@ class BoardViewModel(
     }
 
     fun lock() {
+        session.cancelVoiceConfirm()
         caregiver.lock()
         showProfiles = false
         settingPIN = false
@@ -751,9 +940,10 @@ class BoardViewModel(
     }
 
     private fun bindActiveProfile() {
-        val (newSession, newCache) = rebuild(profiles.active)
-        session = newSession
-        imageCache = newCache
+        val runtime = rebuild(profiles.active)
+        session = runtime.session
+        imageCache = runtime.images
+        attachSync(runtime.syncStore)
         loadThenWarm { session.loadHome() }
     }
 
@@ -809,6 +999,10 @@ class BoardViewModel(
             activeHint = if (caregiver.isCaregiver) help.activeHint?.encode() else null,
             hintText = if (caregiver.isCaregiver) help.activeHint?.text else null,
             checklistCompleted = help.completedItems.map { it.encode() }.toSet(),
+            hasSyncToken = hasSyncToken(),
+            syncStatus = syncStatus.text(version = syncStore?.loadState()?.baseVersion ?: 0, message = syncMessage),
+            syncVersion = syncStore?.loadState()?.baseVersion ?: 0,
+            syncsMessageHistory = board.syncsMessageHistory,
         )
 
     private fun currentImagePaths(): Map<String, String> {
@@ -859,7 +1053,9 @@ class BoardViewModel(
                 attemptsFile = File(root, "caregiver-pin-attempts"),
             )
             val client = ApiBoardRepository.defaultClient()
-            fun stack(profile: KidProfile): Pair<BoardSession, ImageCache> {
+            val tokenStore = FileSyncTokenStore(File(root, "sync-token"))
+            val cards = HttpCardApi(baseUrl = baseUrl, client = client)
+            fun stack(profile: KidProfile): ProfileRuntime {
                 val dir = profiles.directoryFor(profile)
                 val store = AssetStore(dir)
                 val repository = FallbackBoardRepository(
@@ -873,28 +1069,49 @@ class BoardViewModel(
                     baseUrl = baseUrl,
                 )
                 val prefs = FileProfilePreferencesStore(File(dir, "preferences.json"))
-                return BoardSession(
+                val overlays = FileBoardOverlayStore(File(dir, "overlays.json"))
+                val history = FileMessageHistoryStore(File(dir, "history.json"))
+                val imported = FileImportedBoardStore(File(dir, "import.json"))
+                val voices = FileVoiceStore(File(dir, "assets"))
+                val syncStore = FileSyncStore(
+                    dir = dir,
+                    overlays = overlays,
+                    imported = imported,
+                    history = history,
+                    assets = store,
+                    voices = voices,
+                    preferences = prefs,
+                )
+                val session = BoardSession(
                     repository = repository,
                     speaker = speaker,
                     settings = prefs.read().messageBar,
                     preferences = prefs,
-                    overlays = FileBoardOverlayStore(File(dir, "overlays.json")),
-                    history = FileMessageHistoryStore(File(dir, "history.json")),
-                    imported = FileImportedBoardStore(File(dir, "import.json")),
+                    overlays = overlays,
+                    history = history,
+                    imported = imported,
                     assetStore = store,
-                    voices = FileVoiceStore(File(dir, "assets")),
+                    voices = voices,
                     recents = FileRecentsStore(File(dir, "recents.json")),
-                ) to images
+                    cardApi = cards,
+                    syncStore = syncStore,
+                )
+                return ProfileRuntime(session = session, images = images, syncStore = syncStore)
             }
-            val (session, images) = stack(profiles.active)
-            return BoardViewModel(
-                session = session,
-                imageCache = images,
+            val runtime = stack(profiles.active)
+            val model = BoardViewModel(
+                session = runtime.session,
+                imageCache = runtime.images,
                 caregiver = caregiver,
                 profiles = profiles,
                 rebuild = ::stack,
                 help = CaregiverHelp(FileCaregiverHelpStore(File(root, "caregiver-help.json"))),
-            ) as T
+                tokenStore = tokenStore,
+                baseUrl = baseUrl,
+                httpClient = client,
+            )
+            model.attachSync(runtime.syncStore)
+            return model as T
         }
     }
 }

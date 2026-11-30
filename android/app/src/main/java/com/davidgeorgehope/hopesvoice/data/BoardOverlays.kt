@@ -345,7 +345,30 @@ class BoardEditor(private val store: BoardOverlayStore) {
         return added
     }
 
-    fun addFolder(raw: String, parentId: String?): AddedFolder? {
+    fun addPostedCard(card: WordCard, folderId: String?): AddedWord? {
+        val word = card.word.trim()
+        if (word.isEmpty() || card.slug.isBlank()) return null
+        val overlays = store.read()
+        if (overlays.addedWords.any { it.slug == card.slug }) return overlays.addedWords.first { it.slug == card.slug }
+        val added = AddedWord(
+            slug = card.slug,
+            word = word,
+            folderId = folderId,
+            imageUrl = card.imageUrl,
+            audioUrl = card.audioUrl,
+        )
+        val key = BoardOverlays.orderKey(folderId)
+        val order = overlays.order[key].orEmpty() + card.slug
+        store.write(
+            overlays.copy(
+                addedWords = overlays.addedWords + added,
+                order = overlays.order + (key to order),
+            ),
+        )
+        return added
+    }
+
+        fun addFolder(raw: String, parentId: String?): AddedFolder? {
         val name = raw.trim()
         if (name.isEmpty()) return null
         val overlays = store.read()

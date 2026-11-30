@@ -170,6 +170,17 @@ class MainActivity : ComponentActivity() {
                     onDismissHint = viewModel::dismissHint,
                     onSuppressHint = viewModel::suppressHint,
                     onStartPinning = { startPinning() },
+                    onStartVoiceAdd = viewModel::startVoiceAdd,
+                    onVoiceTranscript = viewModel::onVoiceTranscript,
+                    onVoiceListenEnded = viewModel::onVoiceListenEnded,
+                    onVoiceError = viewModel::onVoiceError,
+                    onVoiceConfirmWord = viewModel::setVoiceConfirmWord,
+                    onConfirmVoiceAdd = viewModel::confirmVoiceAdd,
+                    onCancelVoiceAdd = viewModel::cancelVoiceConfirm,
+                    onSetSyncToken = viewModel::setSyncToken,
+                    onClearSyncToken = viewModel::clearSyncToken,
+                    onSyncNow = viewModel::syncNow,
+                    onSyncsMessageHistory = viewModel::setSyncsMessageHistory,
                 )
             }
         }

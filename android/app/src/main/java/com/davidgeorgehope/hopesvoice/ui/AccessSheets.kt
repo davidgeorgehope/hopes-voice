@@ -177,6 +177,7 @@ fun RecentsRow(
             state.recentItems.forEach { item ->
                 val id = "recentWord-${item.slug}"
                 PecsBoardTile(
+                    comingSoon = item.slug in state.comingSoon || "folder:${item.slug}" in state.comingSoon,
                     item = item,
                     imagePath = state.imagePaths[item.slug],
                     onClick = { onTap(item) },

@@ -189,6 +189,17 @@ fun BoardScreen(
     onDismissHint: () -> Unit = {},
     onSuppressHint: () -> Unit = {},
     onStartPinning: () -> Unit = {},
+    onStartVoiceAdd: () -> Unit = {},
+    onVoiceTranscript: (String) -> Unit = {},
+    onVoiceListenEnded: () -> Unit = {},
+    onVoiceError: (String) -> Unit = {},
+    onVoiceConfirmWord: (String) -> Unit = {},
+    onConfirmVoiceAdd: () -> Unit = {},
+    onCancelVoiceAdd: () -> Unit = {},
+    onSetSyncToken: (String) -> Unit = {},
+    onClearSyncToken: () -> Unit = {},
+    onSyncNow: () -> Unit = {},
+    onSyncsMessageHistory: (Boolean) -> Unit = {},
 ) {
     var adding by remember { mutableStateOf<String?>(null) }
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
@@ -224,7 +235,19 @@ fun BoardScreen(
             onOpenSearch = onOpenSearch,
             onOpenKeyboard = onOpenKeyboard,
             onOpenHelp = onOpenHelp,
+            onStartVoiceAdd = onStartVoiceAdd,
+            onVoiceTranscript = onVoiceTranscript,
+            onVoiceListenEnded = onVoiceListenEnded,
+            onVoiceError = onVoiceError,
         )
+        if (state.isCaregiver && !state.voiceError.isNullOrBlank()) {
+            Text(
+                text = state.voiceError ?: "",
+                color = Ink.copy(alpha = 0.75f),
+                fontSize = 14.sp,
+                modifier = Modifier.padding(bottom = 4.dp).testTag("voiceAddStatus"),
+            )
+        }
         if (!state.isCaregiver) {
             Row {
                 if (state.keepMessageHistory) {
@@ -433,7 +456,18 @@ fun BoardScreen(
             onOpenScanSetup = onOpenScanSetup,
             onOpenHelp = onOpenHelp,
             onStartPinning = onStartPinning,
+            onSetSyncToken = onSetSyncToken,
+            onClearSyncToken = onClearSyncToken,
+            onSyncNow = onSyncNow,
+            onSyncsMessageHistory = onSyncsMessageHistory,
             onClose = onCloseSettings,
+        )
+    } else if (state.showVoiceConfirm) {
+        VoiceConfirmSheet(
+            state = state,
+            onWordChange = onVoiceConfirmWord,
+            onAdd = onConfirmVoiceAdd,
+            onClose = onCancelVoiceAdd,
         )
     } else if (state.showSearch) {
         SearchSheet(
@@ -677,6 +711,7 @@ private fun BoardGrid(
                             scanHighlighted = state.scanHighlightId == "card-${item.slug}" ||
                                 state.scanHighlightId == "folder-${item.slug}" ||
                                 state.scanHighlightId == "coreWord-${item.slug}",
+                            comingSoon = item.slug in state.comingSoon || "folder:${item.slug}" in state.comingSoon,
                         )
                     }
                 }

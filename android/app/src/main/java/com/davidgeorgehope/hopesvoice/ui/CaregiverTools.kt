@@ -164,6 +164,10 @@ fun SettingsSheet(
     onOpenScanSetup: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
     onStartPinning: () -> Unit = {},
+    onSetSyncToken: (String) -> Unit = {},
+    onClearSyncToken: () -> Unit = {},
+    onSyncNow: () -> Unit = {},
+    onSyncsMessageHistory: (Boolean) -> Unit = {},
     onClose: () -> Unit,
 ) {
     OverlaySheet(tag = "settingsSheet", onClose = onClose) {
@@ -444,6 +448,13 @@ fun SettingsSheet(
                 Text(message, color = ClearRed, modifier = Modifier.testTag("importError"))
             }
         }
+        SyncSettingsSection(
+            state = state,
+            onSetToken = onSetSyncToken,
+            onClearToken = onClearSyncToken,
+            onSyncNow = onSyncNow,
+            onSyncsHistory = onSyncsMessageHistory,
+        )
         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeSettingsButton")) {
                 Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
@@ -797,5 +808,55 @@ fun OverlaySheet(tag: String, onClose: () -> Unit, content: @Composable () -> Un
         ) {
             content()
         }
+    }
+}
+
+@Composable
+private fun SyncSettingsSection(
+    state: BoardUiState,
+    onSetToken: (String) -> Unit,
+    onClearToken: () -> Unit,
+    onSyncNow: () -> Unit,
+    onSyncsHistory: (Boolean) -> Unit,
+) {
+    var tokenDraft by remember { mutableStateOf("") }
+    Text("Board sync", fontWeight = FontWeight.SemiBold, color = Ink)
+    Text(
+        "Paste the family sync token to share this profile's board, pictures, and recorded voices with another device. The board on this tablet still works when you're offline.",
+        color = Ink.copy(alpha = 0.7f),
+        fontSize = 14.sp,
+    )
+    OutlinedTextField(
+        value = tokenDraft,
+        onValueChange = { tokenDraft = it },
+        modifier = Modifier.fillMaxWidth().testTag("syncTokenField"),
+        singleLine = true,
+        label = { Text(if (state.hasSyncToken) "Replace sync token" else "Sync token") },
+        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        Button(
+            onClick = { onSetToken(tokenDraft); tokenDraft = "" },
+            enabled = tokenDraft.isNotBlank(),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("saveSyncTokenButton"),
+        ) { Text("Save token") }
+        if (state.hasSyncToken) {
+            TextButton(onClick = onClearToken, modifier = Modifier.heightIn(min = 48.dp).testTag("clearSyncTokenButton")) {
+                Text("Turn sync off", color = ClearRed, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Button(
+            onClick = onSyncNow,
+            enabled = state.hasSyncToken,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("syncNowButton"),
+        ) { Text("Sync now") }
+    }
+    Text(state.syncStatus, color = Ink, fontSize = 14.sp, modifier = Modifier.testTag("syncStatusText"))
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("Also sync spoken-message history", modifier = Modifier.weight(1f), color = Ink)
+        TextButton(
+            onClick = { onSyncsHistory(!state.syncsMessageHistory) },
+            modifier = Modifier.testTag("syncHistoryToggle"),
+        ) { Text(if (state.syncsMessageHistory) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
     }
 }

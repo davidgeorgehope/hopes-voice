@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -101,6 +102,7 @@ fun PecsBoardTile(
     highlighted: Boolean = false,
     scanHighlighted: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    comingSoon: Boolean = false,
 ) {
     val isFolder = item is BoardItem.Folder
     val shape = RoundedCornerShape(if (isFolder) 10.dp else 12.dp)
@@ -132,12 +134,13 @@ fun PecsBoardTile(
         modifier = modifier
             .aspectRatio(1f, matchHeightConstraintsFirst = false)
             .heightIn(min = 88.dp)
+            .then(if (comingSoon) Modifier.alpha(0.45f) else Modifier)
             .clip(shape)
             .background(fill)
             .border(if (highlighted) 5.dp else 3.dp, rim, shape)
             .then(selectModifier)
             .testTag("tile-${item.slug}")
-            .semantics { contentDescription = "$kind ${item.displayName}" },
+            .semantics { contentDescription = if (comingSoon) "$kind ${item.displayName}, coming soon" else "$kind ${item.displayName}" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (isFolder) {
