@@ -60,6 +60,10 @@ fun CaregiverToolbar(
     onOpenSearch: () -> Unit = {},
     onOpenKeyboard: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
+    onStartVoiceAdd: () -> Unit = {},
+    onVoiceTranscript: (String) -> Unit = {},
+    onVoiceListenEnded: () -> Unit = {},
+    onVoiceError: (String) -> Unit = {},
 ) {
     if (!state.isCaregiver) return
     Column(
@@ -91,6 +95,13 @@ fun CaregiverToolbar(
             CaregiverTextButton("History", "historyButton", onOpenHistory)
             CaregiverTextButton("Search", "searchButton", onOpenSearch)
             CaregiverTextButton("Keyboard", "keyboardButton", onOpenKeyboard)
+            VoiceMicButton(
+                listening = state.voiceListening,
+                onStart = onStartVoiceAdd,
+                onTranscript = onVoiceTranscript,
+                onEnded = onVoiceListenEnded,
+                onError = onVoiceError,
+            )
             CaregiverTextButton("Help", "helpButton", onOpenHelp)
             CaregiverTextButton("Settings", "settingsButton", onOpenSettings)
             CaregiverTextButton("Profiles", "profilesButton", onOpenProfiles)

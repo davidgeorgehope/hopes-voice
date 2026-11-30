@@ -22,7 +22,7 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Speak on tap (default on) and speak the bar (default on)
 - [x] Clear after Speak (default off; covered by tests)
 - [x] Offline speech from on-device text-to-speech
-- [x] Offline speech from a recorded voice saved on a button (local recording, play instead of TTS unless spoken text is set; remote sync of recordings is later)
+- [x] Offline speech from a recorded voice saved on a button (local recording, play instead of TTS unless spoken text is set; recordings also travel with board sync)
 - [x] Word forms on long-press (and long-press a chip on the message bar to change the form in place)
 - [x] Typing keyboard and speak-as-I-type options (letters, words, sentences, punctuation, big keys)
 - [x] Per-message volume (Soft / Normal / Loud) for the next spoken message, off until a caregiver turns it on
@@ -47,7 +47,7 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Add a button (type a label; generating a picture is later — it needs owner approval because it spends on the server)
 - [x] Recents row of recently spoken words (most recent first, unique, never a core-row word, capped at six, per profile, can be hidden in Settings; search still remembers recent queries)
 - [x] Guided folder search (path to a word, highlight the next button; child search is off until a caregiver turns it on)
-- [ ] Voice-add
+- [x] Voice-add (caregiver mic → on-device speech-to-text → editable confirm field → add the word to the board; posts a card when online, otherwise saves locally)
 - [x] Button editor (label, spoken text, after-word, recorded voice; picture, color, and folder link later)
 - [x] Share and import a single folder (`hopesvoice.folder/v1`, additive, remapped ids, SHA-256 picture checks)
 - [x] Vocabulary backup and restore via `bestwishes.board/v1` export / import (per profile; remove import to restore the live or saved board)
@@ -62,7 +62,7 @@ Legend: done, partial (v0 or a first cut), not started.
 ## Later
 
 - [x] Import a full `bestwishes.board/v1` setup (all-or-nothing validation, exact cell positions, sidecar pictures only — no paid picture generation)
-- [ ] Remote board sync with the iOS app
+- [x] Remote board sync with the iOS app (`bestwishes.sync/v1`, optional token, ETag / If-Match, three-way merge, pictures and recorded voices as blobs, offline-first; GET `/v1/board` remains the unauthenticated fallback)
 - [x] Kid-mode screen-pinning caregiver guidance and a Start pinning control (uses Android Screen pinning; a full kiosk/device-owner setup is later if a family needs one)
 - [x] Cheap-tablet performance pass (remembered keys in a lazy grid, bounded downsampled bitmap cache). Still worth timing on a real Fire-class tablet.
 - [x] TalkBack and large-target accessibility pass (spoken names on board, message bar, Recents, Settings, and scan highlight; buttons stay at least 48 dp)

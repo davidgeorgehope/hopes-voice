@@ -31,6 +31,7 @@ data class ProfilePreferences(
     val showMessageVolume: Boolean = false,
     val showRecents: Boolean = true,
     val switchScan: SwitchScanSettings = SwitchScanSettings.DEFAULT,
+    val syncsMessageHistory: Boolean = false,
 ) {
     companion object {
         val DEFAULT = ProfilePreferences()
@@ -107,6 +108,7 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "switchScanSelectKey" to JsonPrimitive(value.switchScan.selectKey),
                     "switchScanNextKey" to JsonPrimitive(value.switchScan.nextKey),
                     "switchScanPattern" to JsonPrimitive(value.switchScan.pattern.encode()),
+                    "syncsMessageHistory" to JsonPrimitive(value.syncsMessageHistory),
                 ),
             )
             return obj.toString()
@@ -182,6 +184,7 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     nextKey = obj["switchScanNextKey"]?.jsonPrimitive?.contentOrNull,
                     pattern = obj["switchScanPattern"]?.jsonPrimitive?.contentOrNull,
                 ),
+                syncsMessageHistory = obj["syncsMessageHistory"]?.jsonPrimitive?.booleanOrNull ?: false,
             )
         }
     }

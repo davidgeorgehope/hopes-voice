@@ -2,6 +2,13 @@ package com.davidgeorgehope.hopesvoice.board
 
 import com.davidgeorgehope.hopesvoice.caregiver.KidProfile
 import com.davidgeorgehope.hopesvoice.data.AfterWord
+import com.davidgeorgehope.hopesvoice.data.SyncOutcome
+import com.davidgeorgehope.hopesvoice.data.SyncClient
+import com.davidgeorgehope.hopesvoice.data.SyncPlanner
+import com.davidgeorgehope.hopesvoice.data.VoiceAddResult
+import com.davidgeorgehope.hopesvoice.data.VoiceAdd
+import com.davidgeorgehope.hopesvoice.data.SyncStore
+import com.davidgeorgehope.hopesvoice.data.CardApi
 import com.davidgeorgehope.hopesvoice.data.AppliedFolderShare
 import com.davidgeorgehope.hopesvoice.data.AssetStore
 import com.davidgeorgehope.hopesvoice.data.BoardEditor
@@ -149,6 +156,15 @@ data class BoardUiState(
     val activeHint: String? = null,
     val hintText: String? = null,
     val checklistCompleted: Set<String> = emptySet(),
+    val showVoiceConfirm: Boolean = false,
+    val voiceConfirmWord: String = "",
+    val voiceListening: Boolean = false,
+    val voiceError: String? = null,
+    val comingSoon: Set<String> = emptySet(),
+    val hasSyncToken: Boolean = false,
+    val syncStatus: String = "",
+    val syncVersion: Int = 0,
+    val syncsMessageHistory: Boolean = false,
 ) {
     val isHome: Boolean get() = folderId == null
     val spokenSentence: String get() = strip.spokenSentence
@@ -182,6 +198,8 @@ class BoardSession(
     private val voices: VoiceStore = MemoryVoiceStore(),
     private val recents: RecentsStore = MemoryRecentsStore(),
     private val clockMs: () -> Long = { System.currentTimeMillis() },
+    private val cardApi: CardApi? = null,
+    private val syncStore: SyncStore? = null,
 ) {
     var state: BoardUiState = BoardUiState()
         private set
@@ -226,6 +244,69 @@ class BoardSession(
     fun updatePreferences(next: ProfilePreferences) {
         preferences.write(next)
         publishPrefs()
+    }
+
+    fun beginVoiceConfirm(transcript: String) {
+        val word = VoiceAdd.word(from = transcript)
+        if (word == null) {
+            state = state.copy(
+                voiceListening = false,
+                voiceError = "I didn't catch a word. Try again.",
+                showVoiceConfirm = false,
+            )
+            return
+        }
+        state = state.copy(
+            showVoiceConfirm = true,
+            voiceConfirmWord = word,
+            voiceListening = false,
+            voiceError = null,
+        )
+    }
+
+    fun setVoiceConfirmWord(word: String) {
+        state = state.copy(voiceConfirmWord = word)
+    }
+
+    fun cancelVoiceConfirm() {
+        state = state.copy(showVoiceConfirm = false, voiceConfirmWord = "", voiceListening = false, voiceError = null)
+    }
+
+    fun setVoiceListening(listening: Boolean) {
+        state = state.copy(voiceListening = listening, voiceError = if (listening) null else state.voiceError)
+    }
+
+    fun setVoiceError(message: String?) {
+        state = state.copy(voiceError = message, voiceListening = false)
+    }
+
+    fun confirmVoiceAdd(): VoiceAddResult {
+        val result = VoiceAdd.confirm(
+            word = state.voiceConfirmWord,
+            folderId = state.folderId,
+            cards = cardApi,
+            localAdd = { word, folder -> editor.addWord(word, folder) },
+        )
+        when (result) {
+            is VoiceAddResult.Empty -> {
+                state = state.copy(voiceError = "Type a word to add.")
+            }
+            is VoiceAddResult.Created -> {
+                if (result.posted) editor.addPostedCard(result.card, state.folderId)
+                val notice = if (result.localFallback) {
+                    "Saved on this device. It will sync when you're back online."
+                } else {
+                    null
+                }
+                state = state.copy(
+                    showVoiceConfirm = false,
+                    voiceConfirmWord = "",
+                    voiceListening = false,
+                    voiceError = notice,
+                )
+            }
+        }
+        return result
     }
 
     suspend fun loadHome() {
@@ -326,6 +407,7 @@ class BoardSession(
     }
 
     fun tap(item: BoardItem) {
+        if (item.slug in state.comingSoon) return
         val action = actions[item.slug]
         if (action != null) {
             performAction(action)
@@ -548,6 +630,8 @@ class BoardSession(
             showRecents = prefs.showRecents,
             recentItems = recentItems(prefs),
             switchScan = prefs.switchScan,
+            comingSoon = syncStore?.comingSoon()?.toSet().orEmpty(),
+            syncsMessageHistory = prefs.syncsMessageHistory,
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))
