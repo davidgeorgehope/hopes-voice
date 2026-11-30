@@ -23,7 +23,7 @@ final class SwitchScanningUITests: XCTestCase {
     }
 
     func testScanningIsOffByDefault() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome"]
         app.launch()
         waitForBoard(app)
@@ -32,7 +32,7 @@ final class SwitchScanningUITests: XCTestCase {
     }
 
     func testSettingsShowsSwitchesAndOpensSetup() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
         let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
@@ -62,7 +62,7 @@ final class SwitchScanningUITests: XCTestCase {
     }
 
     func testStepScanHighlightsInKidMode() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome", "-SwitchScan", "step"]
         app.launch()
         waitForBoard(app)
@@ -72,7 +72,7 @@ final class SwitchScanningUITests: XCTestCase {
     }
 
     func testOpenSetupHookAndCancel() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenScanSetup"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["switchScanSetup"].waitForExistence(timeout: 20))

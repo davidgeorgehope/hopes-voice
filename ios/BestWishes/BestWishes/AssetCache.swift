@@ -39,15 +39,15 @@ final class AssetCache: Sendable {
         observer?(profile)
     }
 
+    /// Application Support/BestWishes: where the shared cache keeps boards, pictures, and voices.
+    static var defaultRootURL: URL {
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
+        return base.appendingPathComponent("BestWishes", isDirectory: true)
+    }
+
     init(root: URL? = nil) {
-        let resolved: URL
-        if let root {
-            resolved = root
-        } else {
-            let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? fileManager.temporaryDirectory
-            resolved = base.appendingPathComponent("BestWishes", isDirectory: true)
-        }
+        let resolved = root ?? Self.defaultRootURL
         self.root = resolved
         cardsIndexURL = resolved.appendingPathComponent("cards.json")
         groupingURL = resolved.appendingPathComponent("grouping.json")

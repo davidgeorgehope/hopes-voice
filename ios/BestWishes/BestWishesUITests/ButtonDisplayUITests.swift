@@ -8,7 +8,7 @@ final class ButtonDisplayUITests: XCTestCase {
     }
 
     func testSettingsPreviewSelectsPictureOnly() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
 
@@ -50,7 +50,7 @@ final class ButtonDisplayUITests: XCTestCase {
     }
 
     func testPictureOnlyBoardHidesWords() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-ButtonContent", "pictureOnly", "-ShowCoreRow"]
         app.launch()
 

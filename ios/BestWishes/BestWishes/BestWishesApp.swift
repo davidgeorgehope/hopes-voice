@@ -7,6 +7,9 @@ struct BestWishesApp: App {
     @State private var sync: SyncCoordinator
 
     init() {
+        // First, before anything writes to the cache: decide whether this is an upgrade
+        // (keep the board it already had) or a new install (starter words).
+        _ = InstallIdentity.shared
         let profiles = ProfileStore()
         let store = CardStore(
             api: APIClient.fromLaunchArguments(),

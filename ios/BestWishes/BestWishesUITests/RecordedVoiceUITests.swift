@@ -8,7 +8,7 @@ final class RecordedVoiceUITests: XCTestCase {
     }
 
     func testRecordedVoiceMarkAndEditorSection() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-UnhideSlug", "car", "-SetRecordedVoice", "car"]
         app.launch()
         let car = app.descendants(matching: .any)["card-car"]

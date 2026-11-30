@@ -8,7 +8,7 @@ final class ProfilesUITests: XCTestCase {
     }
 
     func testProfilesListCanAddAndDuplicate() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenProfiles"]
         app.launch()
 
@@ -32,7 +32,7 @@ final class ProfilesUITests: XCTestCase {
     }
 
     func testKidModeHidesProfiles() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode"]
         app.launch()
         XCTAssertFalse(app.descendants(matching: .any)["openProfiles"].waitForExistence(timeout: 3))

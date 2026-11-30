@@ -9,7 +9,7 @@ final class NewPictureUITests: XCTestCase {
     }
 
     func testExistingButtonOffersNewPicture() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode"]
         app.launch()
 

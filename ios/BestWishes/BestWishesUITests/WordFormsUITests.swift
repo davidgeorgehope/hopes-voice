@@ -8,7 +8,7 @@ final class WordFormsUITests: XCTestCase {
     }
 
     func testLongPressOffersTensesAndAddsThePickedForm() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-UnhideSlug", "go", "-KidMode"]
         app.launch()
         let go = app.descendants(matching: .any)["card-go"]
@@ -37,7 +37,7 @@ final class WordFormsUITests: XCTestCase {
 
     /// Hold a word that is already on the message bar to change its form there.
     func testHoldingAWordOnTheBarChangesItsForm() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-UnhideSlug", "go", "-KidMode"]
         app.launch()
         let go = app.descendants(matching: .any)["card-go"]
@@ -64,7 +64,7 @@ final class WordFormsUITests: XCTestCase {
 
     /// Preview speaks a form without adding it; Use this puts the last heard form on the bar.
     func testPreviewHearsAFormBeforeAddingIt() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-UnhideSlug", "go", "-KidMode", "-WordFormPreview"]
         app.launch()
         let go = app.descendants(matching: .any)["card-go"]

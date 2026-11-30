@@ -10,7 +10,7 @@ final class IgnoreRepeatUITests: XCTestCase {
     }
 
     func testAQuickSecondTapIsIgnored() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-UnhideSlug", "go", "-KidMode", "-IgnoreRepeat", "2"]
         app.launch()
         let go = app.descendants(matching: .any)["card-go"]
@@ -31,7 +31,7 @@ final class IgnoreRepeatUITests: XCTestCase {
     }
 
     func testSettingsOffersIgnoreRepeatedTaps() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-OpenSettings"]
         app.launch()
         let list = app.collectionViews.firstMatch

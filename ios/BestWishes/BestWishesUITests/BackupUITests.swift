@@ -24,7 +24,7 @@ final class BackupUITests: XCTestCase {
     }
 
     func testSettingsOffersBackupAndRestore() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-OpenSettings"]
         app.launch()
         let save = app.buttons["settingsBackupSave"]
@@ -40,7 +40,7 @@ final class BackupUITests: XCTestCase {
     }
 
     func testRestoringABackupBringsBackEdits() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-RestoreBackup", Self.fixture("sample")]
         app.launch()
         let renamed = app.descendants(matching: .any)["card-car"]

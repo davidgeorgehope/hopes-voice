@@ -15,7 +15,7 @@ final class MultiEditUITests: XCTestCase {
     }
 
     func testSelectAllShowsTheActionBarThenHideOneWord() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         // Unhide car so a previous Hide in this simulator doesn't blank the grid.
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-UnhideSlug", "car"]
         app.launch()

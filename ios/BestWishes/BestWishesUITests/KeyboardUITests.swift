@@ -15,7 +15,7 @@ final class KeyboardUITests: XCTestCase {
     }
 
     func testTypePickPredictionAndAddToBar() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome"]
         app.launch()
         let open = app.buttons["openKeyboard"]

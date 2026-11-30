@@ -8,7 +8,7 @@ final class GuidedSearchUITests: XCTestCase {
     }
 
     func testSearchFindsAWordInAFolderAndGuideMeWalksThere() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-SeedSearchTree", "-CaregiverMode", "-SearchQuery", "juice"]
         app.launch()
 
@@ -40,7 +40,7 @@ final class GuidedSearchUITests: XCTestCase {
     }
 
     func testHiddenResultCanBeShownAndKidModeHidesSearch() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-SeedSearchTree", "-CaregiverMode", "-SearchQuery", "daddy"]
         app.launch()
         let hit = app.descendants(matching: .any)["searchHit-daddy"]
@@ -51,7 +51,7 @@ final class GuidedSearchUITests: XCTestCase {
         show.tap()
 
         // Kid mode hides the search field unless the caregiver turns it on.
-        let kid = XCUIApplication()
+        let kid = XCUIApplication.hopesVoice()
         kid.launchArguments = ["-ClearImportedBoard", "-KidMode"]
         kid.launch()
         XCTAssertFalse(kid.textFields["boardSearchField"].waitForExistence(timeout: 3), "kid mode hides search by default")

@@ -8,7 +8,7 @@ final class AfterWordUITests: XCTestCase {
     }
 
     func testEditorShowsAfterThisWord() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode"]
         app.launch()
         let car = app.descendants(matching: .any)["card-car"]

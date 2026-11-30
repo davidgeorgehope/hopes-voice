@@ -1,0 +1,330 @@
+{
+ "items": [
+  {
+   "kind": "word",
+   "slug": "i",
+   "word": "I",
+   "image_url": "/assets/i/image.png",
+   "audio_url": "/assets/i/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-09-16T00:46:12.111271+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "you",
+   "word": "you",
+   "image_url": "/assets/you/image.png",
+   "audio_url": "/assets/you/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:50:30.979660+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "want",
+   "word": "want",
+   "image_url": "/assets/want/image.png",
+   "audio_url": "/assets/want/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-09-16T00:46:18.835237+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "more",
+   "word": "more",
+   "image_url": "/assets/more/image.png",
+   "audio_url": "/assets/more/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-09-16T00:46:26.093901+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "go",
+   "word": "go",
+   "image_url": "/assets/go/image.png",
+   "audio_url": "/assets/go/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-09-16T00:46:46.918161+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "stop",
+   "word": "stop",
+   "image_url": "/assets/stop/image.png",
+   "audio_url": "/assets/stop/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-09-16T00:46:39.423636+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "help",
+   "word": "help",
+   "image_url": "/assets/help/image.png",
+   "audio_url": "/assets/help/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-09-16T00:46:32.350848+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "like",
+   "word": "like",
+   "image_url": "/assets/like/image.png",
+   "audio_url": "/assets/like/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:50:37.310105+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "not",
+   "word": "not",
+   "image_url": "/assets/not/image.png",
+   "audio_url": "/assets/not/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:50:43.132320+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "it",
+   "word": "it",
+   "image_url": "/assets/it/image.png",
+   "audio_url": "/assets/it/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:50:48.198680+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "that",
+   "word": "that",
+   "image_url": "/assets/that/image.png",
+   "audio_url": "/assets/that/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:50:54.451148+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "here",
+   "word": "here",
+   "image_url": "/assets/here/image.png",
+   "audio_url": "/assets/here/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:50:59.214311+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "my",
+   "word": "my",
+   "image_url": "/assets/my/image.png",
+   "audio_url": "/assets/my/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:04.688908+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "me",
+   "word": "me",
+   "image_url": "/assets/me/image.png",
+   "audio_url": "/assets/me/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:11.548603+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "can",
+   "word": "can",
+   "image_url": "/assets/can/image.png",
+   "audio_url": "/assets/can/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:17.422068+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "do",
+   "word": "do",
+   "image_url": "/assets/do/image.png",
+   "audio_url": "/assets/do/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:22.882551+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "get",
+   "word": "get",
+   "image_url": "/assets/get/image.png",
+   "audio_url": "/assets/get/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:29.508436+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "look",
+   "word": "look",
+   "image_url": "/assets/look/image.png",
+   "audio_url": "/assets/look/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:35.778484+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "eat",
+   "word": "eat",
+   "image_url": "/assets/eat/image.png",
+   "audio_url": "/assets/eat/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:41.691511+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "drink",
+   "word": "drink",
+   "image_url": "/assets/drink/image.png",
+   "audio_url": "/assets/drink/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:46.737663+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "play",
+   "word": "play",
+   "image_url": "/assets/play/image.png",
+   "audio_url": "/assets/play/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:52.319973+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "put",
+   "word": "put",
+   "image_url": "/assets/put/image.png",
+   "audio_url": "/assets/put/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:51:57.618213+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "turn",
+   "word": "turn",
+   "image_url": "/assets/turn/image.png",
+   "audio_url": "/assets/turn/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:03.302034+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "open",
+   "word": "open",
+   "image_url": "/assets/open/image.png",
+   "audio_url": "/assets/open/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:09.188546+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "big",
+   "word": "big",
+   "image_url": "/assets/big/image.png",
+   "audio_url": "/assets/big/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:14.180794+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "little",
+   "word": "little",
+   "image_url": "/assets/little/image.png",
+   "audio_url": "/assets/little/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:19.954898+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "good",
+   "word": "good",
+   "image_url": "/assets/good/image.png",
+   "audio_url": "/assets/good/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:25.377503+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "bad",
+   "word": "bad",
+   "image_url": "/assets/bad/image.png",
+   "audio_url": "/assets/bad/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:31.706953+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "all",
+   "word": "all",
+   "image_url": "/assets/all/image.png",
+   "audio_url": "/assets/all/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:37.254253+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "done",
+   "word": "done",
+   "image_url": "/assets/done/image.png",
+   "audio_url": "/assets/done/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:42.434841+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "in",
+   "word": "in",
+   "image_url": "/assets/in/image.png",
+   "audio_url": "/assets/in/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:47.430843+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "on",
+   "word": "on",
+   "image_url": "/assets/on/image.png",
+   "audio_url": "/assets/on/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:52:52.493004+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "up",
+   "word": "up",
+   "image_url": "/assets/up/image.png",
+   "audio_url": "/assets/up/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:53:00.485016+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "down",
+   "word": "down",
+   "image_url": "/assets/down/image.png",
+   "audio_url": "/assets/down/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:53:05.601691+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "what",
+   "word": "what",
+   "image_url": "/assets/what/image.png",
+   "audio_url": "/assets/what/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:53:11.936034+00:00"
+  },
+  {
+   "kind": "word",
+   "slug": "where",
+   "word": "where",
+   "image_url": "/assets/where/image.png",
+   "audio_url": "/assets/where/audio.mp3",
+   "folder_id": null,
+   "created_at": "2026-11-28T17:53:17.956259+00:00"
+  }
+ ],
+ "folder_id": null,
+ "count": 36
+}

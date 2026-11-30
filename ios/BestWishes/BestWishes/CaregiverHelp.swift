@@ -5,7 +5,7 @@ import SwiftUI
 @Observable
 final class CaregiverHelp {
     static let gettingStartedURL = URL(string: "https://github.com/davidgeorgehope/hopes-voice/blob/main/docs/getting-started.md")!
-    static let supportURL = URL(string: "https://hopesvoice.davidgeorgehope.com")!
+    static let supportURL = URL(string: "https://hopesvoice.davidgeorgehope.com/support")!
 
     private let defaults: UserDefaults
     private let dismissedKey = "help.checklistDismissed"

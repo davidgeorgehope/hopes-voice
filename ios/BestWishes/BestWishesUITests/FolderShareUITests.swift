@@ -25,7 +25,7 @@ final class FolderShareUITests: XCTestCase {
     }
 
     func testShareThisFolderOpensAReviewInEdit() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-EditMode", "-OpenFolder", "food", "-OpenShareFolder"]
         app.launch()
         let review = app.descendants(matching: .any)["folderShareReview"]
@@ -40,7 +40,7 @@ final class FolderShareUITests: XCTestCase {
     }
 
     func testShareButtonAppearsWhenEditingAFolder() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-EditMode", "-OpenFolder", "food"]
         app.launch()
         let share = app.buttons["shareFolder"]
@@ -53,7 +53,7 @@ final class FolderShareUITests: XCTestCase {
 
     func testImportAsksBeforeAddingAndLeavesTheRestOfTheBoard() throws {
         let url = try writeFixture()
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-EditMode", "-ImportFolder", url.path]
         app.launch()
         let sheet = app.descendants(matching: .any)["folderShareImport"]

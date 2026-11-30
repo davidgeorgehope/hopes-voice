@@ -9,7 +9,7 @@ final class CoreWordsUITests: XCTestCase {
 
     /// Never leave the core layout on for the tests that run after this one.
     override func tearDown() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-HomeLayout", "myBoard", "-ClearRecents"]
         app.launch()
         app.terminate()
@@ -23,7 +23,7 @@ final class CoreWordsUITests: XCTestCase {
     }
 
     func testCoreWordHomeTalksAndCanBeTurnedOff() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-HomeLayout", "coreWords", "-KidMode", "-GoHome"]
         app.launch()
         let you = coreTile(app, "you")
@@ -49,7 +49,7 @@ final class CoreWordsUITests: XCTestCase {
     /// The first designed row is I, you, want, more, go, stop. That row must stay together
     /// on every phone and iPad, even when the family's board is set to 3 or 4 columns.
     func testYouStaysOnTheFirstRowWithIAndWant() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-HomeLayout", "coreWords", "-KidMode", "-GoHome"]
         app.launch()
         XCTAssertTrue(coreTile(app, "you").waitForExistence(timeout: 20), "no core word tile for you")

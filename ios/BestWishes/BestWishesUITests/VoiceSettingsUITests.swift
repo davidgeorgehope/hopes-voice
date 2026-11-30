@@ -5,7 +5,7 @@ final class VoiceSettingsUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     func testVoicePickerAndTryIt() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-OpenSettings"]
         app.launch()
         let list = app.collectionViews.firstMatch
