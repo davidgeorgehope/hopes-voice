@@ -98,9 +98,9 @@ class BoardViewModel(
         }
         ({ job.cancel() })
     }
-    private val _state = MutableStateFlow(decorate(session.state))
-    val state: StateFlow<BoardUiState> = _state.asStateFlow()
 
+    // decorate() runs while constructing `_state`, so every field it reads must
+    // already be initialized. Kotlin initializes properties in declaration order.
     private var showProfiles: Boolean = false
     private var settingPIN: Boolean = false
     private var isEditing: Boolean = false
@@ -112,6 +112,9 @@ class BoardViewModel(
     private var syncStatus: SyncStatus = SyncStatus.OFF
     private var syncMessage: String? = null
     private var lastInteractionMs: Long = System.currentTimeMillis()
+
+    private val _state = MutableStateFlow(decorate(session.state))
+    val state: StateFlow<BoardUiState> = _state.asStateFlow()
 
     init {
         scanner.onActivate = { target -> activateScan(target.id) }
