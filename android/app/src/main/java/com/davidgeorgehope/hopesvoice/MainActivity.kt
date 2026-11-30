@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         BoardViewModel.Factory(
             baseUrl = baseUrl(),
             speaker = speaker,
-            cacheDir = filesDir.resolve("hopesvoice-cache"),
+            filesDir = filesDir,
         )
     }
 
@@ -39,6 +39,21 @@ class MainActivity : ComponentActivity() {
                     onBackspace = viewModel::backspace,
                     onClear = viewModel::clear,
                     onHome = viewModel::goHome,
+                    onRequestUnlock = viewModel::requestUnlock,
+                    onSubmitPIN = viewModel::submitPIN,
+                    onCancelPIN = viewModel::cancelPIN,
+                    onLock = viewModel::lock,
+                    onStartSetPIN = viewModel::startSetPIN,
+                    onSetPIN = viewModel::setPIN,
+                    onCancelSetPIN = viewModel::cancelSetPIN,
+                    onClearPIN = viewModel::clearPIN,
+                    onOpenProfiles = viewModel::openProfiles,
+                    onCloseProfiles = viewModel::closeProfiles,
+                    onSwitchProfile = viewModel::switchProfile,
+                    onAddProfile = viewModel::addProfile,
+                    onDuplicateProfile = viewModel::duplicateProfile,
+                    onDeleteProfile = viewModel::deleteProfile,
+                    onRenameProfile = viewModel::renameProfile,
                 )
             }
         }

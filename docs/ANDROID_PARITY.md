@@ -39,8 +39,8 @@ Legend: done, partial (v0 or a first cut), not started.
 
 ## Caregiver tools
 
-- [ ] Kid vs caregiver mode
-- [ ] Caregiver PIN / lock
+- [x] Kid vs caregiver mode
+- [x] Caregiver PIN / lock
 - [ ] Edit, hide, and show buttons
 - [ ] Reorder and rename
 - [ ] Add a button (type or generate a picture)
@@ -53,7 +53,7 @@ Legend: done, partial (v0 or a first cut), not started.
 
 ## Profiles, settings, help
 
-- [ ] Multiple profiles on one device
+- [x] Multiple profiles on one device
 - [ ] Settings (grid, colors, voice, message-bar behavior) that persist
 - [ ] First-run checklist and in-app Help
 - [ ] In-app switch scanning

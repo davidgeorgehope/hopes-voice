@@ -79,7 +79,7 @@ cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The app talks to `https://hopesvoice.davidgeorgehope.com` and falls back to a bundled public starter board if the server does not answer. Unit tests run on the JVM and do not need an emulator. More detail is in [`docs/ANDROID.md`](docs/ANDROID.md).
+The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. The app talks to `https://hopesvoice.davidgeorgehope.com` and falls back to a bundled public starter board if the server does not answer. Long-press the title for caregiver tools (optional 4-digit PIN) and multiple child profiles. Unit tests run on the JVM and do not need an emulator. More detail is in [`docs/ANDROID.md`](docs/ANDROID.md).
 
 ### Backend locally
 
