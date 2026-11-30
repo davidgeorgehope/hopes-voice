@@ -48,6 +48,7 @@ extension CardStore {
         var nextLabels: [String: String] = [:]
         importActions = [:]
         importTargets = [:]
+        importWordTargets = [:]
         importAddToMessage = [:]
 
         for board in document.boards {
@@ -90,6 +91,9 @@ extension CardStore {
                     nextCards.append(Card(word: cell.label, slug: cell.id, imageURL: "", audioURL: ""))
                 default:
                     importAddToMessage[itemID] = BoardImport.wordAddsToMessage(cell)
+                    if let target = cell.target, !target.isEmpty {
+                        importWordTargets[cell.id] = target
+                    }
                     nextCards.append(Card(word: cell.label, slug: cell.id, imageURL: "", audioURL: ""))
                     memberSlugs.append(cell.id)
                 }
@@ -164,6 +168,7 @@ extension CardStore {
         importedDocument = nil
         importActions = [:]
         importTargets = [:]
+        importWordTargets = [:]
         importAddToMessage = [:]
         cache.clearImportedBoard(for: activeProfile)
         settings = .default
@@ -310,6 +315,13 @@ extension CardStore {
                 preview(card)
                 recordSpoken(slugs: [card.slug])
             }
+            // A word that also links a board keeps the sentence going: open the board
+            // instead of running the after-word jump (which would snap back home).
+            if let target = importWordTargets[card.slug],
+               document.boards.contains(where: { $0.id == target }) {
+                openImportedBoard(target, home: document.profile.homeBoard)
+                return true
+            }
             applyAfterWord(for: card.slug)
             return true
         case .folder(let folder):
@@ -325,16 +337,20 @@ extension CardStore {
             }
             let target = importTargets[folder.id] ?? folder.id
             if document.boards.contains(where: { $0.id == target }) {
-                if folderPath.last != target {
-                    if target == document.profile.homeBoard {
-                        goHome()
-                    } else {
-                        folderPath.append(target)
-                        persistFolderPath()
-                    }
-                }
+                openImportedBoard(target, home: document.profile.homeBoard)
             }
             return true
+        }
+    }
+
+    /// Open an imported board from a cell tap. The home board resets the path.
+    private func openImportedBoard(_ target: String, home: String) {
+        guard folderPath.last != target else { return }
+        if target == home {
+            goHome()
+        } else {
+            folderPath.append(target)
+            persistFolderPath()
         }
     }
 
@@ -440,6 +456,7 @@ extension CardStore {
     private func rebuildImportIndexes() {
         importActions = [:]
         importTargets = [:]
+        importWordTargets = [:]
         importAddToMessage = [:]
         guard let document = importedDocument else { return }
         let behavior = document.profile.folderBehavior
@@ -455,6 +472,9 @@ extension CardStore {
                     importAddToMessage[itemID] = false
                 default:
                     importAddToMessage[itemID] = BoardImport.wordAddsToMessage(cell)
+                    if let target = cell.target, !target.isEmpty {
+                        importWordTargets[cell.id] = target
+                    }
                 }
             }
         }

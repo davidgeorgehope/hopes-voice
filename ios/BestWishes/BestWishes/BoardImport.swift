@@ -258,6 +258,9 @@ enum BoardImport {
                         errors.append("Folder cell “\(cell.id)” is missing a target.")
                     }
                 }
+                if cell.type == "word", let target = cell.target, !target.isEmpty, !knownBoards.contains(target) {
+                    errors.append("Cell “\(cell.id)” targets missing board “\(target)”.")
+                }
                 if cell.type == "action" {
                     if let action = cell.action, !action.isEmpty {
                         if !allowedActions.contains(action) {

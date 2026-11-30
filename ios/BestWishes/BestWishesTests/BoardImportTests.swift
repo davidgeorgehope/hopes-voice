@@ -376,3 +376,385 @@ final class BoardImportTests: XCTestCase {
         XCTAssertEqual(player.lastSpeechRoute, .deviceUtterance)
     }
 }
+
+/// Tap-flow behavior of imported boards: what a tap adds to the message bar and which board
+/// shows next. Covers word cells that open a board, speaking and silent folders, home/back
+/// actions, the return-home jump after a leaf word, and nested folders.
+final class ImportedFlowTests: XCTestCase {
+    private static let doc = """
+    {
+      "format": "bestwishes.board/v1",
+      "source": "synthetic-test",
+      "profile": {
+        "displayName": "Child 1",
+        "homeBoard": "home",
+        "grid": { "rows": 4, "cols": 6 },
+        "voice": { "engine": "system", "voiceId": "com.apple.voice.compact.en-US.Samantha", "rate": 1.0, "pitch": 1.0 },
+        "messageBar": { "enabled": true, "speakOnTap": true, "speakOnBarTap": true, "clearAfterSpeak": true },
+        "folderBehavior": { "returnHomeAfterSelection": true }
+      },
+      "boards": [
+        { "id": "home", "title": "Home", "cells": [
+          { "id": "h-want", "row": 0, "col": 0, "type": "folder", "label": "I want", "target": "want", "addToMessage": true },
+          { "id": "h-drink", "row": 0, "col": 1, "type": "folder", "label": "Drink", "speak": "Drink", "target": "drink", "addToMessage": true },
+          { "id": "h-learn", "row": 0, "col": 2, "type": "folder", "label": "Learning", "target": "learning" },
+          { "id": "h-help", "row": 0, "col": 3, "type": "word", "label": "help" },
+          { "id": "h-actions", "row": 0, "col": 4, "type": "folder", "label": "Actions", "target": "actions" },
+          { "id": "h-i", "row": 0, "col": 5, "type": "folder", "label": "I", "target": "pronoun", "addToMessage": true },
+          { "id": "h-feel", "row": 1, "col": 0, "type": "folder", "label": "Feelings", "target": "feelings" }
+        ]},
+        { "id": "want", "title": "I want", "cells": [
+          { "id": "w-eat", "row": 0, "col": 0, "type": "word", "label": "to eat", "target": "food" },
+          { "id": "w-drink", "row": 0, "col": 1, "type": "folder", "label": "to drink", "target": "drink", "addToMessage": true },
+          { "id": "w-go", "row": 0, "col": 2, "type": "folder", "label": "to go", "target": "places", "addToMessage": true },
+          { "id": "w-play", "row": 0, "col": 3, "type": "folder", "label": "to play", "target": "toys", "addToMessage": true },
+          { "id": "w-things", "row": 0, "col": 4, "type": "folder", "label": "Things", "target": "things" },
+          { "id": "w-quiet", "row": 0, "col": 5, "type": "word", "label": "hush", "target": "toys", "addToMessage": false },
+          { "id": "w-back", "row": 1, "col": 0, "type": "action", "label": "Go Back", "action": "back" }
+        ]},
+        { "id": "food", "title": "Food", "cells": [
+          { "id": "f-chips", "row": 0, "col": 0, "type": "word", "label": "chips" },
+          { "id": "f-snacks", "row": 0, "col": 1, "type": "folder", "label": "Snacks", "target": "snacks", "addToMessage": false },
+          { "id": "f-home", "row": 0, "col": 2, "type": "action", "label": "Go Home", "action": "home" },
+          { "id": "f-back", "row": 0, "col": 3, "type": "action", "label": "Go Back", "action": "back" }
+        ]},
+        { "id": "snacks", "title": "Snacks", "cells": [
+          { "id": "s-pretzels", "row": 0, "col": 0, "type": "word", "label": "pretzels" },
+          { "id": "s-home", "row": 0, "col": 1, "type": "action", "label": "Go Home", "action": "home" },
+          { "id": "s-back", "row": 0, "col": 2, "type": "action", "label": "Go Back", "action": "back" }
+        ]},
+        { "id": "drink", "title": "Drink", "cells": [
+          { "id": "d-milk", "row": 0, "col": 0, "type": "word", "label": "milk" },
+          { "id": "d-water", "row": 0, "col": 1, "type": "word", "label": "water" },
+          { "id": "d-juice", "row": 0, "col": 2, "type": "word", "label": "juice" }
+        ]},
+        { "id": "places", "title": "Places", "cells": [
+          { "id": "p-outside", "row": 0, "col": 0, "type": "word", "label": "outside" }
+        ]},
+        { "id": "toys", "title": "Toys", "cells": [
+          { "id": "t-dolls", "row": 0, "col": 0, "type": "word", "label": "dolls" }
+        ]},
+        { "id": "things", "title": "Things", "cells": [
+          { "id": "th-ball", "row": 0, "col": 0, "type": "word", "label": "ball" }
+        ]},
+        { "id": "learning", "title": "Learning", "cells": [
+          { "id": "l-shapes", "row": 0, "col": 0, "type": "folder", "label": "Shapes", "target": "shapes", "addToMessage": false,
+            "extra": { "sourceWordClass": "noun" } },
+          { "id": "l-colors", "row": 0, "col": 1, "type": "folder", "label": "Colors", "target": "colors",
+            "extra": { "sourceWordClass": "adjective" } }
+        ]},
+        { "id": "shapes", "title": "Shapes", "cells": [
+          { "id": "sh-circle", "row": 0, "col": 0, "type": "word", "label": "circle" }
+        ]},
+        { "id": "colors", "title": "Colors", "cells": [
+          { "id": "c-red", "row": 0, "col": 0, "type": "word", "label": "red" }
+        ]},
+        { "id": "actions", "title": "Actions", "cells": [
+          { "id": "a-go", "row": 0, "col": 0, "type": "folder", "label": "go ...", "speak": "go", "target": "places", "addToMessage": true },
+          { "id": "a-see", "row": 0, "col": 1, "type": "word", "label": "see", "target": "toys" },
+          { "id": "a-open", "row": 0, "col": 2, "type": "folder", "label": "open", "target": "things", "addToMessage": true },
+          { "id": "a-jump", "row": 0, "col": 3, "type": "word", "label": "jump" }
+        ]},
+        { "id": "pronoun", "title": "I", "cells": [
+          { "id": "i-want", "row": 0, "col": 0, "type": "word", "label": "want", "target": "want" },
+          { "id": "i-need", "row": 0, "col": 1, "type": "folder", "label": "need", "target": "need", "addToMessage": true },
+          { "id": "i-hear", "row": 0, "col": 2, "type": "folder", "label": "hear", "target": "hear", "addToMessage": true }
+        ]},
+        { "id": "need", "title": "need", "cells": [
+          { "id": "n-eat", "row": 0, "col": 0, "type": "word", "label": "to eat", "target": "food" },
+          { "id": "n-drink", "row": 0, "col": 1, "type": "folder", "label": "to drink", "target": "drink", "addToMessage": true },
+          { "id": "n-things", "row": 0, "col": 2, "type": "folder", "label": "Things", "target": "things" }
+        ]},
+        { "id": "hear", "title": "hear", "cells": [
+          { "id": "he-animals", "row": 0, "col": 0, "type": "folder", "label": "Animals", "target": "toys" },
+          { "id": "he-things", "row": 0, "col": 1, "type": "folder", "label": "Things", "target": "things" }
+        ]},
+        { "id": "feelings", "title": "Feelings", "cells": [
+          { "id": "fe-happy", "row": 0, "col": 0, "type": "word", "label": "happy" },
+          { "id": "fe-home", "row": 0, "col": 1, "type": "action", "label": "Go Back", "action": "home" }
+        ]}
+      ]
+    }
+    """
+
+    private var roots: [URL] = []
+
+    override func tearDown() {
+        for root in roots { try? FileManager.default.removeItem(at: root) }
+        roots = []
+        super.tearDown()
+    }
+
+    @MainActor
+    private func makeStore(_ json: String = ImportedFlowTests.doc) throws -> CardStore {
+        let data = Data(json.utf8)
+        let document = try BoardImport.decode(data)
+        XCTAssertEqual(BoardImport.validate(document).errors, [])
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-flow-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        roots.append(root)
+        let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer())
+        store.applyImportedDocument(document, raw: data, bundle: nil)
+        return store
+    }
+
+    @MainActor
+    private func tap(_ store: CardStore, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard let item = store.currentItems.first(where: { store.displayLabel(for: $0) == label }) else {
+            XCTFail("“\(label)” is not on board \(store.folderPath.last ?? "home")", file: file, line: line)
+            return
+        }
+        store.select(item)
+    }
+
+    @MainActor
+    private func bar(_ store: CardStore) -> [String] {
+        store.strip.chips.map { store.chipLabel($0) }
+    }
+
+    @MainActor
+    private func sentence(_ store: CardStore) -> String {
+        store.strip.chips.map { $0.text ?? store.speakText(for: $0.card) }.joined(separator: " ")
+    }
+
+    // MARK: word cells that open a board
+
+    @MainActor
+    func testWordThatOpensABoardAddsTheWordAndStaysOnTheNewBoard() throws {
+        let store = try makeStore()
+        tap(store, "I want")
+        XCTAssertEqual(store.folderPath, ["want"])
+        tap(store, "to eat")
+        XCTAssertEqual(store.folderPath, ["want", "food"], "a word with a target must not snap back home")
+        XCTAssertEqual(bar(store), ["I want", "to eat"])
+        tap(store, "chips")
+        XCTAssertEqual(store.folderPath, [], "a plain word still returns home")
+        XCTAssertEqual(sentence(store), "I want to eat chips")
+    }
+
+    @MainActor
+    func testWordLinksChainAcrossBoards() throws {
+        let store = try makeStore()
+        tap(store, "I")
+        tap(store, "want")
+        XCTAssertEqual(store.folderPath, ["pronoun", "want"])
+        tap(store, "to drink")
+        tap(store, "juice")
+        XCTAssertEqual(store.folderPath, [])
+        XCTAssertEqual(sentence(store), "I want to drink juice")
+    }
+
+    @MainActor
+    func testWordLinkFromAnotherBoardReachesTheSameTarget() throws {
+        let store = try makeStore()
+        tap(store, "I")
+        tap(store, "need")
+        tap(store, "to eat")
+        XCTAssertEqual(store.folderPath.last, "food")
+        tap(store, "chips")
+        XCTAssertEqual(sentence(store), "I need to eat chips")
+    }
+
+    @MainActor
+    func testWordLinkInsideACategoryBoardOpensItsTarget() throws {
+        let store = try makeStore()
+        tap(store, "Actions")
+        tap(store, "see")
+        XCTAssertEqual(store.folderPath, ["actions", "toys"])
+        XCTAssertEqual(bar(store), ["see"])
+    }
+
+    @MainActor
+    func testWordLinkThatDoesNotAddStillOpensItsTarget() throws {
+        let store = try makeStore()
+        tap(store, "I want")
+        tap(store, "hush")
+        XCTAssertEqual(store.folderPath, ["want", "toys"])
+        XCTAssertEqual(bar(store), ["I want"])
+    }
+
+    func testWordLinkToAMissingBoardIsRejected() throws {
+        let json = Self.doc.replacingOccurrences(of: #""label": "jump" }"#, with: #""label": "jump", "target": "nowhere" }"#)
+        let report = BoardImport.validate(try BoardImport.decode(Data(json.utf8)))
+        XCTAssertFalse(report.isValid)
+        XCTAssertTrue(report.errors.contains { $0.contains("nowhere") })
+    }
+
+    // MARK: speaking and silent folders
+
+    @MainActor
+    func testSpeakingFolderAddsItsWord() throws {
+        let store = try makeStore()
+        tap(store, "I want")
+        tap(store, "to drink")
+        XCTAssertEqual(bar(store), ["I want", "to drink"])
+        tap(store, "milk")
+        XCTAssertEqual(sentence(store), "I want to drink milk")
+    }
+
+    @MainActor
+    func testSpeakingFolderOnASecondBoard() throws {
+        let store = try makeStore()
+        tap(store, "I")
+        tap(store, "need")
+        tap(store, "to drink")
+        tap(store, "water")
+        XCTAssertEqual(sentence(store), "I need to drink water")
+    }
+
+    @MainActor
+    func testSpeakingFolderUsesItsSpeakText() throws {
+        let store = try makeStore()
+        tap(store, "Actions")
+        tap(store, "go ...")
+        tap(store, "outside")
+        XCTAssertEqual(sentence(store), "go outside")
+    }
+
+    @MainActor
+    func testSpeakingFolderOpenAddsItsLabel() throws {
+        let store = try makeStore()
+        tap(store, "Actions")
+        tap(store, "open")
+        tap(store, "ball")
+        XCTAssertEqual(sentence(store), "open ball")
+    }
+
+    @MainActor
+    func testFolderWithMatchingCaseSpeakTextKeepsItsCase() throws {
+        let store = try makeStore()
+        tap(store, "Drink")
+        tap(store, "water")
+        XCTAssertEqual(sentence(store), "Drink water")
+        XCTAssertEqual(store.folderPath, [])
+    }
+
+    @MainActor
+    func testExplicitFalseKeepsAWordClassFolderSilent() throws {
+        let store = try makeStore()
+        tap(store, "Learning")
+        tap(store, "Shapes")
+        XCTAssertEqual(bar(store), [], "addToMessage false wins over the word class")
+        tap(store, "circle")
+        XCTAssertEqual(sentence(store), "circle")
+    }
+
+    @MainActor
+    func testWordClassFolderWithoutAFlagStillSpeaks() throws {
+        let store = try makeStore()
+        tap(store, "Learning")
+        tap(store, "Colors")
+        tap(store, "red")
+        XCTAssertEqual(sentence(store), "Colors red")
+    }
+
+    @MainActor
+    func testCategoryFolderAddsNothing() throws {
+        let store = try makeStore()
+        tap(store, "I want")
+        tap(store, "Things")
+        tap(store, "ball")
+        XCTAssertEqual(sentence(store), "I want ball")
+    }
+
+    @MainActor
+    func testSharedBoardIsReachedFromEveryLink() throws {
+        let store = try makeStore()
+        for path in [["I", "need", "Things"], ["I", "hear", "Things"], ["I want", "Things"]] {
+            store.goHome()
+            store.clearStrip()
+            for label in path { tap(store, label) }
+            XCTAssertEqual(store.folderPath.last, "things", "\(path)")
+        }
+        tap(store, "ball")
+        XCTAssertEqual(store.folderPath, [])
+    }
+
+    @MainActor
+    func testSilentFolderOnASpeakingPath() throws {
+        let store = try makeStore()
+        tap(store, "I")
+        tap(store, "hear")
+        tap(store, "Animals")
+        XCTAssertEqual(store.folderPath, ["pronoun", "hear", "toys"])
+        XCTAssertEqual(bar(store), ["I", "hear"])
+    }
+
+    // MARK: home, back, and the return-home jump
+
+    @MainActor
+    func testHomeActionJumpsToTheRootFromANestedBoard() throws {
+        let store = try makeStore()
+        tap(store, "I want")
+        tap(store, "to eat")
+        tap(store, "Snacks")
+        XCTAssertEqual(store.folderPath, ["want", "food", "snacks"])
+        tap(store, "Go Home")
+        XCTAssertEqual(store.folderPath, [])
+        XCTAssertEqual(bar(store), ["I want", "to eat"], "navigation actions leave the bar alone")
+    }
+
+    @MainActor
+    func testBackActionGoesUpOneLevel() throws {
+        let store = try makeStore()
+        tap(store, "I want")
+        tap(store, "to eat")
+        tap(store, "Snacks")
+        tap(store, "Go Back")
+        XCTAssertEqual(store.folderPath, ["want", "food"])
+        tap(store, "Go Back")
+        XCTAssertEqual(store.folderPath, ["want"])
+    }
+
+    @MainActor
+    func testHomeActionLabelledGoBackStillGoesHome() throws {
+        let store = try makeStore()
+        tap(store, "Feelings")
+        tap(store, "Go Back")
+        XCTAssertEqual(store.folderPath, [])
+        XCTAssertEqual(bar(store), [])
+    }
+
+    @MainActor
+    func testLeafWordInANestedFolderReturnsHome() throws {
+        let store = try makeStore()
+        tap(store, "I want")
+        tap(store, "to eat")
+        tap(store, "Snacks")
+        tap(store, "pretzels")
+        XCTAssertEqual(store.folderPath, [])
+        XCTAssertEqual(sentence(store), "I want to eat pretzels")
+    }
+
+    @MainActor
+    func testLeafWordOnACategoryBoardReturnsHome() throws {
+        let store = try makeStore()
+        tap(store, "Actions")
+        tap(store, "jump")
+        XCTAssertEqual(store.folderPath, [])
+        XCTAssertEqual(sentence(store), "jump")
+    }
+
+    @MainActor
+    func testHomeWordSpeaksAndStaysHome() throws {
+        let store = try makeStore()
+        tap(store, "help")
+        XCTAssertEqual(store.folderPath, [])
+        XCTAssertEqual(sentence(store), "help")
+    }
+
+    @MainActor
+    func testFoldersWithoutAFlagFollowTheProfileDefault() throws {
+        let json = Self.doc.replacingOccurrences(of: #""folderBehavior": { "returnHomeAfterSelection": true }"#,
+                                                 with: #""folderBehavior": { "returnHomeAfterSelection": true, "addFolderWordToBar": true }"#)
+        let store = try makeStore(json)
+        tap(store, "Learning")
+        XCTAssertEqual(bar(store), ["Learning"], "an unflagged folder follows the profile default")
+        tap(store, "Shapes")
+        XCTAssertEqual(bar(store), ["Learning"], "an explicit false still wins over the profile default")
+        store.goHome()
+        store.clearStrip()
+        tap(store, "Actions")
+        XCTAssertEqual(bar(store), ["Actions"])
+    }
+}

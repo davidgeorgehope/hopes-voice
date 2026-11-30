@@ -31,6 +31,8 @@ final class CardStore {
     var importedDocument: BoardImportDocument?
     var importActions: [String: String] = [:]
     var importTargets: [String: String] = [:]
+    /// Word cells that also open a board: the word goes on the strip, then the board opens.
+    var importWordTargets: [String: String] = [:]
     var importAddToMessage: [String: Bool] = [:]
     /// Spoken slugs, most-recent-first, unique, capped at `recentsLimit`.
     private(set) var recentSlugs: [String] = []
