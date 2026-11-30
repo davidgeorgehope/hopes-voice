@@ -211,10 +211,14 @@ struct BoardChrome: Equatable {
         let corePadding: CGFloat = compact ? 10 : 20
         let coreSpacing: CGFloat = compact ? 6 : 10
         let coreInner = width - corePadding * 2 - coreSpacing * 5
-        let coreCellWidth = max((coreInner / 6).rounded(.down), 36)
+        let rawCoreWidth = max((coreInner / 6).rounded(.down), 36)
+        // Sticky core/recents are a compact toolbar, never a second board of
+        // full-width square cards. On a wide iPad that height would eat the grid.
+        let maxCoreSide: CGFloat = compact ? rawCoreWidth : 72
+        let coreCellWidth = min(rawCoreWidth, maxCoreSide)
         // A slim word under the picture (~20% of the card), the rest for the image.
         // The card is at least as tall as it is wide, like a PECS card.
-        let coreLabelHeight: CGFloat = compact ? 18 : (short ? 20 : 24)
+        let coreLabelHeight: CGFloat = compact ? 18 : 18
         let coreRowMin = max(coreCellWidth, (coreLabelHeight / 0.22).rounded(.up))
         let coreImageHeight = max(coreRowMin - coreLabelHeight, 1)
 

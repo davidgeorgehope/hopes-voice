@@ -21,7 +21,11 @@ final class BoardSearchTests: XCTestCase {
 
     private func makeStore(cache: AssetCache? = nil) throws -> CardStore {
         let cache = try cache ?? makeCache()
-        return CardStore(cache: cache, player: SpeechPlayer(), profile: .child1)
+        let store = CardStore(cache: cache, player: SpeechPlayer(), profile: .child1)
+        store.settings.showCoreRow = true
+        store.settings.showRecents = true
+        cache.saveProfileSettings(store.settings, for: .child1)
+        return store
     }
 
     private func seedTree(_ store: CardStore) {

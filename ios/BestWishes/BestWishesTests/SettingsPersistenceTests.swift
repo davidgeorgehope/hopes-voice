@@ -291,4 +291,22 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(revived.store.importedDocument?.profile.grid.rows, 4)
         XCTAssertEqual(revived.store.importedDocument?.profile.grid.cols, 6)
     }
+
+    func testOldSettingsDropBuiltInCoreAndRecentsRowsOnce() {
+        var stale = ProfileSettings.default
+        stale.showCoreRow = true
+        stale.showRecents = true
+        stale.chromeLayoutVersion = nil
+        let migrated = stale.migratingChromeDefaults()
+        XCTAssertFalse(migrated.showCoreRow)
+        XCTAssertFalse(migrated.showRecents)
+        XCTAssertEqual(migrated.chromeLayoutVersion, 1)
+
+        var kept = ProfileSettings.default
+        kept.showCoreRow = true
+        kept.showRecents = true
+        kept.chromeLayoutVersion = 1
+        XCTAssertTrue(kept.migratingChromeDefaults().showCoreRow)
+        XCTAssertTrue(kept.migratingChromeDefaults().showRecents)
+    }
 }

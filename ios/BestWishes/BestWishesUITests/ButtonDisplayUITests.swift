@@ -51,7 +51,7 @@ final class ButtonDisplayUITests: XCTestCase {
 
     func testPictureOnlyBoardHidesWords() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-ButtonContent", "pictureOnly"]
+        app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-ButtonContent", "pictureOnly", "-ShowCoreRow"]
         app.launch()
 
         let core = app.descendants(matching: .any)["coreRow"]

@@ -22,7 +22,11 @@ final class RecentsTests: XCTestCase {
     private func makeStore(cache: AssetCache? = nil, profile: KidProfile = .child1) throws -> (CardStore, SpeechPlayer, AssetCache) {
         let cache = try cache ?? makeCache()
         let player = SpeechPlayer()
-        return (CardStore(cache: cache, player: player, profile: profile), player, cache)
+        let store = CardStore(cache: cache, player: player, profile: profile)
+        store.settings.showCoreRow = true
+        store.settings.showRecents = true
+        cache.saveProfileSettings(store.settings, for: profile)
+        return (store, player, cache)
     }
 
     private func seedAudio(_ cache: AssetCache, slug: String) throws {
@@ -157,7 +161,8 @@ final class RecentsTests: XCTestCase {
             .appendingPathComponent("Fixtures/sample.board.json")
         let document = try BoardImport.decode(Data(contentsOf: url))
         XCTAssertFalse(ProfileSettings.fromImport(document.profile).showRecents)
-        XCTAssertTrue(ProfileSettings.default.showRecents, "the built-in board keeps Recents on")
+        XCTAssertFalse(ProfileSettings.default.showRecents, "the built-in board keeps Recents off so the grid fills the screen")
+        XCTAssertFalse(ProfileSettings.default.showCoreRow)
     }
 
     func testSpeakStripRecordsLastSpokenFirst() throws {
@@ -239,6 +244,10 @@ final class RecentsTests: XCTestCase {
         let profiles = ProfileStore(defaults: defaults)
         let player = SpeechPlayer()
         let store = CardStore(cache: cache, player: player, profile: profiles.active)
+        store.settings.showCoreRow = true
+        store.settings.showRecents = true
+        cache.saveProfileSettings(store.settings, for: .child1)
+        cache.saveProfileSettings(store.settings, for: .child2)
         let grid = GridLayout(defaults: defaults, profile: profiles.active)
         try seedBoard(store, cache: cache)
         XCTAssertEqual(store.activeProfile, .child1)

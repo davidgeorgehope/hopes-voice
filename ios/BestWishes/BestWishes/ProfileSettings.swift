@@ -24,6 +24,9 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     var colorMode: String
     var showCoreRow: Bool
     var showRecents: Bool
+    /// 1 = the built-in board keeps core words and recents off so the grid fills
+    /// the screen. Missing or 0 means a file from before that default.
+    var chromeLayoutVersion: Int? = nil
     /// After a button is chosen, more taps are ignored for this many seconds (tremor,
     /// bouncy taps). Nil or 0 is off.
     var ignoreRepeatSeconds: Double? = nil
@@ -156,8 +159,9 @@ struct ProfileSettings: Equatable, Codable, Sendable {
         colors: [:],
         backgroundHex: "E8DBC2",
         colorMode: "custom",
-        showCoreRow: true,
-        showRecents: true
+        showCoreRow: false,
+        showRecents: false,
+        chromeLayoutVersion: 1
     )
 
     static func fromImport(_ profile: BoardImportProfile) -> ProfileSettings {
@@ -200,8 +204,20 @@ struct ProfileSettings: Equatable, Codable, Sendable {
             showCoreRow: showChrome,
             // Most AAC boards have no Recents row, so an imported board starts without one.
             // A caregiver can turn it on in Edit → Settings → Show recents.
-            showRecents: false
+            showRecents: false,
+            chromeLayoutVersion: 1
         )
+    }
+
+    /// Files saved before core words and recents were turned off on the built-in
+    /// board still have those rows on. Flip them off once, then remember the new default.
+    func migratingChromeDefaults() -> ProfileSettings {
+        guard (chromeLayoutVersion ?? 0) < 1 else { return self }
+        var next = self
+        next.showCoreRow = false
+        next.showRecents = false
+        next.chromeLayoutVersion = 1
+        return next
     }
 
     /// Stand-in for proprietary voices (for example Acapela) that we cannot ship.
