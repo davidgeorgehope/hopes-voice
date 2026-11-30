@@ -68,7 +68,7 @@ The app also ships `backend/scripts/validate_board.py` for the same all-or-nothi
             // source: generate (server makes an original picture from label/prompt)
             //       | file (private image path/URL, e.g. a family photo)
             //       | none (text-only button)
-  "target": "food",                   // folder cells: id of board to open
+  "target": "food",                   // folder cells: id of board to open; word cells: optional board to open after adding the word
   "action": null,                     // action cells: back | home | clear | delete-last | speak-bar
   "addToMessage": true,               // false = speaks but doesn't go in the message bar
   "hidden": false                     // kept in layout but not shown (hide without deleting)
@@ -78,6 +78,9 @@ The app also ships `backend/scripts/validate_board.py` for the same all-or-nothi
 ## Rules
 - Exact position (board, row, col) is the contract: the kid's motor memory depends on it.
 - Unknown fields are kept under `"extra"` and ignored, so transcriptions can carry notes.
+- A folder cell's explicit `addToMessage` always wins: `true` adds its `speak` (or label) to the message bar, `false` keeps it a silent category folder even when `extra` carries a word class.
+- A word cell with a `target` adds its word, then opens that board. It does not return home after the tap, so the sentence can keep going (for example "want" then "to eat" then a food).
+- Action `home` jumps straight to the home board; `back` goes up one level.
 - A folder cell whose `extra` has `sourceWordClass` (any value) is treated as a grammar folder: tapping it also adds its word to the message bar. An older name for the same key is still read.
 - Proprietary symbol sets are never copied in. Pictures default to `generate`
   (original xAI picture from the server), or `file` for family photos.
