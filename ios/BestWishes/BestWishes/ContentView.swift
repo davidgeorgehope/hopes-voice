@@ -1774,6 +1774,7 @@ struct ContentView: View {
                                 }
                             }
                             .id(chip.id)
+                            .accessibilityIdentifier("stripChip-\(store.strip.chips.firstIndex(of: chip) ?? 0)")
                             .touchSelectTarget("chip:\(chip.id.uuidString)")
                             .optionalLongPress(enabled: touchLogic.extra == .hold) { showChipForms(chip) }
                             .accessibilityAction(named: "Word forms") { showChipForms(chip) }
