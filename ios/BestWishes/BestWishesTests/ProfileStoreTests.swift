@@ -23,6 +23,10 @@ final class ProfileStoreTests: XCTestCase {
         player = SpeechPlayer()
         profiles = ProfileStore(defaults: defaults)
         store = CardStore(cache: cache, player: player, profile: profiles.active)
+        store.settings.showCoreRow = true
+        store.settings.showRecents = true
+        cache.saveProfileSettings(store.settings, for: .child1)
+        cache.saveProfileSettings(store.settings, for: .child2)
         grid = GridLayout(defaults: defaults, profile: profiles.active)
     }
 

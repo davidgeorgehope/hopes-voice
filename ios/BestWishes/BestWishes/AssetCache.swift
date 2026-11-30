@@ -804,7 +804,15 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
               let settings = try? JSONDecoder().decode(ProfileSettings.self, from: data) else {
             return .default
         }
-        return settings
+        // Leave an imported board's settings (and its grid) alone.
+        if loadImportedBoard(for: profile) != nil {
+            return settings
+        }
+        let migrated = settings.migratingChromeDefaults()
+        if migrated != settings {
+            saveProfileSettings(migrated, for: profile)
+        }
+        return migrated
     }
 
     func profileSettingsFileURL(for profile: KidProfile) -> URL {

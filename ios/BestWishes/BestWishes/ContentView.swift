@@ -559,11 +559,15 @@ struct ContentView: View {
                 hiddenList
             } else if let guide = store.searchGuide, !guide.isFinished {
                 board
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(1)
                     .overlay(alignment: .top) {
                         SearchGuideBanner(guide: guide, onCancel: { store.cancelGuide() })
                     }
             } else {
                 board
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(1)
             }
         }
     }
@@ -1283,6 +1287,7 @@ struct ContentView: View {
         .padding(.horizontal, chrome.corePadding)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
+        .frame(height: chrome.coreRowHeight + 16)
         .background(Theme.slate)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Core words")
@@ -2662,6 +2667,8 @@ struct ContentView: View {
         if let on = hookFlag("-SpeakPunctuation") { store.settings.speakTypedPunctuation = on }
         if let on = hookFlag("-BigKeys") { store.settings.bigKeyboardKeys = on }
         if let on = hookFlag("-MessageVolume") { store.settings.showMessageVolume = on }
+        if let on = hookFlag("-ShowCoreRow") { store.settings.showCoreRow = on }
+        if let on = hookFlag("-ShowRecents") { store.settings.showRecents = on }
         if let idx = args.firstIndex(of: "-ImportFolder"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
             Task { @MainActor in

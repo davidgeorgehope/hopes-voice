@@ -18,7 +18,11 @@ final class CoreVocabularyTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let cache = AssetCache(root: root)
         let player = SpeechPlayer()
-        return (CardStore(cache: cache, player: player), player, cache)
+        let store = CardStore(cache: cache, player: player)
+        store.settings.showCoreRow = true
+        store.settings.showRecents = true
+        cache.saveProfileSettings(store.settings, for: store.activeProfile)
+        return (store, player, cache)
     }
 
     private func seedAudio(_ cache: AssetCache, slug: String) throws {
@@ -145,7 +149,12 @@ final class CoreVocabularyBootstrapTests: XCTestCase {
     private func makeStore() throws -> CardStore {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-core-boot-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        return CardStore(api: makeAPI(), cache: AssetCache(root: root), player: SpeechPlayer())
+        let cache = AssetCache(root: root)
+        let store = CardStore(api: makeAPI(), cache: cache, player: SpeechPlayer())
+        store.settings.showCoreRow = true
+        store.settings.showRecents = true
+        cache.saveProfileSettings(store.settings, for: store.activeProfile)
+        return store
     }
 
     func testEnsureDoesNotPostWhenAllCoresAlreadyOnBoard() async throws {
@@ -199,6 +208,8 @@ final class CoreVocabularyBootstrapTests: XCTestCase {
             Card(word: $0.word, slug: $0.slug, imageURL: "/assets/\($0.slug)/image.png", audioURL: "/assets/\($0.slug)/audio.mp3")
         }
         let warmer = CardStore(cache: cache, player: SpeechPlayer())
+        warmer.settings.showCoreRow = true
+        cache.saveProfileSettings(warmer.settings, for: warmer.activeProfile)
         warmer.seedLocalBoard(
             cards: cores,
             folders: [BoardFolder(id: "food", name: "Food", parentId: nil, memberSlugs: [])]

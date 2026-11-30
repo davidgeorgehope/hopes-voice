@@ -90,4 +90,48 @@ final class BoardChromeTests: XCTestCase {
         XCTAssertEqual(BoardChrome.fittedCellHeight(available: 150, rows: 4, verticalPadding: 15, spacing: 8, minimum: 72), 72)
         XCTAssertEqual(BoardChrome.fittedCellHeight(available: 500, rows: 0, verticalPadding: 15, spacing: 8, minimum: 72), 470)
     }
+
+    func testIPadMiniLandscapeKeepsCoreRowCompactSoTheGridOwnsTheScreen() {
+        // iPad mini landscape logical size. If a caregiver turns core words or
+        // recents on, they stay a compact toolbar, never a second full-width
+        // board that would crush the grid. Message bar sizing is unchanged.
+        let chrome = BoardChrome.make(
+            horizontalSizeClass: .regular,
+            availableWidth: 1133,
+            columnCount: 6,
+            availableHeight: 744
+        )
+        XCTAssertFalse(chrome.isCompact)
+        XCTAssertEqual(chrome.stripHeight, 84)
+        XCTAssertLessThanOrEqual(chrome.coreRowHeight, 96)
+        XCTAssertLessThanOrEqual(chrome.coreCellWidth, 80)
+        let sticky = (chrome.coreRowHeight + 16) * 2
+        XCTAssertLessThan(sticky, 744 * 0.30, "core + recents must not take a third of a short iPad")
+        let board = 744 - 64 - chrome.stripHeight
+        XCTAssertGreaterThan(board, 744 * 0.70, "the grid should keep most of the height when sticky rows are off")
+    }
+
+    func testIPadPortraitAlsoKeepsCoreRowCompact() {
+        let chrome = BoardChrome.make(
+            horizontalSizeClass: .regular,
+            availableWidth: 744,
+            columnCount: 4,
+            availableHeight: 1133
+        )
+        XCTAssertEqual(chrome.stripHeight, 116)
+        XCTAssertLessThanOrEqual(chrome.coreRowHeight, 96)
+    }
+
+    func testPhoneCoreRowStillFitsAndStaysUsable() {
+        let chrome = BoardChrome.make(
+            horizontalSizeClass: .compact,
+            availableWidth: 393,
+            columnCount: 3,
+            availableHeight: 852
+        )
+        XCTAssertTrue(chrome.isCompact)
+        XCTAssertLessThanOrEqual(chrome.coreRowWidth, 393)
+        XCTAssertGreaterThan(chrome.coreCellWidth, 30)
+        XCTAssertGreaterThanOrEqual(chrome.coreRowHeight, 72)
+    }
 }
