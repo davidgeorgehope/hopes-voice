@@ -15,7 +15,7 @@ final class HistoryUITests: XCTestCase {
     }
 
     func testHistoryReplaySaveAndClear() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = [
             "-ClearImportedBoard",
             "-CaregiverMode",
@@ -57,7 +57,7 @@ final class HistoryUITests: XCTestCase {
     }
 
     func testKidModeHidesHistory() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode"]
         app.launch()
         XCTAssertTrue(app.buttons["openPhrases"].waitForExistence(timeout: 20))

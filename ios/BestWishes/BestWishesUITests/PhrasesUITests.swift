@@ -15,7 +15,7 @@ final class PhrasesUITests: XCTestCase {
     }
 
     func testSayPutOnBarAndSaveTheBar() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome", "-ResetPhrases"]
         app.launch()
         let open = app.buttons["openPhrases"]

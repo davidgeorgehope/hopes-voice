@@ -357,6 +357,8 @@ final class CardStore {
         let cached = cache.loadCachedCards()
         if !cached.isEmpty {
             cards = cached
+        } else {
+            seedStarterPackIfNew()
         }
         applyProbeHides()
         prefetchThumbnails()
@@ -364,6 +366,23 @@ final class CardStore {
         if hasImportedBoard { return }
         await refresh()
         await ensureCoreVocabulary()
+    }
+
+    /// A brand-new install shows the bundled starter words (pictures and voices) right away,
+    /// online or not. Never runs on an install that already has a board or an imported one.
+    func seedStarterPackIfNew(identity: InstallIdentity = .shared, bundle: Bundle = .main) {
+        // Only the app's real cache; tests that bring their own cache start empty on purpose.
+        guard identity.seed == .starter, !hasImportedBoard, cards.isEmpty,
+              cache.rootURL.standardizedFileURL == AssetCache.defaultRootURL.standardizedFileURL,
+              cache.loadBoard(folderId: nil) == nil,
+              let board = StarterPack.board(in: bundle) else { return }
+        let ready = Set(StarterPack.installAssets(for: board, into: cache, bundle: bundle))
+        let items = board.items.filter { ready.contains($0.slug) }
+        guard !items.isEmpty else { return }
+        let starter = BoardResponse(items: items, folderId: nil, count: items.count)
+        applyBoard(starter)
+        cache.saveBoard(starter)
+        persistSnapshot()
     }
 
     /// Tests and launch-arg hooks seed the same tree the UI navigates.

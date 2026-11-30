@@ -46,7 +46,7 @@ final class StarterVocabUITests: XCTestCase {
     }
 
     func testComingSoonAndShowMore() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = [
             "-ClearImportedBoard",
             "-EditMode",

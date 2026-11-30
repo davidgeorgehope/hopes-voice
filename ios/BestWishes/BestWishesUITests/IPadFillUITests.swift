@@ -31,7 +31,7 @@ final class IPadFillUITests: XCTestCase {
 
     private func check(_ name: String, args: [String], orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = args
         app.launch()
         let any = app.descendants(matching: .any)
@@ -73,7 +73,7 @@ final class IPadFillUITests: XCTestCase {
         check("imported-portrait", args: ["-KidMode", "-ImportBoard", Self.importBoard], orientation: .portrait)
         check("imported-landscape", args: ["-KidMode", "-ImportBoard", Self.importBoard], orientation: .landscapeLeft)
         // Leave the next test with the default board.
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard"]
         app.launch()
         app.terminate()

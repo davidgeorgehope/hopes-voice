@@ -35,7 +35,7 @@ final class TypingSpeakUITests: XCTestCase {
     }
 
     func testSettingsTypingDefaults() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
         // The Typing switches run Letters, Words, Sentences, Punctuation, Big keys from top to
@@ -57,7 +57,7 @@ final class TypingSpeakUITests: XCTestCase {
     }
 
     func testPunctuationKeysAndBigSpeak() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome"]
         app.launch()
         let open = app.buttons["openKeyboard"]
@@ -74,7 +74,7 @@ final class TypingSpeakUITests: XCTestCase {
     }
 
     func testSpeakAddsWordsToTheMessageBar() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome"]
         app.launch()
         let open = app.buttons["openKeyboard"]

@@ -21,7 +21,7 @@ final class PhotoSyncE2EUITests: XCTestCase {
     }
 
     private func launch(_ c: Config, extra: [String]) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-SyncToken", c.token, "-SyncNamespace", c.namespace,
                                "-SyncBaseURL", c.url.absoluteString, "-SyncPollSeconds", "2", "-SyncIdleSeconds", "1"] + extra
         app.launch()

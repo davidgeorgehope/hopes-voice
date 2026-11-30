@@ -38,9 +38,12 @@ struct APIClient: Sendable {
 
     let baseURL: URL
     private let session: URLSession
+    /// `X-Install-ID` (and `X-Board-Seed` for upgraded installs) on every request.
+    let installHeaders: [String: String]
 
-    init(baseURL: URL = productionBaseURL, session: URLSession? = nil) {
+    init(baseURL: URL = productionBaseURL, session: URLSession? = nil, installHeaders: [String: String]? = nil) {
         self.baseURL = baseURL
+        self.installHeaders = installHeaders ?? InstallIdentity.shared.headers
         if let session {
             self.session = session
         } else {
@@ -275,6 +278,7 @@ struct APIClient: Sendable {
         ifModifiedSince modified: Date?
     ) async throws -> DownloadOutcome {
         var request = URLRequest(url: remote)
+        withInstallHeaders(&request)
         request.timeoutInterval = Self.getTimeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
         if let etag, !etag.isEmpty {
@@ -305,8 +309,15 @@ struct APIClient: Sendable {
         return formatter.string(from: date)
     }
 
+    private func withInstallHeaders(_ request: inout URLRequest) {
+        for (field, value) in installHeaders {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+    }
+
     private func getRequest(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url)
+        withInstallHeaders(&request)
         request.httpMethod = "GET"
         request.timeoutInterval = Self.getTimeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -315,6 +326,7 @@ struct APIClient: Sendable {
 
     private func methodRequest(url: URL, method: String) -> URLRequest {
         var request = URLRequest(url: url)
+        withInstallHeaders(&request)
         request.httpMethod = method
         request.timeoutInterval = Self.getTimeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -324,6 +336,7 @@ struct APIClient: Sendable {
 
     private func jsonRequest(url: URL, method: String, body: [String: Any], timeout: TimeInterval) throws -> URLRequest {
         var request = URLRequest(url: url)
+        withInstallHeaders(&request)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

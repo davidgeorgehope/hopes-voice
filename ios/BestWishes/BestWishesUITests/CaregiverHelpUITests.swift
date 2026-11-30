@@ -15,7 +15,7 @@ final class CaregiverHelpUITests: XCTestCase {
     }
 
     func testFirstRunChecklistCanBeSkipped() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-ResetHelp", "-CaregiverMode", "-OpenFirstRun"]
         app.launch()
         let list = app.descendants(matching: .any)["firstRunChecklist"]
@@ -32,7 +32,7 @@ final class CaregiverHelpUITests: XCTestCase {
     }
 
     func testChecklistDoesNotAppearInKidMode() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-ResetHelp", "-KidMode", "-OpenFirstRun"]
         app.launch()
         XCTAssertTrue(
@@ -44,7 +44,7 @@ final class CaregiverHelpUITests: XCTestCase {
     }
 
     func testSettingsOpensOfflineHelp() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-ResetHelp", "-CaregiverMode", "-OpenSettings"]
         app.launch()
         let help = app.buttons["settingsHelp"]

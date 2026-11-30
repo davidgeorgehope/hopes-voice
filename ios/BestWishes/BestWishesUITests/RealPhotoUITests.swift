@@ -13,7 +13,7 @@ final class RealPhotoUITests: XCTestCase {
     }
 
     func testTakeAPhotoForAButtonInThreeTaps() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-MockCamera"]
         app.launch()
         let car = app.descendants(matching: .any)["card-car"]
@@ -45,7 +45,7 @@ final class RealPhotoUITests: XCTestCase {
     }
 
     func testCancellingTheCameraKeepsThePicture() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-MockCamera"]
         app.launch()
         let car = app.descendants(matching: .any)["card-car"]

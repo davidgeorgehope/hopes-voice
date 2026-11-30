@@ -15,7 +15,7 @@ final class MessageVolumeUITests: XCTestCase {
     }
 
     func testVolumeControlIsOffByDefault() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["boardScroll"].waitForExistence(timeout: 20)
@@ -25,7 +25,7 @@ final class MessageVolumeUITests: XCTestCase {
     }
 
     func testSettingsShowsTheSwitch() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
         let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
@@ -44,7 +44,7 @@ final class MessageVolumeUITests: XCTestCase {
     }
 
     func testPickerSitsBySpeakAndReturnsToNormalAfterSpeak() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-GoHome", "-MessageVolume", "-MessageBarStyle", "standard"]
         app.launch()
         let picker = app.descendants(matching: .any)["messageVolumePicker"]

@@ -34,7 +34,7 @@ final class HideShowUITests: XCTestCase {
     }
 
     func testHideThenShowWithoutDeleting() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         // Default board. No -UnhideSlug: it keeps watching for 10 s and would undo the hide.
         // setVisible works from either starting state.
         app.launchArguments = ["-ClearImportedBoard", "-EditMode"]

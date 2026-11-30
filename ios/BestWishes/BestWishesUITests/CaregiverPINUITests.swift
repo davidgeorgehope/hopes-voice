@@ -8,7 +8,7 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     func testSettingsShowsKidModeSwitches() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
 
@@ -53,7 +53,7 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     func testCaregiverIndicatorIsVisible() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode"]
         app.launch()
         let indicator = app.descendants(matching: .any)["caregiverIndicator"]
@@ -63,7 +63,7 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     func testEverythingOffHidesExtraKidChrome() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = [
             "-ClearImportedBoard",
             "-KidMode",
@@ -92,7 +92,7 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     func testHistoryAppearsInKidModeWhenTurnedOn() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = [
             "-ClearImportedBoard",
             "-KidMode",
@@ -105,7 +105,7 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     func testPINPadUnlocksCaregiverTools() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-KidMode", "-SetCaregiverPIN", "1234", "-OpenPINPad"]
         app.launch()
 
@@ -129,7 +129,7 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     func testForgotPINUnlocksWithoutTheDigits() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = [
             "-ClearImportedBoard",
             "-KidMode",
@@ -145,7 +145,7 @@ final class CaregiverPINUITests: XCTestCase {
     }
 
     func testAutoLockReturnsToKidMode() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = [
             "-ClearImportedBoard",
             "-CaregiverMode",

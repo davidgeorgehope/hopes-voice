@@ -10,7 +10,7 @@ final class HoldToEditUITests: XCTestCase {
     }
 
     private func launchKidMode(live: Bool = false) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         // Offline, empty board, kid mode: nothing else on screen can change state.
         app.launchArguments = live ? ["-KidMode"] : ["-KidMode", "-UIEmptyBoard", "-APIBaseURL", "http://127.0.0.1:9"]
         app.launch()
@@ -118,7 +118,7 @@ final class HoldToEditUITests: XCTestCase {
     }
 
     func testHoldOnEditButtonWhenCaregiverAlreadyUnlocked() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-CaregiverMode"]
         app.launch()
         let edit = app.buttons["editBoard"]
@@ -203,7 +203,7 @@ final class HoldToEditUITests: XCTestCase {
     }
 
     func testPINSetInEditModeIsAskedAfterTheNextHold() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-APIBaseURL", "http://127.0.0.1:9"]
         app.launch()
 
@@ -236,7 +236,7 @@ final class HoldToEditUITests: XCTestCase {
     }
 
     func testPINCanBeTurnedOffFromEditMode() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-SetCaregiverPIN", "1234", "-EditMode", "-APIBaseURL", "http://127.0.0.1:9"]
         app.launch()
 

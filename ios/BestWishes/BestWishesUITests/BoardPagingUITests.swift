@@ -8,7 +8,7 @@ final class BoardPagingUITests: XCTestCase {
     }
 
     func testPageButtonsStayOffByDefault() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["boardScroll"].waitForExistence(timeout: 20) || app.descendants(matching: .any)["coreRow"].waitForExistence(timeout: 20))
@@ -17,7 +17,7 @@ final class BoardPagingUITests: XCTestCase {
     }
 
     func testPageButtonsMoveOnePage() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = [
             "-ClearImportedBoard",
             "-CaregiverMode",
@@ -50,7 +50,7 @@ final class BoardPagingUITests: XCTestCase {
     }
 
     func testSettingsShowsPageSwitches() {
-        let app = XCUIApplication()
+        let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
         let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
