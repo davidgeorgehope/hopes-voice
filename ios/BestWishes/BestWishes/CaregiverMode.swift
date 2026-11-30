@@ -14,6 +14,8 @@ final class CaregiverMode {
     static let failedAttemptsKey = "bestwishes.pinFailedAttempts"
     /// Long-press duration on the title that unlocks caregiver tools.
     static let unlockHoldDuration: TimeInterval = 1.5
+    /// Hold on the toolbar "Hold to edit" button, shown as a 3-2-1 countdown.
+    static let editButtonHoldDuration: TimeInterval = 3
     static let autoLockMinuteChoices = [0, 1, 2, 5, 10, 15]
 
     private(set) var isCaregiver: Bool

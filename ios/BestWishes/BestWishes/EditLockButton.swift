@@ -1,14 +1,77 @@
 import SwiftUI
 import UIKit
 
+/// Pure state for the kid-mode "Hold to edit" button: when a hold started, how far along the
+/// 3-2-1 countdown is, and whether letting go should unlock or explain how to unlock.
+struct HoldToEditCountdown: Equatable {
+    enum Release: Equatable {
+        /// The hold lasted the full countdown.
+        case unlock
+        /// Let go early (a quick tap included): show the "Hold for 3 seconds" hint.
+        case showHint
+        /// No hold was in progress.
+        case ignore
+    }
+
+    var duration: TimeInterval = CaregiverMode.editButtonHoldDuration
+    private(set) var startedAt: Date?
+
+    var isHolding: Bool { startedAt != nil }
+
+    mutating func begin(at date: Date) {
+        startedAt = date
+    }
+
+    mutating func cancel() {
+        startedAt = nil
+    }
+
+    /// 0 at the start of a hold, 1 once the countdown has finished.
+    func progress(at date: Date) -> Double {
+        guard let startedAt, duration > 0 else { return 0 }
+        return min(max(date.timeIntervalSince(startedAt) / duration, 0), 1)
+    }
+
+    /// Whole seconds left, shown as 3, 2, 1. Zero once the hold is complete or not holding.
+    func secondsLeft(at date: Date) -> Int {
+        guard let startedAt else { return 0 }
+        let remaining = duration - date.timeIntervalSince(startedAt)
+        guard remaining > 0 else { return 0 }
+        return Int(remaining.rounded(.up))
+    }
+
+    func isComplete(at date: Date) -> Bool {
+        guard let startedAt else { return false }
+        return date.timeIntervalSince(startedAt) >= duration
+    }
+
+    /// Finger lifted (or the system ended the press). Clears the hold either way.
+    mutating func end(at date: Date) -> Release {
+        guard startedAt != nil else { return .ignore }
+        defer { startedAt = nil }
+        return isComplete(at: date) ? .unlock : .showHint
+    }
+
+    /// What a caregiver sees after a quick tap or an early release.
+    static func hint(hasPIN: Bool) -> String {
+        let seconds = Int(CaregiverMode.editButtonHoldDuration.rounded())
+        return hasPIN
+            ? "Hold Edit for \(seconds) seconds, then enter the PIN"
+            : "Hold for \(seconds) seconds to edit"
+    }
+}
+
 /// Kid-proof Edit control for the top toolbar.
-/// In kid mode it is low-contrast and only unlocks after a 1.5s press or a two-finger hold.
-/// A short tap does nothing, so a child who finds the button cannot enter Edit by accident.
+/// In kid mode it reads "Hold to edit" and unlocks after a 3-second hold (with a 3-2-1
+/// countdown ring) or a two-finger hold. A short tap only shows a hint, so a child who finds
+/// the button cannot enter Edit by accident, and a grown-up learns what to do.
 struct EditLockButton: View {
     @Bindable var mode: CaregiverMode
     var isCompact: Bool = false
     var onLock: () -> Void = {}
     var onRequestUnlock: (() -> Void)? = nil
+    /// Called with a short explanation after a quick tap or early release.
+    var onHint: ((String) -> Void)? = nil
 
     var body: some View {
         if mode.showsEditChrome {
@@ -28,37 +91,75 @@ struct EditLockButton: View {
         }
     }
 
-    @State private var isPressing = false
+    @State private var countdown = HoldToEditCountdown()
 
     /// One finger: SwiftUI's own long-press, which commits the state change in the same
     /// SwiftUI transaction as the gesture, exactly like the title long-press. Two fingers: UIKit
     /// recognizer (SwiftUI has no multi-touch long press) that hops back onto the main actor.
     private var kidProofControl: some View {
-        // No on-screen hint text in kid mode; the control stays low-contrast and hold-to-unlock.
-        label(title: "Edit", systemImage: "lock.fill", emphasized: false, faded: true)
-            .scaleEffect(isPressing ? 0.94 : 1)
-            .opacity(isPressing ? 0.8 : 1)
-            .animation(.easeOut(duration: 0.15), value: isPressing)
+        label(title: "Hold to edit", systemImage: "lock.fill", emphasized: false, faded: !countdown.isHolding)
+            .overlay { countdownOverlay }
+            .scaleEffect(countdown.isHolding ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.15), value: countdown.isHolding)
             .overlay {
                 TwoFingerHoldRecognizer(duration: 1.0, onHold: unlock)
             }
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .onLongPressGesture(
-                minimumDuration: CaregiverMode.unlockHoldDuration,
+                minimumDuration: CaregiverMode.editButtonHoldDuration,
                 maximumDistance: 24,
                 perform: unlock,
-                onPressingChanged: { isPressing = $0 }
+                onPressingChanged: pressingChanged
             )
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Edit")
-            .accessibilityHint("Hold for one and a half seconds, or hold with two fingers, to edit the board")
+            .accessibilityLabel("Hold to edit")
+            .accessibilityHint(HoldToEditCountdown.hint(hasPIN: mode.hasPIN))
             .accessibilityIdentifier("editLock")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(named: "Unlock editing", unlock)
     }
 
+    /// Coral ring that fills over three seconds, with a big 3 → 2 → 1 in the middle.
+    @ViewBuilder private var countdownOverlay: some View {
+        if countdown.isHolding {
+            TimelineView(.animation) { context in
+                let progress = countdown.progress(at: context.date)
+                let seconds = max(countdown.secondsLeft(at: context.date), 1)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Theme.slate)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .trim(from: 0, to: progress)
+                        .stroke(Theme.coral, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    Text("\(seconds)")
+                        .font(.system(size: isCompact ? 24 : 30, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Theme.cream)
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(.easeOut(duration: 0.2), value: seconds)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Keep holding, \(seconds)")
+                .accessibilityIdentifier("holdCountdown")
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func pressingChanged(_ pressing: Bool) {
+        let now = Date()
+        if pressing {
+            countdown.begin(at: now)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            return
+        }
+        // When the hold finished, `unlock` has run (or is about to); never show the hint then.
+        if countdown.end(at: now) == .showHint, !mode.isCaregiver {
+            onHint?(HoldToEditCountdown.hint(hasPIN: mode.hasPIN))
+        }
+    }
+
     private func unlock() {
-        isPressing = false
+        countdown.cancel()
         if let onRequestUnlock {
             onRequestUnlock()
         } else {
@@ -73,29 +174,27 @@ struct EditLockButton: View {
         title: String,
         systemImage: String,
         emphasized: Bool,
-        faded: Bool = false,
-        hint: String? = nil
+        faded: Bool = false
     ) -> some View {
         VStack(spacing: 1) {
             Image(systemName: systemImage)
                 .font(.system(size: isCompact ? 14 : 16, weight: .bold))
             Text(title)
-                .font(.system(size: isCompact ? 12 : 14, weight: .heavy, design: .rounded))
-            if let hint {
-                Text(hint)
-                    .font(.system(size: isCompact ? 9 : 10, weight: .semibold, design: .rounded))
-                    .opacity(0.85)
-            }
+                .font(.system(size: isCompact ? 11 : 14, weight: .heavy, design: .rounded))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
         }
-        .foregroundStyle(Theme.cream.opacity(faded ? 0.45 : 1))
-        .frame(minWidth: isCompact ? 56 : 64, minHeight: isCompact ? 48 : 56)
+        // Readable enough for a grown-up to see "Hold to edit", still quieter than the board.
+        .foregroundStyle(Theme.cream.opacity(faded ? 0.62 : 1))
+        .frame(minWidth: isCompact ? 56 : 64, maxWidth: isCompact ? 64 : 96, minHeight: isCompact ? 48 : 56)
         .padding(.horizontal, 6)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(emphasized ? Theme.coral : Color.clear)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Theme.cream.opacity(faded ? 0.28 : 0.65), lineWidth: faded ? 1.5 : 3)
+                        .stroke(Theme.cream.opacity(faded ? 0.35 : 0.65), lineWidth: faded ? 1.5 : 3)
                 )
         )
     }

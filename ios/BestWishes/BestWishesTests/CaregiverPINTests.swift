@@ -263,4 +263,93 @@ final class CaregiverPINTests: XCTestCase {
         XCTAssertTrue(b.matches("1234"))
         XCTAssertFalse(a.matches("1235"))
     }
+
+    // MARK: Hold to edit (issue #122)
+
+    func testEditButtonHoldIsThreeSecondsAndTitleHoldIsUnchanged() {
+        XCTAssertEqual(CaregiverMode.editButtonHoldDuration, 3)
+        XCTAssertEqual(CaregiverMode.unlockHoldDuration, 1.5)
+    }
+
+    func testCountdownShowsThreeTwoOneThenCompletes() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        var countdown = HoldToEditCountdown()
+        XCTAssertFalse(countdown.isHolding)
+        XCTAssertEqual(countdown.secondsLeft(at: start), 0)
+
+        countdown.begin(at: start)
+        XCTAssertTrue(countdown.isHolding)
+        XCTAssertEqual(countdown.secondsLeft(at: start), 3)
+        XCTAssertEqual(countdown.progress(at: start), 0)
+        XCTAssertEqual(countdown.secondsLeft(at: start.addingTimeInterval(0.4)), 3)
+        XCTAssertEqual(countdown.secondsLeft(at: start.addingTimeInterval(1.2)), 2)
+        XCTAssertEqual(countdown.secondsLeft(at: start.addingTimeInterval(2.5)), 1)
+        XCTAssertEqual(countdown.progress(at: start.addingTimeInterval(1.5)), 0.5, accuracy: 0.0001)
+        XCTAssertFalse(countdown.isComplete(at: start.addingTimeInterval(2.99)))
+        XCTAssertTrue(countdown.isComplete(at: start.addingTimeInterval(3)))
+        XCTAssertEqual(countdown.secondsLeft(at: start.addingTimeInterval(3)), 0)
+        XCTAssertEqual(countdown.progress(at: start.addingTimeInterval(9)), 1)
+    }
+
+    func testQuickTapOrEarlyReleaseShowsHintAndFullHoldUnlocks() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        var countdown = HoldToEditCountdown()
+
+        countdown.begin(at: start)
+        XCTAssertEqual(countdown.end(at: start.addingTimeInterval(0.08)), .showHint, "a quick tap explains how to edit")
+        XCTAssertFalse(countdown.isHolding)
+
+        countdown.begin(at: start)
+        XCTAssertEqual(countdown.end(at: start.addingTimeInterval(2.2)), .showHint, "letting go at 1 still explains")
+
+        countdown.begin(at: start)
+        XCTAssertEqual(countdown.end(at: start.addingTimeInterval(3.1)), .unlock)
+
+        XCTAssertEqual(countdown.end(at: start), .ignore, "a release with no hold does nothing")
+
+        countdown.begin(at: start)
+        countdown.cancel()
+        XCTAssertEqual(countdown.end(at: start.addingTimeInterval(0.1)), .ignore, "after the hold unlocked, no hint")
+    }
+
+    func testHintMentionsThreeSecondsAndThePINWhenOneIsSet() {
+        XCTAssertEqual(HoldToEditCountdown.hint(hasPIN: false), "Hold for 3 seconds to edit")
+        XCTAssertEqual(HoldToEditCountdown.hint(hasPIN: true), "Hold Edit for 3 seconds, then enter the PIN")
+    }
+
+    func testFinishedHoldWithoutPINGoesStraightToEdit() {
+        let mode = makeMode()
+        mode.lock()
+        XCTAssertEqual(mode.requestUnlock(enterEdit: true), .unlocked)
+        XCTAssertTrue(mode.showsEditChrome)
+        XCTAssertNil(mode.pinChallenge)
+    }
+
+    func testPINSetFromEditModeGatesTheNextHold() {
+        let mode = makeMode()
+        mode.unlockAndEdit()
+        XCTAssertFalse(mode.hasPIN)
+        XCTAssertEqual(mode.setPIN("2468"), .ok, "Edit mode can add an optional PIN")
+        mode.lock()
+
+        XCTAssertEqual(mode.requestUnlock(enterEdit: true), .needsPIN)
+        XCTAssertEqual(mode.pinChallenge, .unlock)
+        XCTAssertFalse(mode.isCaregiver)
+        XCTAssertEqual(mode.submitPIN("1111"), .wrong(remaining: CaregiverPIN.maxAttempts - 1))
+        XCTAssertFalse(mode.isCaregiver)
+        XCTAssertEqual(mode.submitPIN("2468"), .ok)
+        XCTAssertTrue(mode.showsEditChrome, "the right PIN after the hold opens Edit")
+    }
+
+    func testTurningPINOffFromEditModeRemovesTheGate() {
+        let mode = makeMode()
+        XCTAssertEqual(mode.setPIN("2468"), .ok)
+        mode.unlockAndEdit()
+        mode.beginPINChallenge(.remove)
+        XCTAssertEqual(mode.submitPIN("2468", for: .remove), .ok)
+        XCTAssertFalse(mode.hasPIN)
+        mode.lock()
+        XCTAssertEqual(mode.requestUnlock(enterEdit: true), .unlocked)
+        XCTAssertTrue(mode.showsEditChrome)
+    }
 }

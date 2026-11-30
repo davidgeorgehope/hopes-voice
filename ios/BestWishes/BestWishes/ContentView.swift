@@ -51,6 +51,10 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @State private var pinSheetPurpose: CaregiverPINChallenge?
+    /// Short "Hold for 3 seconds to edit" hint after a quick tap on the kid-mode Edit button.
+    @State private var editHoldHint: String?
+    @State private var editHoldHintToken = 0
+    @State private var showingPINOptions = false
     @State private var viewWidth: CGFloat = Self.initialViewWidth
     @State private var viewHeight: CGFloat = UIScreen.main.bounds.height
 
@@ -435,6 +439,8 @@ struct ContentView: View {
     private var contentStack: some View {
         VStack(spacing: 0) {
             topBar
+                .overlay(alignment: .bottomTrailing) { editHoldHintToast }
+                .zIndex(1)
             if mode.isCaregiver {
                 caregiverBanner
             }
@@ -723,7 +729,13 @@ struct ContentView: View {
                     .accessibilityIdentifier("boardSettings")
                 }
                 if mode.showsEditLock {
-                    EditLockButton(mode: mode, isCompact: chrome.isCompact, onLock: lockEditing, onRequestUnlock: requestCaregiverUnlock)
+                    EditLockButton(
+                        mode: mode,
+                        isCompact: chrome.isCompact,
+                        onLock: lockEditing,
+                        onRequestUnlock: requestCaregiverUnlock,
+                        onHint: showEditHoldHint
+                    )
                 }
             }
             if mode.showsProfileSwitcher {
@@ -2212,7 +2224,10 @@ struct ContentView: View {
             Text(mode.showsEditChrome ? "Caregiver mode is on · Edit" : "Caregiver mode is on")
                 .font(.system(.headline, design: .rounded).weight(.heavy))
                 .foregroundStyle(Theme.cream)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            caregiverPINButton
             Button("Lock") { lockEditing() }
                 .font(.system(.headline, design: .rounded).weight(.heavy))
                 .foregroundStyle(Theme.cream)
@@ -2225,6 +2240,7 @@ struct ContentView: View {
         .padding(.horizontal, chrome.isCompact ? 12 : 24)
         .padding(.vertical, 8)
         .background(Theme.coral)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("caregiverIndicator")
         .accessibilityLabel("Caregiver mode is on")
     }
@@ -2244,6 +2260,76 @@ struct ContentView: View {
                 if newValue == nil { mode.cancelPIN() }
             }
         )
+    }
+
+    /// Floating pill under the top bar, so the board does not jump when it appears.
+    @ViewBuilder private var editHoldHintToast: some View {
+        if let hint = editHoldHint, !mode.isCaregiver {
+            Label(hint, systemImage: "hand.tap.fill")
+                .font(.system(chrome.isCompact ? .subheadline : .headline, design: .rounded).weight(.heavy))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(Theme.cream))
+                .overlay(Capsule().stroke(Theme.coral, lineWidth: 2))
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                .padding(.trailing, chrome.isCompact ? 8 : 20)
+                .alignmentGuide(.bottom) { $0[.top] - 6 }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("holdToEditHint")
+        }
+    }
+
+    private func showEditHoldHint(_ hint: String) {
+        editHoldHintToken += 1
+        let token = editHoldHintToken
+        withAnimation(.easeOut(duration: 0.2)) { editHoldHint = hint }
+        UIAccessibility.post(notification: .announcement, argument: hint)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+            guard token == editHoldHintToken else { return }
+            withAnimation(.easeIn(duration: 0.25)) { editHoldHint = nil }
+        }
+    }
+
+    /// Optional caregiver PIN, set or changed right from Edit mode.
+    private var caregiverPINButton: some View {
+        Button {
+            if mode.hasPIN {
+                showingPINOptions = true
+            } else {
+                pinSheetPurpose = .create
+            }
+        } label: {
+            Label(mode.hasPIN ? "PIN on" : "PIN off", systemImage: mode.hasPIN ? "lock.fill" : "lock.open")
+                .font(.system(.headline, design: .rounded).weight(.heavy))
+                .foregroundStyle(mode.hasPIN ? Theme.coral : Theme.cream)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(mode.hasPIN ? Theme.cream : Color.clear)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Theme.cream, lineWidth: 2)
+                        )
+                )
+        }
+        .accessibilityLabel(mode.hasPIN ? "Caregiver PIN is on" : "Caregiver PIN is off")
+        .accessibilityHint(mode.hasPIN ? "Change or turn off the PIN" : "Add a 4-digit PIN that is asked before editing")
+        .accessibilityIdentifier("editPINButton")
+        .confirmationDialog("Caregiver PIN", isPresented: $showingPINOptions, titleVisibility: .visible) {
+            Button("Change PIN") { pinSheetPurpose = .change }
+                .accessibilityIdentifier("editChangePIN")
+            Button("Turn off PIN", role: .destructive) { pinSheetPurpose = .remove }
+                .accessibilityIdentifier("editRemovePIN")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The PIN is asked after holding Edit for 3 seconds.")
+        }
     }
 
     private func requestCaregiverUnlock() {
