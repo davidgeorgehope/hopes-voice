@@ -54,32 +54,46 @@ fun CaregiverToolbar(
     onStartSetPIN: () -> Unit,
     onClearPIN: () -> Unit,
     onLock: () -> Unit,
+    onToggleEditing: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     if (!state.isCaregiver) return
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
             .testTag("caregiverBar"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = state.activeProfileName,
-            fontWeight = FontWeight.SemiBold,
-            color = Ink,
-            fontSize = 16.sp,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("activeProfileName"),
-        )
-        CaregiverTextButton("Profiles", "profilesButton", onOpenProfiles)
-        if (state.hasPIN) {
-            CaregiverTextButton("Clear PIN", "clearPinButton", onClearPIN)
-        } else {
-            CaregiverTextButton("Set PIN", "setPinButton", onStartSetPIN)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = state.activeProfileName,
+                fontWeight = FontWeight.SemiBold,
+                color = Ink,
+                fontSize = 16.sp,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("activeProfileName"),
+            )
+            CaregiverTextButton("Lock", "lockButton", onLock)
         }
-        CaregiverTextButton("Lock", "lockButton", onLock)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            CaregiverTextButton(if (state.isEditing) "Done editing" else "Edit", "editButton", onToggleEditing)
+            CaregiverTextButton("History", "historyButton", onOpenHistory)
+            CaregiverTextButton("Settings", "settingsButton", onOpenSettings)
+            CaregiverTextButton("Profiles", "profilesButton", onOpenProfiles)
+            if (state.hasPIN) {
+                CaregiverTextButton("Clear PIN", "clearPinButton", onClearPIN)
+            } else {
+                CaregiverTextButton("Set PIN", "setPinButton", onStartSetPIN)
+            }
+        }
     }
 }
 

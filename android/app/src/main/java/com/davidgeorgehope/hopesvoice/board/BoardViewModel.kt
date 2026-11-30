@@ -9,14 +9,21 @@ import com.davidgeorgehope.hopesvoice.caregiver.FilePINStore
 import com.davidgeorgehope.hopesvoice.caregiver.KidProfile
 import com.davidgeorgehope.hopesvoice.caregiver.LegacyCacheMigration
 import com.davidgeorgehope.hopesvoice.caregiver.ProfileStore
+import com.davidgeorgehope.hopesvoice.data.AfterWord
 import com.davidgeorgehope.hopesvoice.data.ApiBoardRepository
 import com.davidgeorgehope.hopesvoice.data.AssetStore
 import com.davidgeorgehope.hopesvoice.data.BoardItem
 import com.davidgeorgehope.hopesvoice.data.BundledFixtures
+import com.davidgeorgehope.hopesvoice.data.ButtonFollowUp
 import com.davidgeorgehope.hopesvoice.data.FallbackBoardRepository
+import com.davidgeorgehope.hopesvoice.data.FileBoardOverlayStore
+import com.davidgeorgehope.hopesvoice.data.FileMessageHistoryStore
+import com.davidgeorgehope.hopesvoice.data.FileProfilePreferencesStore
 import com.davidgeorgehope.hopesvoice.data.FolderCard
 import com.davidgeorgehope.hopesvoice.data.ImageCache
+import com.davidgeorgehope.hopesvoice.data.MessageHistoryItem
 import com.davidgeorgehope.hopesvoice.data.OkHttpGetter
+import com.davidgeorgehope.hopesvoice.data.ProfilePreferences
 import com.davidgeorgehope.hopesvoice.speech.Speaker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +45,10 @@ class BoardViewModel(
 
     private var showProfiles: Boolean = false
     private var settingPIN: Boolean = false
+    private var isEditing: Boolean = false
+    private var showHistory: Boolean = false
+    private var showSettings: Boolean = false
+    private var editorItem: BoardItem? = null
 
     init {
         refreshHome()
@@ -48,13 +59,26 @@ class BoardViewModel(
     }
 
     fun onTap(item: BoardItem) {
+        if (isEditing && caregiver.isCaregiver) {
+            editorItem = item
+            showHistory = false
+            showSettings = false
+            publish()
+            return
+        }
+        if (!session.acceptTouch()) return
         when (item) {
             is BoardItem.Word -> {
                 session.tapWord(item.card)
                 publish()
+                loadThenWarm { session.applyAfterWord(item.slug) }
             }
             is BoardItem.Folder -> openFolder(item.folder)
         }
+    }
+
+    fun goBack() {
+        loadThenWarm { session.goBack() }
     }
 
     fun openFolder(folder: FolderCard) {
@@ -106,7 +130,13 @@ class BoardViewModel(
         caregiver.lock()
         showProfiles = false
         settingPIN = false
+        isEditing = false
+        showHistory = false
+        showSettings = false
+        editorItem = null
+        session.setEditing(false)
         publish()
+        loadThenWarm { session.reloadVisibleBoard() }
     }
 
     fun startSetPIN() {
@@ -189,6 +219,149 @@ class BoardViewModel(
         publish()
     }
 
+
+    fun toggleEditing() {
+        if (!caregiver.isCaregiver) return
+        isEditing = !isEditing
+        session.setEditing(isEditing)
+        editorItem = null
+        showHistory = false
+        showSettings = false
+        publish()
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun openHistory() {
+        showHistory = true
+        showSettings = false
+        showProfiles = false
+        publish()
+    }
+
+    fun closeHistory() {
+        showHistory = false
+        publish()
+    }
+
+    fun replayHistory(item: MessageHistoryItem) {
+        session.replayHistory(item, speak = true)
+        showHistory = false
+        publish()
+    }
+
+    fun clearHistory() {
+        if (!caregiver.isCaregiver) return
+        session.clearHistory()
+        publish()
+    }
+
+    fun openSettings() {
+        if (!caregiver.isCaregiver) return
+        showSettings = true
+        showHistory = false
+        showProfiles = false
+        publish()
+    }
+
+    fun closeSettings() {
+        showSettings = false
+        publish()
+    }
+
+    fun updatePreferences(next: ProfilePreferences) {
+        if (!caregiver.isCaregiver) return
+        session.updatePreferences(next)
+        publish()
+    }
+
+    fun setHoldToSelect(seconds: Double) {
+        val prefs = session.preferences()
+        val value = seconds.takeIf { it > 0 }
+        updatePreferences(prefs.copy(touch = prefs.touch.copy(holdToSelectSeconds = value)))
+    }
+
+    fun setIgnoreRepeat(seconds: Double) {
+        val prefs = session.preferences()
+        val value = seconds.takeIf { it > 0 }
+        updatePreferences(prefs.copy(touch = prefs.touch.copy(ignoreRepeatSeconds = value)))
+    }
+
+    fun setAfterWordDefault(value: AfterWord) {
+        val prefs = session.preferences()
+        updatePreferences(prefs.copy(touch = prefs.touch.copy(afterWord = value)))
+    }
+
+    fun setKeepHistory(keep: Boolean) {
+        updatePreferences(session.preferences().copy(keepMessageHistory = keep))
+    }
+
+    fun closeEditor() {
+        editorItem = null
+        publish()
+    }
+
+    fun saveEditor(label: String, spoken: String, afterEncoded: String?) {
+        if (!caregiver.isCaregiver) return
+        val slug = editorItem?.slug ?: return
+        session.editor.rename(slug, label)
+        if (editorItem is BoardItem.Word) {
+            session.editor.setSpokenText(slug, spoken)
+        }
+        val after = if (afterEncoded.isNullOrBlank()) null else AfterWord.decode(afterEncoded)
+        session.editor.setFollowUp(slug, ButtonFollowUp(after = after, onHold = session.overlays().followUp(slug).onHold))
+        editorItem = null
+        publish()
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun hideEditorItem() {
+        if (!caregiver.isCaregiver) return
+        val slug = editorItem?.slug ?: return
+        session.editor.hide(slug)
+        editorItem = null
+        publish()
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun deleteEditorItem() {
+        if (!caregiver.isCaregiver) return
+        val slug = editorItem?.slug ?: return
+        session.editor.delete(slug)
+        editorItem = null
+        publish()
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun moveEditorItem(steps: Int) {
+        if (!caregiver.isCaregiver) return
+        val item = editorItem ?: return
+        session.editor.move(item.slug, session.state.folderId, steps, session.state.items.map { it.slug })
+        publish()
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun addWord(label: String) {
+        if (!caregiver.isCaregiver) return
+        session.editor.addWord(label, session.state.folderId)
+        publish()
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun addFolder(name: String) {
+        if (!caregiver.isCaregiver) return
+        session.editor.addFolder(name, session.state.folderId)
+        publish()
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    fun openEditorFolder() {
+        val folder = (editorItem as? BoardItem.Folder)?.folder ?: return
+        editorItem = null
+        isEditing = false
+        session.setEditing(false)
+        openFolder(folder)
+    }
+
     private fun bindActiveProfile() {
         val (newSession, newCache) = rebuild(profiles.active)
         session = newSession
@@ -218,6 +391,11 @@ class BoardViewModel(
             activeProfileId = profiles.active.id,
             activeProfileName = profiles.activeName,
             showProfiles = showProfiles && caregiver.isCaregiver,
+            isEditing = isEditing && caregiver.isCaregiver,
+            showHistory = showHistory,
+            showSettings = showSettings && caregiver.isCaregiver,
+            showEditor = editorItem != null && caregiver.isCaregiver,
+            editor = editorItem?.let { session.draftFor(it) },
         )
 
     private fun currentImagePaths(): Map<String, String> {
@@ -268,7 +446,8 @@ class BoardViewModel(
             )
             val client = ApiBoardRepository.defaultClient()
             fun stack(profile: KidProfile): Pair<BoardSession, ImageCache> {
-                val store = AssetStore(profiles.directoryFor(profile))
+                val dir = profiles.directoryFor(profile)
+                val store = AssetStore(dir)
                 val repository = FallbackBoardRepository(
                     api = ApiBoardRepository(baseUrl = baseUrl, client = client),
                     fixture = BundledFixtures.repository(),
@@ -279,7 +458,15 @@ class BoardViewModel(
                     http = OkHttpGetter(client),
                     baseUrl = baseUrl,
                 )
-                return BoardSession(repository = repository, speaker = speaker) to images
+                val prefs = FileProfilePreferencesStore(File(dir, "preferences.json"))
+                return BoardSession(
+                    repository = repository,
+                    speaker = speaker,
+                    settings = prefs.read().messageBar,
+                    preferences = prefs,
+                    overlays = FileBoardOverlayStore(File(dir, "overlays.json")),
+                    history = FileMessageHistoryStore(File(dir, "history.json")),
+                ) to images
             }
             val (session, images) = stack(profiles.active)
             return BoardViewModel(

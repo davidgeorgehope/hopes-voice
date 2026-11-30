@@ -30,6 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
 import com.davidgeorgehope.hopesvoice.board.CoreWords
+import com.davidgeorgehope.hopesvoice.data.AfterWord
 import com.davidgeorgehope.hopesvoice.data.BoardItem
+import com.davidgeorgehope.hopesvoice.data.MessageHistoryItem
 import com.davidgeorgehope.hopesvoice.data.BoardSource
 import com.davidgeorgehope.hopesvoice.ui.theme.ClearRed
 import com.davidgeorgehope.hopesvoice.ui.theme.Cream
@@ -88,7 +94,28 @@ fun BoardScreen(
     onDuplicateProfile: (String) -> Unit = {},
     onDeleteProfile: (String) -> Unit = {},
     onRenameProfile: (String, String) -> Unit = { _, _ -> },
+    onGoBack: () -> Unit = {},
+    onToggleEditing: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onCloseHistory: () -> Unit = {},
+    onReplayHistory: (MessageHistoryItem) -> Unit = {},
+    onClearHistory: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onCloseSettings: () -> Unit = {},
+    onHoldToSelect: (Double) -> Unit = {},
+    onIgnoreRepeat: (Double) -> Unit = {},
+    onAfterWordDefault: (AfterWord) -> Unit = {},
+    onKeepHistory: (Boolean) -> Unit = {},
+    onCloseEditor: () -> Unit = {},
+    onSaveEditor: (String, String, String?) -> Unit = { _, _, _ -> },
+    onHideEditor: () -> Unit = {},
+    onDeleteEditor: () -> Unit = {},
+    onMoveEditor: (Int) -> Unit = {},
+    onOpenEditorFolder: () -> Unit = {},
+    onAddWord: (String) -> Unit = {},
+    onAddFolder: (String) -> Unit = {},
 ) {
+    var adding by remember { mutableStateOf<String?>(null) }
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
     Column(
         modifier = Modifier
@@ -116,7 +143,16 @@ fun BoardScreen(
             onStartSetPIN = onStartSetPIN,
             onClearPIN = onClearPIN,
             onLock = onLock,
+            onToggleEditing = onToggleEditing,
+            onOpenHistory = onOpenHistory,
+            onOpenSettings = onOpenSettings,
         )
+        if (state.keepMessageHistory && !state.isCaregiver) {
+            TextButton(
+                onClick = onOpenHistory,
+                modifier = Modifier.testTag("kidHistoryButton"),
+            ) { Text("History") }
+        }
         when (state.source) {
             BoardSource.FIXTURE -> Text(
                 text = "Using the built-in starter board (offline or the server did not answer).",
@@ -140,13 +176,23 @@ fun BoardScreen(
             onClear = onClear,
         )
         if (!state.isHome) {
-            TextButton(
-                onClick = onHome,
-                modifier = Modifier
-                    .testTag("homeButton")
-                    .semantics { contentDescription = "Home" },
-            ) {
-                Text("Home")
+            Row {
+                if (state.canGoBack) {
+                    TextButton(
+                        onClick = onGoBack,
+                        modifier = Modifier
+                            .testTag("backButton")
+                            .semantics { contentDescription = "Back" },
+                    ) { Text("Back") }
+                }
+                TextButton(
+                    onClick = onHome,
+                    modifier = Modifier
+                        .testTag("homeButton")
+                        .semantics { contentDescription = "Home" },
+                ) {
+                    Text("Home")
+                }
             }
         }
         if (state.loading && state.items.isEmpty()) {
@@ -159,10 +205,26 @@ fun BoardScreen(
                 isHome = state.isHome,
                 imagePaths = state.imagePaths,
                 onTapItem = onTapItem,
+                holdToSelectSeconds = if (state.isEditing) 0.0 else state.holdToSelectSeconds,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
             )
+        }
+        if (state.isEditing) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = { adding = "word" },
+                    modifier = Modifier.heightIn(min = 52.dp).testTag("addWordButton"),
+                ) { Text("Add word") }
+                Button(
+                    onClick = { adding = "folder" },
+                    modifier = Modifier.heightIn(min = 52.dp).testTag("addFolderButton"),
+                ) { Text("Add folder") }
+            }
         }
         state.error?.let { message ->
             Text(
@@ -188,15 +250,42 @@ fun BoardScreen(
             onSubmit = onSetPIN,
             onCancel = onCancelSetPIN,
         )
-    } else if (state.showProfiles) {
-        ProfilesSheet(
+    } else if (state.showHistory) {
+        HistorySheet(
             state = state,
-            onSwitch = onSwitchProfile,
-            onAdd = onAddProfile,
-            onDuplicate = onDuplicateProfile,
-            onDelete = onDeleteProfile,
-            onRename = onRenameProfile,
-            onClose = onCloseProfiles,
+            onReplay = onReplayHistory,
+            onClear = if (state.isCaregiver) onClearHistory else null,
+            onClose = onCloseHistory,
+        )
+    } else if (state.showSettings) {
+        SettingsSheet(
+            state = state,
+            onHoldToSelect = onHoldToSelect,
+            onIgnoreRepeat = onIgnoreRepeat,
+            onAfterWord = onAfterWordDefault,
+            onKeepHistory = onKeepHistory,
+            onClearHistory = onClearHistory,
+            onClose = onCloseSettings,
+        )
+    } else if (state.showEditor && state.editor != null) {
+        ButtonEditorSheet(
+            draft = state.editor!!,
+            onSave = onSaveEditor,
+            onHide = onHideEditor,
+            onDelete = onDeleteEditor,
+            onMove = onMoveEditor,
+            onOpenFolder = onOpenEditorFolder,
+            onClose = onCloseEditor,
+        )
+    } else if (adding != null) {
+        AddItemSheet(
+            title = if (adding == "folder") "Add a folder" else "Add a word",
+            label = if (adding == "folder") "Folder name" else "Word",
+            onAdd = { value ->
+                if (adding == "folder") onAddFolder(value) else onAddWord(value)
+                adding = null
+            },
+            onClose = { adding = null },
         )
     }
     }
@@ -297,6 +386,7 @@ private fun BoardGrid(
     imagePaths: Map<String, String>,
     onTapItem: (BoardItem) -> Unit,
     modifier: Modifier = Modifier,
+    holdToSelectSeconds: Double = 0.0,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val columns = if (isHome) CoreWords.COLUMNS_PER_ROW else if (maxWidth >= 600.dp) 4 else 3
@@ -318,6 +408,7 @@ private fun BoardGrid(
                             imagePath = imagePaths[item.slug],
                             onClick = { onTapItem(item) },
                             modifier = Modifier.weight(1f),
+                            holdToSelectSeconds = holdToSelectSeconds,
                         )
                     }
                     repeat(columns - row.size) {

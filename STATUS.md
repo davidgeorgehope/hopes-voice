@@ -32,13 +32,15 @@ Short note for weekly check-ins. Agents should update this when something ships.
 
 - Android: long-press the title to switch between kid and caregiver mode, with an optional 4-digit PIN. Caregivers can add, switch, rename, duplicate, or remove profiles (Child 1 and Child 2 are built in). Each profile keeps its own saved board and pictures.
 
+- Android: caregivers can add, rename, edit, hide, reorder, and remove buttons and folders on the device (per profile, including offline). Spoken-message history can be replayed or cleared. Touch settings cover hold to select, ignore repeated taps, and after-word navigation (stay / back / home, with a per-button override).
+
 ## What's next
 
 - Performance: the iPad auto-push builds Debug, which is several times slower than Release for Swift. Switching `bestwishes-autopush.sh` to `-configuration Release` would make the family's iPad feel faster still (not changed here, it is outside the repo).
 - Settings follow-ups: a caregiver control to set a size for one folder on the default (non-imported) board; today per-board sizes come from an imported board file.
 - Remaining familiar-AAC polish: Folder buttons use a tab silhouette, short folders keep empty rows so cells on the last rows sit at the bottom, and the kid-mode Edit control no longer shows on-screen hint text. See issue #3, and `docs/REQUIREMENTS.md`.
 - Finish recreating the first family's existing setup from the *private* import file (held outside this repo): generate original pictures for the remaining stock-symbol cells (after owner approval of the remaining batch), and close any layout differences found in side-by-side screenshots.
-- Continue Android parity after caregiver mode and profiles (editing, spoken-message history, touch settings, sync) from `docs/ANDROID_PARITY.md`. Play signing is blocked on owner approval of the Play developer fee.
+- Continue Android parity after caregiver editing, spoken-message history, and touch settings (import/export, recorded voices, Fitzgerald colors, voice-add, search, and Play signing) from `docs/ANDROID_PARITY.md`. Play signing is blocked on owner approval of the Play developer fee.
 - Store-readiness work for a free App Store and Google Play listing (privacy policy, COPPA / kid-safe handling, accessibility, signing). Paid fees need owner approval.
 
 ## One small thing David could contribute
