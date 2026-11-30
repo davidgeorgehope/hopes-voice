@@ -4,6 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.davidgeorgehope.hopesvoice.caregiver.CaregiverCopy
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import com.davidgeorgehope.hopesvoice.data.SwitchScanner
+import com.davidgeorgehope.hopesvoice.data.SwitchScanSettings
+import com.davidgeorgehope.hopesvoice.data.HelpHint
+import com.davidgeorgehope.hopesvoice.data.FileRecentsStore
+import com.davidgeorgehope.hopesvoice.data.FileCaregiverHelpStore
+import com.davidgeorgehope.hopesvoice.data.ChecklistItem
+import com.davidgeorgehope.hopesvoice.data.CaregiverHelp
 import com.davidgeorgehope.hopesvoice.caregiver.CaregiverMode
 import com.davidgeorgehope.hopesvoice.caregiver.FilePINStore
 import com.davidgeorgehope.hopesvoice.caregiver.KidProfile
@@ -57,7 +66,17 @@ class BoardViewModel(
     private val caregiver: CaregiverMode,
     private val profiles: ProfileStore,
     private val rebuild: (KidProfile) -> Pair<BoardSession, ImageCache>,
+    private val help: CaregiverHelp = CaregiverHelp(),
 ) : ViewModel() {
+    private var showScanSetup: Boolean = false
+    private val scanner: SwitchScanner = SwitchScanner { seconds, action ->
+        val job = viewModelScope.launch {
+            delay((seconds * 1000).toLong())
+            action()
+            publish()
+        }
+        ({ job.cancel() })
+    }
     private val _state = MutableStateFlow(decorate(session.state))
     val state: StateFlow<BoardUiState> = _state.asStateFlow()
 
@@ -69,6 +88,8 @@ class BoardViewModel(
     private var editorItem: BoardItem? = null
 
     init {
+        scanner.onActivate = { target -> activateScan(target.id) }
+        scanner.onCue = { name -> session.speakCue(name) }
         refreshHome()
     }
 
@@ -157,12 +178,14 @@ class BoardViewModel(
 
     fun requestUnlock() {
         caregiver.unlock()
+        offerHelpIfCaregiver()
         publish()
     }
 
     fun submitPIN(pin: String) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { caregiver.submitPIN(pin) }
+            offerHelpIfCaregiver()
             publish()
         }
     }
@@ -181,6 +204,9 @@ class BoardViewModel(
         showSettings = false
         editorItem = null
         session.setEditing(false)
+        help.offerChecklistIfNeeded(isCaregiver = false, isKidMode = true)
+        help.offerNextHint(isCaregiver = false, isKidMode = true)
+        scanner.stop()
         publish()
         loadThenWarm { session.reloadVisibleBoard() }
     }
@@ -397,6 +423,114 @@ class BoardViewModel(
 
     fun setShowMessageVolume(value: Boolean) {
         updatePreferences(session.preferences().copy(showMessageVolume = value))
+    }
+
+    fun setShowRecents(value: Boolean) {
+        updatePreferences(session.preferences().copy(showRecents = value))
+    }
+
+    fun clearRecents() {
+        session.clearRecents()
+        publish()
+    }
+
+    fun tapRecent(item: BoardItem) {
+        if (item is BoardItem.Word) {
+            session.tapRecent(item.card)
+            publish()
+        }
+    }
+
+    fun setSwitchScan(value: SwitchScanSettings) {
+        updatePreferences(session.preferences().copy(switchScan = value))
+        scanner.apply(value)
+        publish()
+    }
+
+    fun openScanSetup() {
+        if (!caregiver.isCaregiver) return
+        showScanSetup = true
+        publish()
+    }
+
+    fun closeScanSetup() {
+        showScanSetup = false
+        publish()
+    }
+
+    fun saveScanSetup(value: SwitchScanSettings) {
+        showScanSetup = false
+        setSwitchScan(value)
+    }
+
+    fun handleScanKey(key: String): Boolean {
+        val used = scanner.handleKey(key)
+        if (used) publish()
+        return used
+    }
+
+    fun toggleChecklistItem(item: ChecklistItem) {
+        if (!caregiver.isCaregiver) return
+        help.toggle(item)
+        publish()
+    }
+
+    fun skipChecklist() {
+        help.skipForNow()
+        publish()
+    }
+
+    fun dismissChecklistForGood() {
+        help.dismissForGood()
+        publish()
+    }
+
+    fun openHelp() {
+        if (!caregiver.isCaregiver) return
+        help.presentHelp()
+        publish()
+    }
+
+    fun closeHelp() {
+        help.closeHelp()
+        publish()
+    }
+
+    fun dismissHint() {
+        help.dismissHint()
+        help.offerNextHint(isCaregiver = caregiver.isCaregiver, isKidMode = !caregiver.isCaregiver)
+        publish()
+    }
+
+    fun suppressHint() {
+        val hint = help.activeHint ?: return
+        help.suppressHint(hint)
+        help.offerNextHint(isCaregiver = caregiver.isCaregiver, isKidMode = !caregiver.isCaregiver)
+        publish()
+    }
+
+    fun activateScan(id: String) {
+        when (id) {
+            "folderHome" -> loadThenWarm { session.loadHome() }
+            "folderBack" -> loadThenWarm { session.goBack() }
+            else -> {
+                if (id.startsWith("folder-") && !id.startsWith("folderHome") && !id.startsWith("folderBack")) {
+                    val slug = id.removePrefix("folder-")
+                    val folder = session.state.items.filterIsInstance<com.davidgeorgehope.hopesvoice.data.BoardItem.Folder>()
+                        .firstOrNull { it.slug == slug }
+                        ?: session.state.slots.mapNotNull { it.item }.filterIsInstance<com.davidgeorgehope.hopesvoice.data.BoardItem.Folder>()
+                            .firstOrNull { it.slug == slug }
+                    if (folder != null) {
+                        loadThenWarm { session.openFolder(folder.folder) }
+                        return
+                    }
+                }
+                session.activateScanTarget(id)
+                publish()
+            }
+        }
+        scanner.moveToStart()
+        publish()
     }
 
     fun setPendingVolume(level: MessageVolume) {
@@ -624,7 +758,25 @@ class BoardViewModel(
     }
 
     private fun publish() {
+        refreshScanner()
         _state.value = decorate(session.state)
+    }
+
+    private fun offerHelpIfCaregiver() {
+        if (!caregiver.isCaregiver) return
+        help.offerChecklistIfNeeded(isCaregiver = true, isKidMode = false)
+        help.offerNextHint(isCaregiver = true, isKidMode = false)
+    }
+
+    private fun refreshScanner() {
+        val settings = session.preferences().switchScan
+        if (scanner.settings != settings) scanner.apply(settings)
+        if (settings.mode != com.davidgeorgehope.hopesvoice.data.SwitchScanMode.OFF) {
+            val targets = session.scanTargets()
+            if (targets != scanner.targets) scanner.setTargets(targets)
+        } else if (scanner.currentID != null) {
+            scanner.stop()
+        }
     }
 
     private fun decorate(board: BoardUiState): BoardUiState =
@@ -650,12 +802,20 @@ class BoardViewModel(
             showSettings = showSettings && caregiver.isCaregiver,
             showEditor = editorItem != null && caregiver.isCaregiver,
             editor = editorItem?.let { session.draftFor(it) },
+            scanHighlightId = scanner.highlightID,
+            showChecklist = help.showingChecklist && caregiver.isCaregiver,
+            showHelp = help.showingHelp && caregiver.isCaregiver,
+            showScanSetup = showScanSetup && caregiver.isCaregiver,
+            activeHint = if (caregiver.isCaregiver) help.activeHint?.encode() else null,
+            hintText = if (caregiver.isCaregiver) help.activeHint?.text else null,
+            checklistCompleted = help.completedItems.map { it.encode() }.toSet(),
         )
 
     private fun currentImagePaths(): Map<String, String> {
         val cache = imageCache ?: return emptyMap()
         val slugs = session.state.items.map { it.slug } +
-            session.state.strip.chips.map { it.card.slug }
+            session.state.strip.chips.map { it.card.slug } +
+            session.state.recentItems.map { it.slug }
         return cache.pathsFor(slugs)
     }
 
@@ -723,6 +883,7 @@ class BoardViewModel(
                     imported = FileImportedBoardStore(File(dir, "import.json")),
                     assetStore = store,
                     voices = FileVoiceStore(File(dir, "assets")),
+                    recents = FileRecentsStore(File(dir, "recents.json")),
                 ) to images
             }
             val (session, images) = stack(profiles.active)
@@ -732,6 +893,7 @@ class BoardViewModel(
                 caregiver = caregiver,
                 profiles = profiles,
                 rebuild = ::stack,
+                help = CaregiverHelp(FileCaregiverHelpStore(File(root, "caregiver-help.json"))),
             ) as T
         }
     }

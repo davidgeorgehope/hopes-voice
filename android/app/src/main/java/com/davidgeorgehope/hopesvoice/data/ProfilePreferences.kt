@@ -29,6 +29,8 @@ data class ProfilePreferences(
     val gridColumns: Int = 0,
     val gridRows: Int = 0,
     val showMessageVolume: Boolean = false,
+    val showRecents: Boolean = true,
+    val switchScan: SwitchScanSettings = SwitchScanSettings.DEFAULT,
 ) {
     companion object {
         val DEFAULT = ProfilePreferences()
@@ -97,6 +99,14 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "gridColumns" to JsonPrimitive(value.gridColumns),
                     "gridRows" to JsonPrimitive(value.gridRows),
                     "showMessageVolume" to JsonPrimitive(value.showMessageVolume),
+                    "showRecents" to JsonPrimitive(value.showRecents),
+                    "switchScanMode" to JsonPrimitive(value.switchScan.mode.encode()),
+                    "switchScanSpeed" to JsonPrimitive(value.switchScan.speed.encode()),
+                    "switchScanPauseOnFirst" to JsonPrimitive(value.switchScan.pauseOnFirst),
+                    "switchScanSpeakName" to JsonPrimitive(value.switchScan.speakName),
+                    "switchScanSelectKey" to JsonPrimitive(value.switchScan.selectKey),
+                    "switchScanNextKey" to JsonPrimitive(value.switchScan.nextKey),
+                    "switchScanPattern" to JsonPrimitive(value.switchScan.pattern.encode()),
                 ),
             )
             return obj.toString()
@@ -162,6 +172,16 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                 gridColumns = obj["gridColumns"]?.jsonPrimitive?.intOrNull ?: 0,
                 gridRows = obj["gridRows"]?.jsonPrimitive?.intOrNull ?: 0,
                 showMessageVolume = obj["showMessageVolume"]?.jsonPrimitive?.booleanOrNull ?: false,
+                showRecents = obj["showRecents"]?.jsonPrimitive?.booleanOrNull ?: true,
+                switchScan = SwitchScanSettings.decode(
+                    mode = obj["switchScanMode"]?.jsonPrimitive?.contentOrNull,
+                    speed = obj["switchScanSpeed"]?.jsonPrimitive?.contentOrNull,
+                    pauseOnFirst = obj["switchScanPauseOnFirst"]?.jsonPrimitive?.booleanOrNull,
+                    speakName = obj["switchScanSpeakName"]?.jsonPrimitive?.booleanOrNull,
+                    selectKey = obj["switchScanSelectKey"]?.jsonPrimitive?.contentOrNull,
+                    nextKey = obj["switchScanNextKey"]?.jsonPrimitive?.contentOrNull,
+                    pattern = obj["switchScanPattern"]?.jsonPrimitive?.contentOrNull,
+                ),
             )
         }
     }

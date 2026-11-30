@@ -99,13 +99,18 @@ fun PecsBoardTile(
     style: CellStyle = CellStyle.DEFAULT,
     display: ButtonDisplay = ButtonDisplay.DEFAULT,
     highlighted: Boolean = false,
+    scanHighlighted: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     val isFolder = item is BoardItem.Folder
     val shape = RoundedCornerShape(if (isFolder) 10.dp else 12.dp)
     val kind = if (isFolder) "Folder" else "Word"
     val fill = hexColor(style.backgroundHex, Paper)
-    val rim = if (highlighted) SpeakGreen else hexColor(style.borderHex, Outline)
+    val rim = when {
+        scanHighlighted -> androidx.compose.ui.graphics.Color.Yellow
+        highlighted -> SpeakGreen
+        else -> hexColor(style.borderHex, Outline)
+    }
     val selectModifier = if (holdToSelectSeconds > 0 && !isFolder) {
         Modifier.pointerInput(holdToSelectSeconds, onClick) {
             detectTapGestures(

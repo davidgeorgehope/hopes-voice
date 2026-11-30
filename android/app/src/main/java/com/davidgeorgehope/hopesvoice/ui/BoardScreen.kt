@@ -52,6 +52,9 @@ import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
 import com.davidgeorgehope.hopesvoice.board.CoreWords
 import com.davidgeorgehope.hopesvoice.data.AfterWord
+import com.davidgeorgehope.hopesvoice.data.KioskGuidance
+import com.davidgeorgehope.hopesvoice.data.SwitchScanSettings
+import com.davidgeorgehope.hopesvoice.data.ChecklistItem
 import com.davidgeorgehope.hopesvoice.data.WordForms
 import com.davidgeorgehope.hopesvoice.data.TypingSpeakSettings
 import com.davidgeorgehope.hopesvoice.data.MessageVolume
@@ -171,6 +174,21 @@ fun BoardScreen(
     onSaveRecording: (ByteArray) -> Unit = {},
     onClearRecording: () -> Unit = {},
     onPlayRecording: () -> Unit = {},
+    onTapRecent: (BoardItem) -> Unit = {},
+    onShowRecents: (Boolean) -> Unit = {},
+    onSwitchScan: (SwitchScanSettings) -> Unit = {},
+    onOpenScanSetup: () -> Unit = {},
+    onCloseScanSetup: () -> Unit = {},
+    onSaveScanSetup: (SwitchScanSettings) -> Unit = {},
+    onScanKey: (String) -> Boolean = { false },
+    onToggleChecklist: (ChecklistItem) -> Unit = {},
+    onSkipChecklist: () -> Unit = {},
+    onDismissChecklist: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
+    onCloseHelp: () -> Unit = {},
+    onDismissHint: () -> Unit = {},
+    onSuppressHint: () -> Unit = {},
+    onStartPinning: () -> Unit = {},
 ) {
     var adding by remember { mutableStateOf<String?>(null) }
     Box(modifier = Modifier.fillMaxSize().background(Cream)) {
@@ -205,6 +223,7 @@ fun BoardScreen(
             onOpenSettings = onOpenSettings,
             onOpenSearch = onOpenSearch,
             onOpenKeyboard = onOpenKeyboard,
+            onOpenHelp = onOpenHelp,
         )
         if (!state.isCaregiver) {
             Row {
@@ -255,7 +274,11 @@ fun BoardScreen(
             onClear = onClear,
             onLongPressChip = onLongPressChip,
             onSetPendingVolume = onSetPendingVolume,
+            scanHighlightId = state.scanHighlightId,
         )
+        if (state.isCaregiver && state.hintText != null) {
+            HintBanner(text = state.hintText!!, onDismiss = onDismissHint, onDontShow = onSuppressHint)
+        }
         if (!state.isHome) {
             Row {
                 if (state.canGoBack) {
@@ -298,6 +321,9 @@ fun BoardScreen(
                     Text("Cancel")
                 }
             }
+        }
+        if (!state.showKeyboard && state.searchGuide == null) {
+            RecentsRow(state = state, onTap = onTapRecent, scanHighlightId = state.scanHighlightId)
         }
         if (state.showKeyboard) {
             KeyboardPage(
@@ -402,6 +428,11 @@ fun BoardScreen(
             onGridColumns = onGridColumns,
             onGridRows = onGridRows,
             onShowMessageVolume = onShowMessageVolume,
+            onShowRecents = onShowRecents,
+            onSwitchScan = onSwitchScan,
+            onOpenScanSetup = onOpenScanSetup,
+            onOpenHelp = onOpenHelp,
+            onStartPinning = onStartPinning,
             onClose = onCloseSettings,
         )
     } else if (state.showSearch) {
@@ -413,6 +444,23 @@ fun BoardScreen(
         )
     } else if (state.showForms) {
         WordFormsSheet(state = state, onPick = onPickForm, onClose = onCloseForms)
+    } else if (state.showChecklist) {
+        ChecklistSheet(
+            state = state,
+            onToggle = onToggleChecklist,
+            onSkip = onSkipChecklist,
+            onDismissForGood = onDismissChecklist,
+            onOpenHelp = onOpenHelp,
+        )
+    } else if (state.showHelp) {
+        HelpSheet(onClose = onCloseHelp)
+    } else if (state.showScanSetup) {
+        SwitchScanSetupSheet(
+            settings = state.switchScan,
+            onHeard = { onScanKey(it) },
+            onSave = onSaveScanSetup,
+            onClose = onCloseScanSetup,
+        )
     } else if (state.showEditor && state.editor != null) {
         ButtonEditorSheet(
             draft = state.editor!!,
@@ -450,6 +498,7 @@ private fun MessageBarRow(
     onClear: () -> Unit,
     onLongPressChip: (MessageChip) -> Unit,
     onSetPendingVolume: (MessageVolume) -> Unit,
+    scanHighlightId: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -528,21 +577,22 @@ private fun MessageBarRow(
                 }
             }
         }
-        BarButton(label = "Speak", color = SpeakGreen, tag = "speakButton", onClick = onSpeak)
-        BarButton(label = "Backspace", color = Outline, tag = "backspaceButton", onClick = onBackspace)
-        BarButton(label = "Clear", color = ClearRed, tag = "clearButton", onClick = onClear)
+        BarButton(label = "Speak", color = SpeakGreen, tag = "speakButton", onClick = onSpeak, highlighted = scanHighlightId == "speakSentence")
+        BarButton(label = "Backspace", color = Outline, tag = "backspaceButton", onClick = onBackspace, highlighted = scanHighlightId == "backspaceSentence")
+        BarButton(label = "Clear", color = ClearRed, tag = "clearButton", onClick = onClear, highlighted = scanHighlightId == "clearSentence")
     }
 }
 
 @Composable
-private fun BarButton(label: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit) {
+private fun BarButton(label: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit, highlighted: Boolean = false) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = androidx.compose.ui.graphics.Color.White),
         modifier = Modifier
             .heightIn(min = 56.dp)
             .widthIn(min = 88.dp)
-            .testTag(tag)
+            .testTag(if (highlighted) "scanHighlight" else tag)
+            .then(scanHighlightModifier(highlighted))
             .semantics { contentDescription = label },
     ) {
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -624,6 +674,9 @@ private fun BoardGrid(
                                     state.highlightId == "folder:${item.folder.targetId ?: item.slug}" ||
                                     state.highlightId == "folderHome" && item.slug == "folderHome"
                                 )),
+                            scanHighlighted = state.scanHighlightId == "card-${item.slug}" ||
+                                state.scanHighlightId == "folder-${item.slug}" ||
+                                state.scanHighlightId == "coreWord-${item.slug}",
                         )
                     }
                 }

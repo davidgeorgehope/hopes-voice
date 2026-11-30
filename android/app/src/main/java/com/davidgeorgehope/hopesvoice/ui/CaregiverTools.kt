@@ -50,6 +50,12 @@ import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
 import com.davidgeorgehope.hopesvoice.board.EditorDraft
 import com.davidgeorgehope.hopesvoice.data.AfterWord
+import com.davidgeorgehope.hopesvoice.data.CaregiverHelp
+import com.davidgeorgehope.hopesvoice.data.SwitchScanSpeed
+import com.davidgeorgehope.hopesvoice.data.SwitchScanSettings
+import com.davidgeorgehope.hopesvoice.data.SwitchScanPattern
+import com.davidgeorgehope.hopesvoice.data.SwitchScanMode
+import com.davidgeorgehope.hopesvoice.data.KioskGuidance
 import com.davidgeorgehope.hopesvoice.data.ButtonContentMode
 import com.davidgeorgehope.hopesvoice.data.ButtonTextSize
 import com.davidgeorgehope.hopesvoice.data.ColorMode
@@ -153,6 +159,11 @@ fun SettingsSheet(
     onGridColumns: (Int) -> Unit = {},
     onGridRows: (Int) -> Unit = {},
     onShowMessageVolume: (Boolean) -> Unit = {},
+    onShowRecents: (Boolean) -> Unit = {},
+    onSwitchScan: (SwitchScanSettings) -> Unit = {},
+    onOpenScanSetup: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
+    onStartPinning: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     OverlaySheet(tag = "settingsSheet", onClose = onClose) {
@@ -339,6 +350,76 @@ fun SettingsSheet(
                 ) {
                     Text(if (state.showMessageVolume) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Show recents", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                TextButton(
+                    onClick = { onShowRecents(!state.showRecents) },
+                    modifier = Modifier.testTag("showRecentsToggle"),
+                ) {
+                    Text(if (state.showRecents) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                }
+            }
+            Text("Switches", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(
+                "A highlight moves across the board. A switch or the Space bar chooses the highlighted button. A second switch, or Enter, can move the highlight.",
+                color = Ink.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                SwitchScanMode.entries.forEach { mode ->
+                    ModeChip(mode.title, state.switchScan.mode == mode, "scanMode-${mode.encode()}") {
+                        onSwitchScan(state.switchScan.copy(mode = mode))
+                    }
+                }
+            }
+            if (state.switchScan.mode != SwitchScanMode.OFF) {
+                Text("Speed", color = Ink, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    SwitchScanSpeed.entries.forEach { speed ->
+                        ModeChip(speed.title, state.switchScan.speed == speed, "scanSpeed-${speed.encode()}") {
+                            onSwitchScan(state.switchScan.copy(speed = speed))
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    SwitchScanPattern.entries.forEach { pattern ->
+                        ModeChip(pattern.title, state.switchScan.pattern == pattern, "scanPattern-${pattern.encode()}") {
+                            onSwitchScan(state.switchScan.copy(pattern = pattern))
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pause on the first item", modifier = Modifier.weight(1f), color = Ink)
+                    TextButton(
+                        onClick = { onSwitchScan(state.switchScan.copy(pauseOnFirst = !state.switchScan.pauseOnFirst)) },
+                        modifier = Modifier.testTag("scanPauseToggle"),
+                    ) { Text(if (state.switchScan.pauseOnFirst) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Speak the name of the highlighted button", modifier = Modifier.weight(1f), color = Ink)
+                    TextButton(
+                        onClick = { onSwitchScan(state.switchScan.copy(speakName = !state.switchScan.speakName)) },
+                        modifier = Modifier.testTag("scanSpeakNameToggle"),
+                    ) { Text(if (state.switchScan.speakName) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
+                }
+                Button(onClick = onOpenScanSetup, modifier = Modifier.heightIn(min = 48.dp).testTag("openScanSetupButton")) {
+                    Text("Set up switches")
+                }
+            }
+            Text(KioskGuidance.TITLE, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(KioskGuidance.INTRO, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+            KioskGuidance.STEPS.forEachIndexed { index, step ->
+                Text("${index + 1}. $step", color = Ink, fontSize = 14.sp)
+            }
+            Button(onClick = onStartPinning, modifier = Modifier.heightIn(min = 48.dp).testTag("startPinningButton")) {
+                Text(KioskGuidance.START_LABEL)
+            }
+            Text(KioskGuidance.START_HELP, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text(KioskGuidance.TALKBACK_TITLE, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(KioskGuidance.TALKBACK_INTRO, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+            Button(onClick = onOpenHelp, modifier = Modifier.heightIn(min = 48.dp).testTag("settingsOpenHelp")) {
+                Text("Open Help")
             }
             Text("Move a board or folder", fontWeight = FontWeight.SemiBold, color = Ink)
             Text(

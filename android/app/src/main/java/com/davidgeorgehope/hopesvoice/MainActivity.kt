@@ -1,6 +1,7 @@
 package com.davidgeorgehope.hopesvoice
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.davidgeorgehope.hopesvoice.board.BoardViewModel
 import com.davidgeorgehope.hopesvoice.data.ApiBoardRepository
+import com.davidgeorgehope.hopesvoice.data.SwitchScanner
 import com.davidgeorgehope.hopesvoice.speech.AndroidTtsSpeaker
 import com.davidgeorgehope.hopesvoice.ui.BoardScreen
 import com.davidgeorgehope.hopesvoice.ui.theme.HopesVoiceTheme
@@ -153,8 +155,38 @@ class MainActivity : ComponentActivity() {
                     onPlayRecording = {
                         viewModel.state.value.editor?.let { viewModel.previewRecordedVoice(it.slug) }
                     },
+                    onTapRecent = viewModel::tapRecent,
+                    onShowRecents = viewModel::setShowRecents,
+                    onSwitchScan = viewModel::setSwitchScan,
+                    onOpenScanSetup = viewModel::openScanSetup,
+                    onCloseScanSetup = viewModel::closeScanSetup,
+                    onSaveScanSetup = viewModel::saveScanSetup,
+                    onScanKey = viewModel::handleScanKey,
+                    onToggleChecklist = viewModel::toggleChecklistItem,
+                    onSkipChecklist = viewModel::skipChecklist,
+                    onDismissChecklist = viewModel::dismissChecklistForGood,
+                    onOpenHelp = viewModel::openHelp,
+                    onCloseHelp = viewModel::closeHelp,
+                    onDismissHint = viewModel::dismissHint,
+                    onSuppressHint = viewModel::suppressHint,
+                    onStartPinning = { startPinning() },
                 )
             }
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val name = SwitchScanner.keyNameFromKeyCode(event.keyCode, event.unicodeChar)
+            if (name != null && viewModel.handleScanKey(name)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun startPinning() {
+        try {
+            startLockTask()
+        } catch (_: Exception) {
         }
     }
 

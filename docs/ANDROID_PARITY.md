@@ -45,7 +45,7 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Edit, hide, and show buttons
 - [x] Reorder and rename
 - [x] Add a button (type a label; generating a picture is later — it needs owner approval because it spends on the server)
-- [ ] Recents (search remembers recent queries; a dedicated recents board is later)
+- [x] Recents row of recently spoken words (most recent first, unique, never a core-row word, capped at six, per profile, can be hidden in Settings; search still remembers recent queries)
 - [x] Guided folder search (path to a word, highlight the next button; child search is off until a caregiver turns it on)
 - [ ] Voice-add
 - [x] Button editor (label, spoken text, after-word, recorded voice; picture, color, and folder link later)
@@ -56,14 +56,14 @@ Legend: done, partial (v0 or a first cut), not started.
 
 - [x] Multiple profiles on one device
 - [x] Settings that persist for touch, spoken-message history, Fitzgerald colors, button look, child search, word forms, typing speak, grid size, page buttons, and per-message volume
-- [ ] First-run checklist and in-app Help
-- [ ] In-app switch scanning
+- [x] First-run checklist and in-app Help (caregiver only; kid mode never shows them)
+- [x] In-app switch scanning (off until a caregiver turns it on; auto or step; item or row-then-item; Space/Enter or an external switch; optional spoken name)
 
 ## Later
 
 - [x] Import a full `bestwishes.board/v1` setup (all-or-nothing validation, exact cell positions, sidecar pictures only — no paid picture generation)
 - [ ] Remote board sync with the iOS app
-- [ ] Kid-mode holds up on Android (screen pinning / kiosk guidance)
+- [x] Kid-mode screen-pinning caregiver guidance and a Start pinning control (uses Android Screen pinning; a full kiosk/device-owner setup is later if a family needs one)
 - [x] Cheap-tablet performance pass (remembered keys in a lazy grid, bounded downsampled bitmap cache). Still worth timing on a real Fire-class tablet.
-- [ ] TalkBack and large-target accessibility pass
+- [x] TalkBack and large-target accessibility pass (spoken names on board, message bar, Recents, Settings, and scan highlight; buttons stay at least 48 dp)
 - [ ] Play signing and an internal testing track (paid Play fee needs owner approval)

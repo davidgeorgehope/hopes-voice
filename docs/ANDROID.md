@@ -19,6 +19,10 @@ The product name, home-screen label, and user-facing copy are **Hope's Voice**. 
 - Long-press a word (when hold-to-select is off) or a chip on the message bar to pick a word form such as goes, going, went, or gone.
 - A Keyboard view types into the message bar. Caregivers can turn on speak-as-you-type for letters, finished words, finished sentences, and punctuation names, and can use bigger keys.
 - Folder grids use a per-profile column and row setting (2 to 8, or Auto). Optional Next / Previous page buttons step through a tall board a page at a time. Soft / Normal / Loud on the message bar can be turned on in Settings for the next spoken message.
+- A Recents row shows up to six recently spoken words (never a core-row word). Caregivers can hide it. Tapping a recent word adds it to the message bar again.
+- The first time a caregiver unlocks tools, a short getting-started checklist appears. Help with short pictured steps stays in Settings. Kid mode never shows Help or the list.
+- Optional switch scanning moves a highlight across the board. A switch or the Space bar chooses the highlighted button. A second switch, or Enter, can move the highlight, or it can move by itself. Scanning can go one item at a time or a row first, then the items in that row.
+- Settings explain how to pin Hope's Voice on screen (Android Screen pinning) and include a Start pinning control. Buttons have spoken names for TalkBack and stay large enough for a finger.
 
 The apps never call an AI provider and never hold a key.
 
@@ -56,7 +60,7 @@ Install the debug APK on a device or emulator with `adb install -r app/build/out
 adb shell am start -n com.davidgeorgehope.hopesvoice/.MainActivity --es API_BASE_URL http://10.0.2.2:8080
 ```
 
-Unit tests cover board JSON, core words, message-bar behavior, folder navigation, the picture disk cache, offline board persistence, caregiver PIN / lock, per-profile caches, caregiver editing, spoken-message history, touch settings, `bestwishes.board/v1` import/export, `hopesvoice.folder/v1` share/import, Fitzgerald colors, guided folder search, the bounded picture cache, word forms, typing speak, grid size and page buttons, per-message volume, and recorded voices. They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
+Unit tests cover board JSON, core words, message-bar behavior, folder navigation, the picture disk cache, offline board persistence, caregiver PIN / lock, per-profile caches, caregiver editing, spoken-message history, touch settings, `bestwishes.board/v1` import/export, `hopesvoice.folder/v1` share/import, Fitzgerald colors, guided folder search, the bounded picture cache, word forms, typing speak, grid size and page buttons, per-message volume, recorded voices, recents, first-run Help, switch scanning, and screen-pinning guidance. They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
 
 An emulator image is not required to merge v0. When one is installed, a Pixel Tablet or similar API 34+ AVD is a good first target; cheap-tablet checks come later.
 
