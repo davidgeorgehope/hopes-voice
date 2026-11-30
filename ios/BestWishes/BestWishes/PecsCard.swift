@@ -38,6 +38,24 @@ extension EnvironmentValues {
 }
 
 
+/// How a PECS word or folder title is laid out on a button.
+enum PecsCardLabelLayout {
+    /// Hyphens (and slashes) become valid wrap points so "trick-or-treat" can split
+    /// cleanly instead of truncating mid-word to "trick-or-t…".
+    static func wrappableText(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "-", with: "-\u{200B}")
+            .replacingOccurrences(of: "/", with: "/\u{200B}")
+    }
+
+    /// One or two lines, never more. Two-word titles ("Social Skills") and hyphenated
+    /// labels both get two lines; a short single word still sits on one line.
+    static var lineLimit: Int { 2 }
+
+    /// Shrink to fit before ellipsizing. Still large enough to stay readable.
+    static var minimumScale: CGFloat { 0.45 }
+}
+
 /// The word on a PECS card: dark text on the paper, no heavy bar.
 struct PecsCardLabel: View {
     let text: String
@@ -46,11 +64,11 @@ struct PecsCardLabel: View {
     var design: Font.Design = .rounded
 
     var body: some View {
-        Text(text)
+        Text(PecsCardLabelLayout.wrappableText(text))
             .font(.system(size: size, weight: .heavy, design: design))
             .foregroundStyle(Theme.ink)
-            .lineLimit(text.contains(" ") ? 2 : 1)
-            .minimumScaleFactor(0.5)
+            .lineLimit(PecsCardLabelLayout.lineLimit)
+            .minimumScaleFactor(PecsCardLabelLayout.minimumScale)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 5)

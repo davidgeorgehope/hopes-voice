@@ -337,4 +337,42 @@ final class BoardImportTests: XCTestCase {
         XCTAssertEqual(Set(store.cards.map(\.slug)), ["car", "ball"])
         XCTAssertEqual(store.grouping.folders.map(\.id), ["toys"])
     }
+
+    @MainActor
+    func testImportedWordTapSpeaksWithDeviceVoiceWhenThereIsNoCachedAudio() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-speak-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let player = SpeechPlayer()
+        let store = CardStore(cache: AssetCache(root: root), player: player)
+        try store.importBoard(from: sampleURL())
+
+        XCTAssertTrue(store.messageBar.speakOnTap)
+        let help = store.cards.first { $0.slug == "help" }
+        XCTAssertNotNil(help)
+        XCTAssertEqual(help?.audioURL, "")
+        XCTAssertFalse(store.cache.hasAudio("help"))
+        XCTAssertNil(APIClient(baseURL: APIClient.unreachableBaseURL).absoluteURL(for: help?.audioURL ?? ""))
+
+        XCTAssertTrue(store.selectImported(.word(help!)))
+        XCTAssertEqual(player.lastSpeakSequence, ["help"])
+        XCTAssertEqual(player.lastSpeechRoute, .deviceUtterance)
+    }
+
+    @MainActor
+    func testImportedSpeakBarSpeaksTheSentence() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-bar-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let player = SpeechPlayer()
+        let store = CardStore(cache: AssetCache(root: root), player: player)
+        try store.importBoard(from: sampleURL())
+
+        XCTAssertTrue(store.messageBar.speakOnBarTap)
+        let help = store.cards.first { $0.slug == "help" }!
+        XCTAssertTrue(store.selectImported(.word(help)))
+        store.speakStrip()
+        XCTAssertEqual(player.lastSpeakSequence, ["help"])
+        XCTAssertEqual(player.lastSpeechRoute, .deviceUtterance)
+    }
 }

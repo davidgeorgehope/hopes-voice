@@ -65,4 +65,33 @@ final class ButtonDisplayTests: XCTestCase {
         XCTAssertEqual(revived.settings.resolvedButtonTextSize, .large)
         XCTAssertEqual(revived.settings.resolvedButtonFont, .plain)
     }
+
+    func testHyphenatedAndTwoWordLabelsWrapInsteadOfEllipsizing() {
+        XCTAssertEqual(PecsCardLabelLayout.lineLimit, 2)
+        XCTAssertLessThan(PecsCardLabelLayout.minimumScale, 1)
+        XCTAssertGreaterThan(PecsCardLabelLayout.minimumScale, 0)
+
+        let hyphenated = PecsCardLabelLayout.wrappableText("trick-or-treat")
+        XCTAssertTrue(hyphenated.contains("\u{200B}"))
+        XCTAssertEqual(hyphenated.replacingOccurrences(of: "\u{200B}", with: ""), "trick-or-treat")
+        XCTAssertFalse(hyphenated.contains("…"))
+        XCTAssertFalse(hyphenated.contains("trick-or-t..."))
+
+        let social = PecsCardLabelLayout.wrappableText("Social Skills")
+        XCTAssertEqual(social, "Social Skills")
+        for title in ["Social Skills", "School Toys", "Home Toys"] {
+            XCTAssertFalse(title.contains("..."))
+            XCTAssertGreaterThanOrEqual(PecsCardLabelLayout.lineLimit, title.split(separator: " ").count)
+        }
+    }
+
+    func testFolderTitlesSitBelowTheTabNotch() {
+        let inset = FolderTabShape.contentTopInset(lineWidth: 5)
+        let tab = FolderTabShape.tabHeight(in: CGSize(width: 80, height: 120))
+        XCTAssertLessThanOrEqual(tab, 20)
+        XCTAssertGreaterThan(inset, tab)
+        XCTAssertGreaterThanOrEqual(inset, 20 + 4)
+        // A two-line title starting at `inset` cannot overlap the tab itself.
+        XCTAssertGreaterThanOrEqual(inset, FolderTabShape.tabHeight(in: CGSize(width: 200, height: 200)) + 4)
+    }
 }

@@ -369,7 +369,8 @@ private func parseProfile(_ object: [String: Any]) -> BoardImportProfile {
             engine: voiceRaw["engine"] as? String ?? defaultVoice.engine,
             voiceId: voiceRaw["voiceId"] as? String ?? defaultVoice.voiceId,
             rate: doubleValue(voiceRaw["rate"]) ?? defaultVoice.rate,
-            pitch: doubleValue(voiceRaw["pitch"]) ?? defaultVoice.pitch
+            pitch: doubleValue(voiceRaw["pitch"]) ?? defaultVoice.pitch,
+            buttonsUseDeviceVoice: boolValue(voiceRaw["buttonsUseDeviceVoice"])
         ),
         messageBar: BoardImportMessageBar(
             enabled: boolValue(barRaw["enabled"]) ?? defaultBar.enabled,
