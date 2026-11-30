@@ -20,6 +20,8 @@ import com.davidgeorgehope.hopesvoice.caregiver.LegacyCacheMigration
 import com.davidgeorgehope.hopesvoice.caregiver.ProfileStore
 import com.davidgeorgehope.hopesvoice.data.AfterWord
 import com.davidgeorgehope.hopesvoice.data.ApiBoardRepository
+import com.davidgeorgehope.hopesvoice.data.InstallHeadersInterceptor
+import com.davidgeorgehope.hopesvoice.data.InstallIdentity
 import com.davidgeorgehope.hopesvoice.data.AssetStore
 import com.davidgeorgehope.hopesvoice.data.BoardItem
 import com.davidgeorgehope.hopesvoice.data.BundledFixtures
@@ -1046,16 +1048,21 @@ class BoardViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val root = File(filesDir, "hopesvoice")
+            val legacyCache = File(filesDir, "hopesvoice-cache")
+            // First, before anything writes into root: an empty root means a brand-new install.
+            val identity = InstallIdentity.resolve(root = root, legacyCache = legacyCache)
             val profiles = ProfileStore(root)
             LegacyCacheMigration.migrate(
-                legacyCache = File(filesDir, "hopesvoice-cache"),
+                legacyCache = legacyCache,
                 profiles = profiles,
             )
             val caregiver = CaregiverMode(
                 pinStore = FilePINStore(File(root, "caregiver-pin")),
                 attemptsFile = File(root, "caregiver-pin-attempts"),
             )
-            val client = ApiBoardRepository.defaultClient()
+            val client = ApiBoardRepository.defaultClient().newBuilder()
+                .addInterceptor(InstallHeadersInterceptor(identity, baseUrl))
+                .build()
             val tokenStore = FileSyncTokenStore(File(root, "sync-token"))
             val cards = HttpCardApi(baseUrl = baseUrl, client = client)
             fun stack(profile: KidProfile): ProfileRuntime {
