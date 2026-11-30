@@ -65,14 +65,30 @@ python scripts/generate_card.py "ice cream"
 | POST | `/v1/cards` | Generate image + TTS; optional `folder_id` |
 | GET | `/v1/cards` | Flat word-card list |
 | GET | `/v1/cards/{slug}` | Card metadata |
-| DELETE | `/v1/cards/{slug}` | Delete word card + assets |
+| DELETE | `/v1/cards/{slug}` | Take word off this install's board (library kept) |
 | POST | `/v1/folders` | Create folder stub |
 | DELETE | `/v1/folders/{slug}` | Delete folder (children move to root) |
 | GET | `/assets/{slug}/image.png` | Static image |
 | GET | `/assets/{slug}/audio.mp3` | Static audio |
 | GET | `/system/folder.png` | Static folder icon |
 
-See `docs/CONTRACT.md` for JSON shapes.
+| GET | `/privacy`, `/support` | Public HTML pages |
+| GET | `/v1/admin/usage` | Admin token: daily xAI calls and cache hits |
+
+Every request from the apps carries `X-Install-ID`; writes without it get `401`. See `docs/CONTRACT.md` for JSON shapes and the install-ID rules.
+
+### Limits (environment, optional)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HOPESVOICE_IMAGE_DAILY_CAP` | 40 | New pictures per UTC day, everyone together |
+| `HOPESVOICE_TTS_DAILY_CAP` | 300 | New voices per UTC day, everyone together |
+| `HOPESVOICE_INSTALL_IMAGE_DAILY_CAP` / `HOPESVOICE_INSTALL_TTS_DAILY_CAP` | 12 / 60 | Per install |
+| `HOPESVOICE_IP_IMAGE_DAILY_CAP` / `HOPESVOICE_IP_TTS_DAILY_CAP` | 25 / 120 | Per network (hashed IP) |
+| `HOPESVOICE_INSTALL_WRITES_PER_MINUTE` / `HOPESVOICE_IP_WRITES_PER_MINUTE` | 30 / 60 | Burst limit on writes |
+| `HOPESVOICE_ENABLE_DOCS` | off | `1` turns on `/docs` (local only) |
+
+Only cache misses (real xAI calls) count toward the daily caps. Requests with the admin bearer token skip the per-install and per-network caps.
 
 ## Tests
 

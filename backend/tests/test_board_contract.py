@@ -124,7 +124,10 @@ def test_delete_card(client, mock_xai):
     resp = client.delete("/v1/cards/bubble")
     assert resp.status_code == 200
     assert resp.json() == {"ok": True, "deleted": "bubble"}
-    assert client.get("/v1/cards/bubble").status_code == 404
+    # Off this board; the shared library keeps the picture and voice for reuse.
+    root = client.get("/v1/board").json()
+    assert "bubble" not in [item["slug"] for item in root["items"]]
+    assert client.delete("/v1/cards/bubble").status_code == 404
 
 
 def test_unknown_folder_is_404(client):

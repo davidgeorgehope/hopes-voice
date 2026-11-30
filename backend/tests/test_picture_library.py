@@ -56,7 +56,6 @@ def test_second_request_same_word_and_hint_makes_zero_image_calls(client, mock_x
     assert len(calls) == 1
     assert client.get("/assets/cookie/image.png").content == original
     assert third.json()["slug"] == "cookie"
-    assert app_main.read_meta("cookie")["image_model"].startswith("library:")
 
 
 def test_close_variant_reuses_picture_and_only_makes_voice(client, mock_xai, monkeypatch):
@@ -125,27 +124,29 @@ def test_reroll_keeps_history_and_restore_makes_zero_image_calls(client, mock_xa
     original = client.get("/assets/juice/image.png").content
     audio = client.get("/assets/juice/audio.mp3").content
 
-    assert client.post("/v1/cards/juice/image").status_code == 200
-    assert client.post("/v1/cards/juice/image").status_code == 200
+    first = client.post("/v1/cards/juice/image")
+    second = client.post("/v1/cards/juice/image")
+    assert first.status_code == 200 and second.status_code == 200
     assert len(calls) == 3
-    current = client.get("/assets/juice/image.png").content
-    assert current != original
+    # The shared library picture is never replaced; this board points at its new picture.
+    assert client.get("/assets/juice/image.png").content == original
+    assert second.json()["image_url"] == "/assets/juice/history/002.png"
+    assert client.get(second.json()["image_url"]).content != original
     assert client.get("/assets/juice/audio.mp3").content == audio
+    board_item = next(i for i in client.get("/v1/board").json()["items"] if i["slug"] == "juice")
+    assert board_item["image_url"] == "/assets/juice/history/002.png"
 
     listed = client.get("/v1/cards/juice/pictures")
     assert listed.status_code == 200, listed.text
     pictures = listed.json()["pictures"]
     assert len(pictures) == 3
-    assert pictures[-1]["current"] is True
-    first_rev = pictures[0]["revision"]
-    assert pictures[0]["url"].endswith("/assets/juice/history/001.png")
+    assert [p["current"] for p in pictures] == [False, True, False]
+    library = next(p for p in pictures if p["url"] == "/assets/juice/image.png")
 
-    restored = client.post("/v1/cards/juice/image", json={"restore": first_rev})
+    restored = client.post("/v1/cards/juice/image", json={"restore": library["revision"]})
     assert restored.status_code == 200, restored.text
-    assert len(calls) == 3, "restoring history must not call xAI"
-    assert client.get("/assets/juice/image.png").content == original
-    assert client.get("/assets/juice/history/001.png").content == original
-    assert app_main.read_meta("juice")["image_model"] == "history:1"
+    assert len(calls) == 3, "restoring a picture must not call xAI"
+    assert restored.json()["image_url"] == "/assets/juice/image.png"
 
 
 def test_spend_counter_counts_images_and_voices(client, mock_xai, monkeypatch):
