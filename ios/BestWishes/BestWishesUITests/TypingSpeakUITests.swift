@@ -38,21 +38,21 @@ final class TypingSpeakUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
-        // Keep scrolling until the last Typing switch is on screen. On a tall Settings
-        // sheet, finding "Each sentence" can leave Punctuation and Big keys just below.
-        let sentences = scrollTo(app, id: "settingsSpeakSentences")
-        XCTAssertTrue(sentences.waitForExistence(timeout: 5), "Typing settings should include Each sentence")
-        let punctuation = scrollTo(app, id: "settingsSpeakPunctuation")
-        XCTAssertTrue(punctuation.waitForExistence(timeout: 5), "Typing settings should include Punctuation")
-        XCTAssertTrue(scrollTo(app, id: "settingsBigKeys").waitForExistence(timeout: 4), "Typing settings should include Big keys")
-        XCTAssertTrue(app.descendants(matching: .any)["settingsSpeakLetters"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["settingsSpeakWords"].exists)
-        // Sentence and big keys are on by default; the others are off.
-        XCTAssertEqual(sentences.value as? String, "1")
-        XCTAssertEqual(app.descendants(matching: .any)["settingsSpeakLetters"].value as? String, "0")
-        XCTAssertEqual(app.descendants(matching: .any)["settingsSpeakWords"].value as? String, "0")
-        XCTAssertEqual(app.descendants(matching: .any)["settingsSpeakPunctuation"].value as? String, "0")
-        XCTAssertEqual(app.descendants(matching: .any)["settingsBigKeys"].value as? String, "1")
+        // The Typing switches run Letters, Words, Sentences, Punctuation, Big keys from top to
+        // bottom. Settings is a lazy form, so check each switch while it is on screen and only
+        // scroll down: on a short sheet the first ones leave the tree once Big keys shows.
+        let expected: [(id: String, name: String, value: String)] = [
+            ("settingsSpeakLetters", "Letters", "0"),
+            ("settingsSpeakWords", "Words", "0"),
+            ("settingsSpeakSentences", "Each sentence", "1"),
+            ("settingsSpeakPunctuation", "Punctuation", "0"),
+            ("settingsBigKeys", "Big keys", "1"),
+        ]
+        for item in expected {
+            let toggle = scrollTo(app, id: item.id)
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5), "Typing settings should include \(item.name)")
+            XCTAssertEqual(toggle.value as? String, item.value, "\(item.name) default")
+        }
         keep(app, "typing-settings")
     }
 
