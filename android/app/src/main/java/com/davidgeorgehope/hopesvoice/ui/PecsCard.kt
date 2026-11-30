@@ -1,10 +1,13 @@
 package com.davidgeorgehope.hopesvoice.ui
 
+import kotlinx.coroutines.withTimeoutOrNull
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -48,10 +52,26 @@ fun PecsBoardTile(
     imagePath: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    holdToSelectSeconds: Double = 0.0,
 ) {
     val isFolder = item is BoardItem.Folder
     val shape = RoundedCornerShape(if (isFolder) 10.dp else 12.dp)
     val kind = if (isFolder) "Folder" else "Word"
+    val selectModifier = if (holdToSelectSeconds > 0 && !isFolder) {
+        Modifier.pointerInput(holdToSelectSeconds, onClick) {
+            detectTapGestures(
+                onPress = {
+                    val releasedEarly = withTimeoutOrNull((holdToSelectSeconds * 1000).toLong()) {
+                        tryAwaitRelease()
+                        true
+                    }
+                    if (releasedEarly == null) onClick()
+                },
+            )
+        }
+    } else {
+        Modifier.clickable(onClick = onClick)
+    }
     Column(
         modifier = modifier
             .aspectRatio(1f, matchHeightConstraintsFirst = false)
@@ -59,7 +79,7 @@ fun PecsBoardTile(
             .clip(shape)
             .background(Paper)
             .border(3.dp, Outline, shape)
-            .clickable(onClick = onClick)
+            .then(selectModifier)
             .testTag("tile-${item.slug}")
             .semantics { contentDescription = "$kind ${item.displayName}" },
         horizontalAlignment = Alignment.CenterHorizontally,

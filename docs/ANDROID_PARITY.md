@@ -26,12 +26,13 @@ Legend: done, partial (v0 or a first cut), not started.
 - [ ] Word forms on long-press
 - [ ] Typing keyboard and speak-as-I-type options
 - [ ] Per-message volume (softer / normal / loud)
+- [x] Spoken-message history (save, replay, clear, per-profile toggle)
 
 ## Navigation and layout
 
 - [x] Folders: open, Home back to the root board
 - [x] Sticky core words (36-word home grid, six columns, same order as iOS)
-- [ ] Back (folder stack deeper than one level)
+- [x] Back (folder stack deeper than one level)
 - [ ] 2 / 3 / 4 (and later per-board) grid size as a caregiver setting (v0 uses 6 on home and 3 or 4 in a folder)
 - [ ] Fitzgerald color-by-word-type
 - [ ] Page buttons and scroll-by-page on tall boards
@@ -41,20 +42,20 @@ Legend: done, partial (v0 or a first cut), not started.
 
 - [x] Kid vs caregiver mode
 - [x] Caregiver PIN / lock
-- [ ] Edit, hide, and show buttons
-- [ ] Reorder and rename
-- [ ] Add a button (type or generate a picture)
+- [x] Edit, hide, and show buttons
+- [x] Reorder and rename
+- [x] Add a button (type a label; generating a picture is later — it needs owner approval because it spends on the server)
 - [ ] Recents
 - [ ] Caregiver search
 - [ ] Voice-add
-- [ ] Button editor (label, spoken text, picture, color, folder link)
+- [x] Button editor (label, spoken text, after-word; picture, color, and folder link later)
 - [ ] Share and import a single folder
 - [ ] Vocabulary backup and restore
 
 ## Profiles, settings, help
 
 - [x] Multiple profiles on one device
-- [ ] Settings (grid, colors, voice, message-bar behavior) that persist
+- [x] Settings that persist for touch (hold to select, ignore repeated taps, after-word) and spoken-message history; grid / colors / voice later
 - [ ] First-run checklist and in-app Help
 - [ ] In-app switch scanning
 

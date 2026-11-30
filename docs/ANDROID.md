@@ -13,6 +13,9 @@ The product name, home-screen label, and user-facing copy are **Hope's Voice**. 
 - Opening a folder shows its children. **Home** returns to the core-word grid. The sentence on the bar is kept.
 - Speech in v0 is on-device text-to-speech. Button pictures are fetched from `image_url`, stored on disk, and reused offline. A letter placeholder is shown when no picture is cached yet. Cached recorded voices come in a later pass.
 - Long-press the title to open caregiver tools. Kid mode stays a simple board. An optional 4-digit PIN can gate the unlock (hashed on device, locked after five wrong tries). Caregivers can switch, add, duplicate, rename, or remove profiles. Child 1 and Child 2 are the built-in identities; each profile keeps its own saved board and pictures.
+- In caregiver Edit, add, rename, hide, reorder, or remove buttons and folders. Edits stay on this device, per profile, and are applied on top of the live or cached board, including offline. New words are typed locally; the app does not call `POST /v1/cards` (that would generate a paid picture).
+- Spoken sentences can be saved per profile, replayed from History, and cleared. A caregiver setting turns history off.
+- Touch settings, per profile: hold to select, ignore repeated taps, and after-word navigation (stay, back one folder, or return Home, with a per-button override).
 
 The apps never call an AI provider and never hold a key.
 
@@ -24,7 +27,7 @@ Keep this shell stable so later parity work has a predictable place to land:
 2. In caregiver mode, a toolbar with the active profile, Profiles, Set/Clear PIN, and Lock. Kid mode hides this.
 3. A quiet status line when the last saved board or the bundled fixture is in use.
 4. Message bar, then Speak / Backspace / Clear. These stay large enough for a finger.
-5. A Home control when a folder is open.
+5. A Home control when a folder is open, and Back when the folder stack is deeper than the root.
 6. The grid. Home is always six columns. Inside a folder the grid is four columns on a tablet-width screen and three on a phone, as a stand-in for the later per-board column setting.
 7. Each button is a PECS-style card: white paper, a dark ink rim, the picture (or a letter placeholder) above a heavy dark label, and a large hit target. Folder tiles also have a tab mark at the top.
 
@@ -50,7 +53,7 @@ Install the debug APK on a device or emulator with `adb install -r app/build/out
 adb shell am start -n com.davidgeorgehope.hopesvoice/.MainActivity --es API_BASE_URL http://10.0.2.2:8080
 ```
 
-Unit tests cover board JSON, core words, message-bar behavior, folder navigation, the picture disk cache, offline board persistence (saved API board, then fixture), caregiver PIN / lock, and per-profile board caches. They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
+Unit tests cover board JSON, core words, message-bar behavior, folder navigation, the picture disk cache, offline board persistence, caregiver PIN / lock, per-profile caches, caregiver editing (add / rename / reorder / hide / delete), spoken-message history, and touch settings (hold to select, ignore repeated taps, after-word). They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
 
 An emulator image is not required to merge v0. When one is installed, a Pixel Tablet or similar API 34+ AVD is a good first target; cheap-tablet checks come later.
 
