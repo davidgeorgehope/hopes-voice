@@ -39,6 +39,10 @@ import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
 import com.davidgeorgehope.hopesvoice.board.EditorDraft
 import com.davidgeorgehope.hopesvoice.data.AfterWord
+import com.davidgeorgehope.hopesvoice.data.ButtonContentMode
+import com.davidgeorgehope.hopesvoice.data.ButtonTextSize
+import com.davidgeorgehope.hopesvoice.data.ColorMode
+import com.davidgeorgehope.hopesvoice.data.SearchHit
 import com.davidgeorgehope.hopesvoice.data.MessageHistory
 import com.davidgeorgehope.hopesvoice.data.MessageHistoryItem
 import com.davidgeorgehope.hopesvoice.data.TouchSettings
@@ -121,6 +125,16 @@ fun SettingsSheet(
     onAfterWord: (AfterWord) -> Unit,
     onKeepHistory: (Boolean) -> Unit,
     onClearHistory: () -> Unit,
+    onColorMode: (ColorMode) -> Unit = {},
+    onContentMode: (ButtonContentMode) -> Unit = {},
+    onWordAbovePicture: (Boolean) -> Unit = {},
+    onTextSize: (ButtonTextSize) -> Unit = {},
+    onChildCanSearch: (Boolean) -> Unit = {},
+    onImportBoard: () -> Unit = {},
+    onExportBoard: () -> Unit = {},
+    onImportFolder: () -> Unit = {},
+    onExportFolder: () -> Unit = {},
+    onRemoveImport: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     OverlaySheet(tag = "settingsSheet", onClose = onClose) {
@@ -178,9 +192,166 @@ fun SettingsSheet(
                     Text("Clear history", color = ClearRed, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Text("Button colors", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(
+                "Part-of-speech colors on the rim (PECS look) or as a fill. Turn off to use a plain ink rim.",
+                color = Ink.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Rim color", state.colors.mode == ColorMode.BORDER && state.colors.usesFitzgerald, "colorMode-border") {
+                    onColorMode(ColorMode.BORDER)
+                }
+                ModeChip("Fill color", state.colors.mode == ColorMode.FILL && state.colors.usesFitzgerald, "colorMode-fill") {
+                    onColorMode(ColorMode.FILL)
+                }
+                ModeChip("Off", !state.colors.usesFitzgerald || state.colors.mode == ColorMode.CUSTOM, "colorMode-off") {
+                    onColorMode(ColorMode.CUSTOM)
+                }
+            }
+            Text("Button look", fontWeight = FontWeight.SemiBold, color = Ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Picture and word", state.display.content == ButtonContentMode.PICTURE_AND_WORD, "content-both") {
+                    onContentMode(ButtonContentMode.PICTURE_AND_WORD)
+                }
+                ModeChip("Picture only", state.display.content == ButtonContentMode.PICTURE_ONLY, "content-picture") {
+                    onContentMode(ButtonContentMode.PICTURE_ONLY)
+                }
+                ModeChip("Word only", state.display.content == ButtonContentMode.WORD_ONLY, "content-word") {
+                    onContentMode(ButtonContentMode.WORD_ONLY)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Word under picture", !state.display.wordAbovePicture, "label-below") {
+                    onWordAbovePicture(false)
+                }
+                ModeChip("Word above picture", state.display.wordAbovePicture, "label-above") {
+                    onWordAbovePicture(true)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ModeChip("Small text", state.display.textSize == ButtonTextSize.SMALL, "text-small") {
+                    onTextSize(ButtonTextSize.SMALL)
+                }
+                ModeChip("Medium text", state.display.textSize == ButtonTextSize.MEDIUM, "text-medium") {
+                    onTextSize(ButtonTextSize.MEDIUM)
+                }
+                ModeChip("Large text", state.display.textSize == ButtonTextSize.LARGE, "text-large") {
+                    onTextSize(ButtonTextSize.LARGE)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Child can search the board", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                TextButton(
+                    onClick = { onChildCanSearch(!state.childCanSearch) },
+                    modifier = Modifier.testTag("childCanSearchToggle"),
+                ) {
+                    Text(if (state.childCanSearch) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                }
+            }
+            Text("Move a board or folder", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(
+                "Share a board or a single folder as a JSON file families can open on an iPad or another Android tablet. Pictures already saved on this device go with a folder share. Importing a full board is only for this profile and can be removed.",
+                color = Ink.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                Button(onClick = onImportBoard, modifier = Modifier.testTag("importBoardButton")) { Text("Import board") }
+                Button(onClick = onExportBoard, modifier = Modifier.testTag("exportBoardButton")) { Text("Export board") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                Button(onClick = onImportFolder, modifier = Modifier.testTag("importFolderButton")) { Text("Import folder") }
+                Button(onClick = onExportFolder, modifier = Modifier.testTag("exportFolderButton")) { Text("Share this folder") }
+            }
+            if (state.usesImportedBoard) {
+                TextButton(onClick = onRemoveImport, modifier = Modifier.testTag("removeImportButton")) {
+                    Text("Remove imported board", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            state.importError?.let { message ->
+                Text(message, color = ClearRed, modifier = Modifier.testTag("importError"))
+            }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeSettingsButton")) {
+                Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeChip(label: String, active: Boolean, tag: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (active) SpeakGreen else Tile,
+            contentColor = if (active) androidx.compose.ui.graphics.Color.White else Ink,
+        ),
+        modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
+    ) { Text(label, fontWeight = FontWeight.SemiBold) }
+}
+
+@Composable
+fun SearchSheet(
+    state: BoardUiState,
+    onSearch: (String) -> Unit,
+    onPick: (SearchHit) -> Unit,
+    onClose: () -> Unit,
+) {
+    var query by remember { mutableStateOf(state.searchQuery) }
+    OverlaySheet(tag = "searchSheet", onClose = onClose) {
+        Text("Find a word", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        OutlinedTextField(
+            value = query,
+            onValueChange = {
+                query = it
+                onSearch(it)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 8.dp)
+                .testTag("searchField"),
+            singleLine = true,
+            label = { Text("Search folders and words") },
+        )
+        if (query.isBlank() && state.recentSearches.isNotEmpty()) {
+            Text("Recent", fontWeight = FontWeight.SemiBold, color = Ink)
+            state.recentSearches.forEach { recent ->
+                TextButton(
+                    onClick = {
+                        query = recent
+                        onSearch(recent)
+                    },
+                    modifier = Modifier.testTag("recentSearch-$recent"),
+                ) { Text(recent, color = Ink) }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+                .testTag("searchHits"),
+        ) {
+            state.searchHits.forEach { hit ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPick(hit) }
+                        .padding(vertical = 8.dp)
+                        .testTag("searchHit-${hit.id}"),
+                ) {
+                    Text(hit.label, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(hit.pathText, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+                }
+            }
+            if (query.isNotBlank() && state.searchHits.isEmpty()) {
+                Text("No matching words or folders.", color = Ink.copy(alpha = 0.7f))
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onClose, modifier = Modifier.testTag("closeSearchButton")) {
                 Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
             }
         }

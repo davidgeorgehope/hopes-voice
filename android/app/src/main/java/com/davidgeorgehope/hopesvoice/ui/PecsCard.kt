@@ -1,7 +1,5 @@
 package com.davidgeorgehope.hopesvoice.ui
 
-import kotlinx.coroutines.withTimeoutOrNull
-
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,9 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -36,15 +35,56 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.data.BoardItem
+import com.davidgeorgehope.hopesvoice.data.BoundedCache
+import com.davidgeorgehope.hopesvoice.data.ButtonDisplay
+import com.davidgeorgehope.hopesvoice.data.CellStyle
 import com.davidgeorgehope.hopesvoice.ui.theme.FolderFill
 import com.davidgeorgehope.hopesvoice.ui.theme.Ink
 import com.davidgeorgehope.hopesvoice.ui.theme.Outline
 import com.davidgeorgehope.hopesvoice.ui.theme.Paper
+import com.davidgeorgehope.hopesvoice.ui.theme.SpeakGreen
+import kotlinx.coroutines.withTimeoutOrNull
+
+fun hexColor(hex: String, fallback: Color): Color {
+    val value = hex.trim().trimStart('#')
+    if (value.length != 6) return fallback
+    return try {
+        Color(android.graphics.Color.parseColor("#$value"))
+    } catch (_: Exception) {
+        fallback
+    }
+}
 
 /**
- * High-contrast PECS-style card: white paper, ink rim, picture on top, dark
- * label underneath, and a large hit target. Missing pictures use a letter
- * placeholder instead of a broken-image mark.
+ * Bounded, downsampled decode so a cheap tablet does not keep every full-size
+ * photo in memory. Evicted bitmaps are dropped for GC rather than recycled,
+ * so a still-visible tile cannot point at a recycled buffer.
+ */
+object DecodedBitmapCache {
+    private val memory = BoundedCache(
+        maxEntries = 48,
+        maxBytes = 8L * 1024L * 1024L,
+        sizeOf = { bitmap: android.graphics.Bitmap -> bitmap.byteCount },
+    )
+
+    fun decode(path: String, maxEdge: Int = BoundedCache.DEFAULT_MAX_EDGE): android.graphics.Bitmap? {
+        val key = BoundedCache.cacheKey(path, maxEdge)
+        memory.get(key)?.let { if (!it.isRecycled) return it }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        val sample = BoundedCache.sampleSize(bounds.outWidth, bounds.outHeight, maxEdge)
+        val bitmap = BitmapFactory.decodeFile(
+            path,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        ) ?: return null
+        return memory.put(key, bitmap)
+    }
+}
+
+/**
+ * High-contrast PECS-style card: white paper, ink or Fitzgerald rim, picture
+ * on top (or below the word), dark label, and a large hit target. Missing
+ * pictures use a letter placeholder instead of a broken-image mark.
  */
 @Composable
 fun PecsBoardTile(
@@ -53,10 +93,15 @@ fun PecsBoardTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     holdToSelectSeconds: Double = 0.0,
+    style: CellStyle = CellStyle.DEFAULT,
+    display: ButtonDisplay = ButtonDisplay.DEFAULT,
+    highlighted: Boolean = false,
 ) {
     val isFolder = item is BoardItem.Folder
     val shape = RoundedCornerShape(if (isFolder) 10.dp else 12.dp)
     val kind = if (isFolder) "Folder" else "Word"
+    val fill = hexColor(style.backgroundHex, Paper)
+    val rim = if (highlighted) SpeakGreen else hexColor(style.borderHex, Outline)
     val selectModifier = if (holdToSelectSeconds > 0 && !isFolder) {
         Modifier.pointerInput(holdToSelectSeconds, onClick) {
             detectTapGestures(
@@ -77,8 +122,8 @@ fun PecsBoardTile(
             .aspectRatio(1f, matchHeightConstraintsFirst = false)
             .heightIn(min = 88.dp)
             .clip(shape)
-            .background(Paper)
-            .border(3.dp, Outline, shape)
+            .background(fill)
+            .border(if (highlighted) 5.dp else 3.dp, rim, shape)
             .then(selectModifier)
             .testTag("tile-${item.slug}")
             .semantics { contentDescription = "$kind ${item.displayName}" },
@@ -92,33 +137,47 @@ fun PecsBoardTile(
                     .height(8.dp)
                     .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                     .background(FolderFill)
-                    .border(1.dp, Outline, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                    .border(1.dp, rim, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
             )
         } else {
             Spacer(Modifier.height(6.dp))
         }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CachedPecsImage(path = imagePath, label = item.displayName)
+        if (display.wordAbovePicture && display.content.showsWord) {
+            TileLabel(item = item, display = display)
         }
-        Text(
-            text = item.displayName,
-            color = Ink,
-            fontWeight = FontWeight.Black,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 5.dp, vertical = 6.dp),
-        )
+        if (display.content.showsPicture) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CachedPecsImage(path = imagePath, label = item.displayName)
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        if (!display.wordAbovePicture && display.content.showsWord) {
+            TileLabel(item = item, display = display)
+        }
     }
+}
+
+@Composable
+private fun TileLabel(item: BoardItem, display: ButtonDisplay) {
+    Text(
+        text = item.displayName,
+        color = Ink,
+        fontWeight = FontWeight.Black,
+        fontSize = (16 * display.textSize.scale).sp,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 5.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -128,11 +187,7 @@ fun CachedPecsImage(
     modifier: Modifier = Modifier,
 ) {
     val bitmap = remember(path) {
-        if (path.isNullOrBlank()) {
-            null
-        } else {
-            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-        }
+        if (path.isNullOrBlank()) null else runCatching { DecodedBitmapCache.decode(path) }.getOrNull()
     }
     if (bitmap != null) {
         Image(

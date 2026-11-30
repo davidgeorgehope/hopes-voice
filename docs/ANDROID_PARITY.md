@@ -34,9 +34,9 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Sticky core words (36-word home grid, six columns, same order as iOS)
 - [x] Back (folder stack deeper than one level)
 - [ ] 2 / 3 / 4 (and later per-board) grid size as a caregiver setting (v0 uses 6 on home and 3 or 4 in a folder)
-- [ ] Fitzgerald color-by-word-type
+- [x] Fitzgerald color-by-word-type (PECS rim colors by default; fill or off in Settings)
 - [ ] Page buttons and scroll-by-page on tall boards
-- [ ] Picture-only / word-only / both display modes
+- [x] Picture-only / word-only / both display modes, word above or below the picture, and small / medium / large labels
 
 ## Caregiver tools
 
@@ -45,25 +45,25 @@ Legend: done, partial (v0 or a first cut), not started.
 - [x] Edit, hide, and show buttons
 - [x] Reorder and rename
 - [x] Add a button (type a label; generating a picture is later — it needs owner approval because it spends on the server)
-- [ ] Recents
-- [ ] Caregiver search
+- [ ] Recents (search remembers recent queries; a dedicated recents board is later)
+- [x] Guided folder search (path to a word, highlight the next button; child search is off until a caregiver turns it on)
 - [ ] Voice-add
 - [x] Button editor (label, spoken text, after-word; picture, color, and folder link later)
-- [ ] Share and import a single folder
-- [ ] Vocabulary backup and restore
+- [x] Share and import a single folder (`hopesvoice.folder/v1`, additive, remapped ids, SHA-256 picture checks)
+- [x] Vocabulary backup and restore via `bestwishes.board/v1` export / import (per profile; remove import to restore the live or saved board)
 
 ## Profiles, settings, help
 
 - [x] Multiple profiles on one device
-- [x] Settings that persist for touch (hold to select, ignore repeated taps, after-word) and spoken-message history; grid / colors / voice later
+- [x] Settings that persist for touch (hold to select, ignore repeated taps, after-word), spoken-message history, Fitzgerald colors, button look, and child search; grid size / voice later
 - [ ] First-run checklist and in-app Help
 - [ ] In-app switch scanning
 
 ## Later
 
-- [ ] Import a full `bestwishes.board/v1` setup
+- [x] Import a full `bestwishes.board/v1` setup (all-or-nothing validation, exact cell positions, sidecar pictures only — no paid picture generation)
 - [ ] Remote board sync with the iOS app
 - [ ] Kid-mode holds up on Android (screen pinning / kiosk guidance)
-- [ ] Performance budget on a low-end / Fire-class tablet
+- [x] Cheap-tablet performance pass (remembered keys in a lazy grid, bounded downsampled bitmap cache). Still worth timing on a real Fire-class tablet.
 - [ ] TalkBack and large-target accessibility pass
 - [ ] Play signing and an internal testing track (paid Play fee needs owner approval)

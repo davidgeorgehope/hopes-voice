@@ -57,6 +57,7 @@ fun CaregiverToolbar(
     onToggleEditing: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
 ) {
     if (!state.isCaregiver) return
     Column(
@@ -86,6 +87,7 @@ fun CaregiverToolbar(
         ) {
             CaregiverTextButton(if (state.isEditing) "Done editing" else "Edit", "editButton", onToggleEditing)
             CaregiverTextButton("History", "historyButton", onOpenHistory)
+            CaregiverTextButton("Search", "searchButton", onOpenSearch)
             CaregiverTextButton("Settings", "settingsButton", onOpenSettings)
             CaregiverTextButton("Profiles", "profilesButton", onOpenProfiles)
             if (state.hasPIN) {

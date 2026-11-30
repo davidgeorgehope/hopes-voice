@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,6 +16,7 @@ import com.davidgeorgehope.hopesvoice.ui.theme.HopesVoiceTheme
 
 class MainActivity : ComponentActivity() {
     private lateinit var speaker: AndroidTtsSpeaker
+    private var pendingWrite: String? = null
 
     private val viewModel: BoardViewModel by viewModels {
         BoardViewModel.Factory(
@@ -22,6 +24,27 @@ class MainActivity : ComponentActivity() {
             speaker = speaker,
             filesDir = filesDir,
         )
+    }
+
+    private val openBoard = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.readText() ?: return@registerForActivityResult
+        viewModel.importBoardJson(text)
+    }
+
+    private val openFolder = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.readText() ?: return@registerForActivityResult
+        viewModel.importFolderJson(text)
+    }
+
+    private val createFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val text = pendingWrite
+        pendingWrite = null
+        if (uri == null || text == null) return@registerForActivityResult
+        contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(text.toByteArray(Charsets.UTF_8))
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +97,30 @@ class MainActivity : ComponentActivity() {
                     onOpenEditorFolder = viewModel::openEditorFolder,
                     onAddWord = viewModel::addWord,
                     onAddFolder = viewModel::addFolder,
+                    onOpenSearch = viewModel::openSearch,
+                    onCloseSearch = viewModel::closeSearch,
+                    onSearch = viewModel::search,
+                    onPickSearchHit = viewModel::pickSearchHit,
+                    onCancelGuide = viewModel::cancelGuide,
+                    onColorMode = viewModel::setColorMode,
+                    onContentMode = viewModel::setContentMode,
+                    onWordAbovePicture = viewModel::setWordAbovePicture,
+                    onTextSize = viewModel::setTextSize,
+                    onChildCanSearch = viewModel::setChildCanSearch,
+                    onImportBoard = { openBoard.launch(arrayOf("application/json", "text/*", "*/*")) },
+                    onExportBoard = {
+                        pendingWrite = viewModel.exportBoardJson()
+                        createFile.launch(viewModel.exportBoardFileName())
+                    },
+                    onImportFolder = { openFolder.launch(arrayOf("application/json", "text/*", "*/*")) },
+                    onExportFolder = {
+                        val exported = viewModel.exportFolderJson()
+                        if (exported != null) {
+                            pendingWrite = exported.second
+                            createFile.launch(exported.first)
+                        }
+                    },
+                    onRemoveImport = viewModel::removeImportedBoard,
                 )
             }
         }

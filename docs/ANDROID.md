@@ -53,7 +53,7 @@ Install the debug APK on a device or emulator with `adb install -r app/build/out
 adb shell am start -n com.davidgeorgehope.hopesvoice/.MainActivity --es API_BASE_URL http://10.0.2.2:8080
 ```
 
-Unit tests cover board JSON, core words, message-bar behavior, folder navigation, the picture disk cache, offline board persistence, caregiver PIN / lock, per-profile caches, caregiver editing (add / rename / reorder / hide / delete), spoken-message history, and touch settings (hold to select, ignore repeated taps, after-word). They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
+Unit tests cover board JSON, core words, message-bar behavior, folder navigation, the picture disk cache, offline board persistence, caregiver PIN / lock, per-profile caches, caregiver editing, spoken-message history, touch settings, `bestwishes.board/v1` import/export, `hopesvoice.folder/v1` share/import, Fitzgerald colors, guided folder search, and the bounded picture cache. They run on the JVM and do not need an emulator. A debug build is also assembled in CI (`.github/workflows/android.yml`).
 
 An emulator image is not required to merge v0. When one is installed, a Pixel Tablet or similar API 34+ AVD is a good first target; cheap-tablet checks come later.
 

@@ -54,6 +54,8 @@ data class FolderCard(
     val folderId: String? = null,
     val children: List<String> = emptyList(),
     val createdAt: String? = null,
+    /** Board to open for an imported folder cell. Null means open [slug]. */
+    val targetId: String? = null,
 )
 
 sealed class BoardItem {
@@ -88,6 +90,7 @@ enum class BoardSource {
     API,
     CACHE,
     FIXTURE,
+    IMPORTED,
 }
 
 data class MessageChip(
