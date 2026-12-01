@@ -47,3 +47,8 @@ __pycache__/
 # Editor
 *.swp
 .vscode/
+
+# Play upload signing (never commit)
+keystore.properties
+*.jks
+*.keystore

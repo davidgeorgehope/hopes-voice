@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -206,6 +207,7 @@ fun BoardScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("boardScreen"),
     ) {
@@ -534,102 +536,132 @@ private fun MessageBarRow(
     onSetPendingVolume: (MessageVolume) -> Unit,
     scanHighlightId: String? = null,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 64.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Tile)
-                .border(2.dp, Outline, RoundedCornerShape(12.dp))
-                .clickable(onClick = onTapBar)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-                .horizontalScroll(rememberScrollState())
-                .testTag("messageBar")
-                .semantics {
-                    contentDescription = state.spokenSentence.ifBlank { "Message bar" }
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (state.strip.isEmpty) {
-                Text(
-                    text = "Tap a word to build a sentence",
-                    color = Ink.copy(alpha = 0.45f),
-                    fontSize = 16.sp,
-                )
-            } else {
-                state.strip.chips.forEach { chip ->
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Paper)
-                            .border(2.dp, Outline, RoundedCornerShape(8.dp))
-                            .combinedClickable(onClick = {}, onLongClick = { onLongPressChip(chip) })
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .testTag("chip-${chip.id}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        val chipPath = state.imagePaths[chip.card.slug]
-                        if (chipPath != null) {
-                            CachedPecsImage(
-                                path = chipPath,
-                                label = chip.spokenText,
-                                modifier = Modifier.height(28.dp).width(28.dp),
-                            )
-                        }
+    // On a phone the three bar buttons leave the sentence almost no room, so
+    // narrow screens put the sentence on its own full-width line.
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 600.dp
+        val strip: @Composable (Modifier) -> Unit = { stripModifier ->
+                Row(
+                    modifier = stripModifier
+                        .heightIn(min = 64.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Tile)
+                        .border(2.dp, Outline, RoundedCornerShape(12.dp))
+                        .clickable(onClick = onTapBar)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("messageBar")
+                        .semantics {
+                            contentDescription = state.spokenSentence.ifBlank { "Message bar" }
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (state.strip.isEmpty) {
                         Text(
-                            text = chip.spokenText,
+                            text = "Tap a word to build a sentence",
+                            color = Ink.copy(alpha = 0.45f),
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Ink,
                         )
+                    } else {
+                        state.strip.chips.forEach { chip ->
+                            Column(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Paper)
+                                    .border(2.dp, Outline, RoundedCornerShape(8.dp))
+                                    .combinedClickable(onClick = {}, onLongClick = { onLongPressChip(chip) })
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .testTag("chip-${chip.id}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                val chipPath = state.imagePaths[chip.card.slug]
+                                if (chipPath != null) {
+                                    CachedPecsImage(
+                                        path = chipPath,
+                                        label = chip.spokenText,
+                                        modifier = Modifier.height(28.dp).width(28.dp),
+                                    )
+                                }
+                                Text(
+                                    text = chip.spokenText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Ink,
+                                )
+                            }
+                        }
                     }
                 }
-            }
         }
-        if (state.showMessageVolume) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                MessageVolume.entries.forEach { level ->
-                    val active = state.pendingVolume == level
-                    Button(
-                        onClick = { onSetPendingVolume(level) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (active) SpeakGreen else Tile,
-                            contentColor = if (active) androidx.compose.ui.graphics.Color.White else Ink,
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("volume-${level.encode()}"),
-                    ) { Text(level.title, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+        val volume: @Composable () -> Unit = {
+                if (state.showMessageVolume) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MessageVolume.entries.forEach { level ->
+                            val active = state.pendingVolume == level
+                            Button(
+                                onClick = { onSetPendingVolume(level) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (active) SpeakGreen else Tile,
+                                    contentColor = if (active) androidx.compose.ui.graphics.Color.White else Ink,
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("volume-${level.encode()}"),
+                            ) { Text(level.title, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                        }
+                    }
+                }
+        }
+        val buttons: @Composable (Modifier) -> Unit = { buttonModifier ->
+            BarButton(label = "Speak", color = SpeakGreen, tag = "speakButton", onClick = onSpeak, highlighted = scanHighlightId == "speakSentence", modifier = buttonModifier)
+            BarButton(label = "Backspace", color = Outline, tag = "backspaceButton", onClick = onBackspace, highlighted = scanHighlightId == "backspaceSentence", modifier = buttonModifier)
+            BarButton(label = "Clear", color = ClearRed, tag = "clearButton", onClick = onClear, highlighted = scanHighlightId == "clearSentence", modifier = buttonModifier)
+        }
+        if (narrow) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                strip(Modifier.fillMaxWidth())
+                volume()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    buttons(Modifier.weight(1f))
                 }
             }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                strip(Modifier.weight(1f))
+                volume()
+                buttons(Modifier)
+            }
         }
-        BarButton(label = "Speak", color = SpeakGreen, tag = "speakButton", onClick = onSpeak, highlighted = scanHighlightId == "speakSentence")
-        BarButton(label = "Backspace", color = Outline, tag = "backspaceButton", onClick = onBackspace, highlighted = scanHighlightId == "backspaceSentence")
-        BarButton(label = "Clear", color = ClearRed, tag = "clearButton", onClick = onClear, highlighted = scanHighlightId == "clearSentence")
     }
 }
 
 @Composable
-private fun BarButton(label: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit, highlighted: Boolean = false) {
+private fun BarButton(label: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit, highlighted: Boolean = false, modifier: Modifier = Modifier) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = androidx.compose.ui.graphics.Color.White),
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 56.dp)
             .widthIn(min = 88.dp)
             .testTag(if (highlighted) "scanHighlight" else tag)
             .then(scanHighlightModifier(highlighted))
             .semantics { contentDescription = label },
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
