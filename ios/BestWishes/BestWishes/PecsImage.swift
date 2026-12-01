@@ -166,3 +166,38 @@ struct PecsImageView: View {
             .padding(2)
     }
 }
+
+
+/// A picture that always fills the space the layout gives it, aspect-fitted.
+/// SwiftUI `Image.resizable()` still hugged some UIImages' intrinsic size, which
+/// made folder pictures a ~20 pt tile inside a large well on iPhone (issue #133).
+struct FillingImage: UIViewRepresentable {
+    let image: UIImage
+    var background: UIColor = .white
+
+    func makeUIView(context: Context) -> ImageWell {
+        let view = ImageWell()
+        view.contentMode = .scaleAspectFit
+        view.clipsToBounds = true
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        view.setContentHuggingPriority(.defaultLow, for: .vertical)
+        return view
+    }
+
+    func updateUIView(_ view: ImageWell, context: Context) {
+        view.image = image
+        view.backgroundColor = background
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ImageWell, context: Context) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
+
+    final class ImageWell: UIImageView {
+        override var intrinsicContentSize: CGSize {
+            CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
+        }
+    }
+}

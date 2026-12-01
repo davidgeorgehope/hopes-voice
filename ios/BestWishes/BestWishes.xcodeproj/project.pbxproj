@@ -59,6 +59,7 @@
 		A10000000000000000000035 /* CardStore+Import.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000035 /* CardStore+Import.swift */; };
 		A10000000000000000000036 /* BoardSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000036 /* BoardSettingsSheet.swift */; };
 		A10000000000000000000037 /* BoardImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000037 /* BoardImportTests.swift */; };
+		A10000000000000000000133 /* FolderPictureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000133 /* FolderPictureTests.swift */; };
 		A10000000000000000000004 /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* Card.swift */; };
 		A10000000000000000000005 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* APIClient.swift */; };
 		A10000000000000000000006 /* AssetCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* AssetCache.swift */; };
@@ -145,6 +146,7 @@
 		C1A69E01CA5E61F1E0000004 /* FolderShareUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A69E01CA5E61F1E0000004 /* FolderShareUITests.swift */; };
 		D1F0A6B1C2D3E4F500000001 /* FolderGridSizeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2F0A6B1C2D3E4F500000001 /* FolderGridSizeUITests.swift */; };
 		D1F0A6B1C2D3E4F500000114 /* LargeImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2F0A6B1C2D3E4F500000114 /* LargeImportUITests.swift */; };
+		D1F0A6B1C2D3E4F500000133 /* FolderPictureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2F0A6B1C2D3E4F500000133 /* FolderPictureUITests.swift */; };
 		C1A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift */; };
 		C1A67E01CA5E61F1E0000004 /* SwitchScanningUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A67E01CA5E61F1E0000004 /* SwitchScanningUITests.swift */; };
 		C1A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */; };
@@ -248,6 +250,7 @@
 		A20000000000000000000035 /* CardStore+Import.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CardStore+Import.swift"; sourceTree = "<group>"; };
 		A20000000000000000000036 /* BoardSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardSettingsSheet.swift; sourceTree = "<group>"; };
 		A20000000000000000000037 /* BoardImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardImportTests.swift; sourceTree = "<group>"; };
+		A20000000000000000000133 /* FolderPictureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderPictureTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		A20000000000000000000005 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		A20000000000000000000006 /* AssetCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetCache.swift; sourceTree = "<group>"; };
@@ -336,6 +339,7 @@
 		C2A69E01CA5E61F1E0000004 /* FolderShareUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderShareUITests.swift; sourceTree = "<group>"; };
 		D2F0A6B1C2D3E4F500000001 /* FolderGridSizeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderGridSizeUITests.swift; sourceTree = "<group>"; };
 		D2F0A6B1C2D3E4F500000114 /* LargeImportUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeImportUITests.swift; sourceTree = "<group>"; };
+		D2F0A6B1C2D3E4F500000133 /* FolderPictureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderPictureUITests.swift; sourceTree = "<group>"; };
 		C2A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverHelpUITests.swift; sourceTree = "<group>"; };
 		C2A67E01CA5E61F1E0000004 /* SwitchScanningUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchScanningUITests.swift; sourceTree = "<group>"; };
 		C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedSearchUITests.swift; sourceTree = "<group>"; };
@@ -521,6 +525,7 @@
 				A20000000000000000000026 /* BoardChromeTests.swift */,
 				A20000000000000000000032 /* EditWorkflowTests.swift */,
 				A20000000000000000000037 /* BoardImportTests.swift */,
+				A20000000000000000000133 /* FolderPictureTests.swift */,
 				A20000000000000000000010 /* CaregiverModeTests.swift */,
 				C2A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift */,
 				C2A68E01CA5E61F1E0000007 /* BoardPagingTests.swift */,
@@ -591,6 +596,7 @@
 				C2A69E01CA5E61F1E0000004 /* FolderShareUITests.swift */,
 				D2F0A6B1C2D3E4F500000001 /* FolderGridSizeUITests.swift */,
 				D2F0A6B1C2D3E4F500000114 /* LargeImportUITests.swift */,
+				D2F0A6B1C2D3E4F500000133 /* FolderPictureUITests.swift */,
 				C2A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift */,
 				C2A67E01CA5E61F1E0000004 /* SwitchScanningUITests.swift */,
 				C2A1161F88608D3B4F84CF54 /* GuidedSearchUITests.swift */,
@@ -838,6 +844,7 @@
 				A10000000000000000000026 /* BoardChromeTests.swift in Sources */,
 				A10000000000000000000032 /* EditWorkflowTests.swift in Sources */,
 				A10000000000000000000037 /* BoardImportTests.swift in Sources */,
+				A10000000000000000000133 /* FolderPictureTests.swift in Sources */,
 				A1000000000000000000000E /* CaregiverModeTests.swift in Sources */,
 				C1A68E01CA5E61F1E0000003 /* CaregiverPINTests.swift in Sources */,
 				C1A68E01CA5E61F1E0000007 /* BoardPagingTests.swift in Sources */,
@@ -903,6 +910,7 @@
 				C1A69E01CA5E61F1E0000004 /* FolderShareUITests.swift in Sources */,
 				D1F0A6B1C2D3E4F500000001 /* FolderGridSizeUITests.swift in Sources */,
 				D1F0A6B1C2D3E4F500000114 /* LargeImportUITests.swift in Sources */,
+				D1F0A6B1C2D3E4F500000133 /* FolderPictureUITests.swift in Sources */,
 				C1A71E01CA5E61F1E0000004 /* CaregiverHelpUITests.swift in Sources */,
 				C1A67E01CA5E61F1E0000004 /* SwitchScanningUITests.swift in Sources */,
 				C1A68E01CA5E61F1E0000008 /* BoardPagingUITests.swift in Sources */,

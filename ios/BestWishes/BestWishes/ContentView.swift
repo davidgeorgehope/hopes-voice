@@ -2171,7 +2171,9 @@ struct ContentView: View {
                     fillHex: style.backgroundHex,
                     contentMode: style.contentMode
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .opacity((dimmed || store.isGuideDimmed(item.id)) ? 0.45 : 1)
             .allowsHitTesting(!store.isGuideDimmed(item.id))
             .touchSelectTarget(item.id)
@@ -3517,36 +3519,67 @@ struct FolderCell: View {
     private var rim: Color { PecsCard.rim(fill: backgroundColor, fillHex: fillHex, border: borderColor, highlighted: false) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if display.wordAbovePicture, showsWord { folderLabel }
-            if showsPicture {
-                ZStack {
-                    if image != nil || remoteURL != nil {
-                        PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 44)
-                    } else {
-                        folderFallbackIcon
+        // Lay the tab inset, picture well, and label out in the cell's real size so
+        // the picture cannot shrink to a ~20 pt tile when the title wraps (issue #133).
+        GeometryReader { geo in
+            let tab = FolderTabShape.contentTopInset(lineWidth: lineWidth)
+            let labelBudget: CGFloat = {
+                guard showsWord else { return 0 }
+                let line = chrome.cellTitleSize * display.textSize.scale
+                let pad: CGFloat = chrome.isCompact ? 8 : 12
+                // Cap the title so a wrap can never steal the picture well.
+                return min((line * 2.2) + pad, geo.size.height * 0.28)
+            }()
+            let pictureHeight = showsPicture
+                ? max(geo.size.height - tab - labelBudget, 0)
+                : 0
+            // Picture and label are not in the same VStack: a fixedSize two-line
+            // title must not compress the well (issue #133).
+            ZStack(alignment: .top) {
+                if showsPicture {
+                    folderPicture
+                        .frame(width: geo.size.width, height: pictureHeight)
+                        .padding(.top, tab)
+                }
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: tab)
+                    if display.wordAbovePicture, showsWord {
+                        folderLabel
+                            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: labelBudget)
+                            .clipped()
+                    }
+                    Spacer(minLength: 0)
+                    if !display.wordAbovePicture, showsWord {
+                        folderLabel
+                            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: labelBudget)
+                            .clipped()
                     }
                 }
-                .padding(6)
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: expands ? .infinity : nil)
-                .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
             }
-            if !display.wordAbovePicture, showsWord { folderLabel }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            .background(paper)
+            .clipShape(FolderTabShape())
+            .overlay(
+                FolderTabShape()
+                    .stroke(rim, lineWidth: lineWidth)
+            )
         }
-        // Keep titles and pictures below the folder tab so two-line names
-        // like "Social Skills" never collide with the notch.
-        .padding(.top, FolderTabShape.contentTopInset(lineWidth: lineWidth))
-        .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
-        .background(paper)
-        .clipShape(FolderTabShape())
-        .overlay(
-            FolderTabShape()
-                .stroke(rim, lineWidth: lineWidth)
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .shadow(color: .black.opacity(0.18), radius: 6, y: 5)
         .id("folder-\(folder.id)-\(revision)")
         .accessibilityLabel("\(shown) folder")
+    }
+
+    @ViewBuilder
+    private var folderPicture: some View {
+        if let image {
+            FillingImage(image: image)
+                .padding(6)
+        } else if remoteURL != nil {
+            PecsImageView(image: nil, remoteURL: remoteURL, placeholderSize: 44)
+        } else {
+            folderFallbackIcon
+        }
     }
 
     private var folderLabel: some View {
