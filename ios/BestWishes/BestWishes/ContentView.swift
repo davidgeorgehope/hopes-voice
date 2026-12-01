@@ -87,7 +87,9 @@ struct ContentView: View {
 
     private var defaultBoardColumns: Int {
         if showsCoreWordHome { return CoreWords.columnsPerRow }
-        return turnsDefaultBoard ? max(grid.columnCount, grid.rowCount) : grid.columnCount
+        let columns = grid.columnCount(forFolder: defaultBoardFolderId)
+        let rows = grid.rowCount(forFolder: defaultBoardFolderId)
+        return turnsDefaultBoard ? max(columns, rows) : columns
     }
 
     private var defaultBoardRows: Int {
@@ -95,7 +97,15 @@ struct ContentView: View {
             let count = store.coreHomeItems.count
             return max((count + CoreWords.columnsPerRow - 1) / CoreWords.columnsPerRow, 1)
         }
-        return turnsDefaultBoard ? min(grid.columnCount, grid.rowCount) : grid.rowCount
+        let columns = grid.columnCount(forFolder: defaultBoardFolderId)
+        let rows = grid.rowCount(forFolder: defaultBoardFolderId)
+        return turnsDefaultBoard ? min(columns, rows) : rows
+    }
+
+    /// The open folder on the default board, which may have its own size.
+    /// Imported boards carry their own sizes, so this is nil there.
+    private var defaultBoardFolderId: String? {
+        store.hasImportedBoard ? nil : store.folderPath.last
     }
 
     init(
@@ -859,7 +869,68 @@ struct ContentView: View {
     }
 
     /// Caregiver-only row × column size. Kid mode still uses the saved counts.
+    /// Inside a folder on the default board the steppers size that folder only.
+    @ViewBuilder
     private var gridPicker: some View {
+        if let folderId = defaultBoardFolderId {
+            folderGridPicker(folderId: folderId)
+        } else {
+            boardGridPicker
+        }
+    }
+
+    private func folderGridPicker(folderId: String) -> some View {
+        let ownSize = grid.folderSize(for: folderId) != nil
+        return HStack(spacing: 10) {
+            VStack(spacing: 2) {
+                Text("This folder")
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                Text(ownSize ? "own size" : "board size")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .opacity(0.8)
+            }
+            .foregroundStyle(Theme.cream)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(ownSize ? "This folder has its own size" : "This folder uses the board size")
+            .accessibilityIdentifier("folderGridScope")
+            gridStepper(
+                title: "Columns",
+                value: grid.columnCount(forFolder: folderId),
+                range: GridLayout.allowedColumnRange,
+                identifier: "gridColumns",
+                accessibility: "columns in this folder"
+            ) { grid.setFolderColumnCount($0, for: folderId) }
+            gridStepper(
+                title: "Rows",
+                value: grid.rowCount(forFolder: folderId),
+                range: GridLayout.allowedRowRange,
+                identifier: "gridRows",
+                accessibility: "rows in this folder"
+            ) { grid.setFolderRowCount($0, for: folderId) }
+            if ownSize {
+                Button {
+                    grid.clearFolderSize(for: folderId)
+                } label: {
+                    Text("Use board size")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 44)
+                        .foregroundStyle(Theme.cream)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(Theme.cream.opacity(0.65), lineWidth: 3)
+                        )
+                }
+                .accessibilityLabel("Use the board size in this folder")
+                .accessibilityIdentifier("folderGridReset")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Folder grid size")
+        .accessibilityIdentifier("gridSize")
+    }
+
+    private var boardGridPicker: some View {
         HStack(spacing: 10) {
             gridStepper(
                 title: "Columns",
