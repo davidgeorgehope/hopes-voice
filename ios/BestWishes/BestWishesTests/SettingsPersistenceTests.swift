@@ -246,8 +246,8 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(revived.grid.rowCount, 6)
     }
 
-    func testImportedDraftKeepsViewportAndSaveDoesNotResizeGrid() throws {
-        try store.importBoard(from: sampleURL())
+    func testImportedDraftKeepsViewportAndSaveDoesNotResizeGrid() async throws {
+        try await store.importBoard(from: sampleURL())
         grid.setColumnCount(2)
         grid.setRowCount(8)
         XCTAssertEqual(store.settings.viewportRows, 4)
@@ -263,7 +263,7 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(profiles.displayName(for: .child1), "Child 1")
     }
 
-    func testPerBoardSizeOverrideSurvivesRelaunch() throws {
+    func testPerBoardSizeOverrideSurvivesRelaunch() async throws {
         var object = try JSONSerialization.jsonObject(with: Data(contentsOf: sampleURL())) as! [String: Any]
         var boards = object["boards"] as! [[String: Any]]
         boards[1]["rows"] = 7
@@ -272,7 +272,7 @@ final class SettingsPersistenceTests: XCTestCase {
         let url = cacheRoot.appendingPathComponent("override.board.json")
         try JSONSerialization.data(withJSONObject: object).write(to: url)
 
-        try store.importBoard(from: url)
+        try await store.importBoard(from: url)
         XCTAssertEqual(store.importedDocument?.profile.grid.rows, 4)
         XCTAssertEqual(store.importedDocument?.profile.grid.cols, 6)
         XCTAssertEqual(store.importedBoardRows, 6)

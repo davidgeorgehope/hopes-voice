@@ -4,8 +4,24 @@ import UIKit
 extension CardStore {
     /// Load a validated `bestwishes.board/v1` file into this profile, all or nothing.
     /// File images are copied on-device only. The document is not sent to the server.
-    func importBoard(from url: URL, rawData: Data? = nil) throws {
-        let data = try rawData ?? Data(contentsOf: url)
+    ///
+    /// Reading the bundle and copying its pictures run off the main thread, one picture at a
+    /// time, with `importProgress` updated as they land. The board itself is only switched
+    /// once every picture is in the cache, so an import that is stopped partway (the app is
+    /// killed, the device restarts) leaves the previous board as it was.
+    func importBoard(from url: URL, rawData: Data? = nil) async throws {
+        guard importProgress == nil else {
+            throw BoardImportError.failed(["A board is already being imported."])
+        }
+        importProgress = BoardImportProgress(done: 0, total: 0)
+        defer { importProgress = nil }
+
+        let data: Data
+        if let rawData {
+            data = rawData
+        } else {
+            data = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url) }.value
+        }
         let document = try BoardImport.decode(data)
         let report = BoardImport.validate(document)
         guard report.isValid else {
@@ -13,24 +29,32 @@ extension CardStore {
         }
 
         let bundle = url.deletingLastPathComponent()
-        var fileErrors: [String] = []
-        for board in document.boards {
-            for cell in board.cells where cell.image?.source == "file" {
-                let path = cell.image?.path ?? ""
-                if resolveImportImage(path: path, bundle: bundle) == nil {
-                    fileErrors.append("Cell “\(cell.id)” is missing image file “\(path)”.")
-                }
-            }
-        }
-        if !fileErrors.isEmpty {
-            throw BoardImportError.failed(fileErrors)
+        let plan = await Task.detached(priority: .userInitiated) {
+            BoardImportFiles.plan(for: document, bundle: bundle)
+        }.value
+        if !plan.missing.isEmpty {
+            throw BoardImportError.failed(plan.missing)
         }
 
-        // All-or-nothing: mutate only after the file checks pass.
-        applyImportedDocument(document, raw: data, bundle: bundle)
+        let cache = self.cache
+        var copied: [String] = []
+        importProgress = BoardImportProgress(done: 0, total: plan.jobs.count)
+        for (index, job) in plan.jobs.enumerated() {
+            let ok = await Task.detached(priority: .userInitiated) {
+                cache.importLocalImageFile(from: job.source, for: job.slug)
+            }.value
+            if ok { copied.append(job.slug) }
+            importProgress = BoardImportProgress(done: index + 1, total: plan.jobs.count)
+        }
+        if !copied.isEmpty {
+            cache.noteImportedImages()
+        }
+
+        // All-or-nothing: the board changes only after its files are checked and copied.
+        applyImportedDocument(document, raw: data, importedImageSlugs: copied)
     }
 
-    func applyImportedDocument(_ document: BoardImportDocument, raw: Data, bundle: URL?) {
+    func applyImportedDocument(_ document: BoardImportDocument, raw: Data, importedImageSlugs: [String] = []) {
         importedDocument = document
         settings = ProfileSettings.fromImport(document.profile)
         cache.saveImportedBoard(raw, for: activeProfile)
@@ -97,10 +121,6 @@ extension CardStore {
                     nextCards.append(Card(word: cell.label, slug: cell.id, imageURL: "", audioURL: ""))
                     memberSlugs.append(cell.id)
                 }
-                if let bundle, let source = resolveCellImage(cell, bundle: bundle) {
-                    _ = cache.importLocalImage(from: source, for: editorSlug(itemID))
-                    bumpImage(editorSlug(itemID))
-                }
             }
             nextPositions[key] = folderMap
             if board.id != document.profile.homeBoard {
@@ -139,6 +159,9 @@ extension CardStore {
         persistLabels()
         cache.saveHiddenSlugs(hiddenSlugs, for: activeProfile)
         cache.saveFolderPath(folderPath, for: activeProfile)
+        for slug in importedImageSlugs {
+            bumpImage(slug)
+        }
     }
 
     func loadImportedBoardIfPresent() {
@@ -397,60 +420,6 @@ extension CardStore {
         default:
             return CellStyle(backgroundHex: writtenBg, borderHex: border)
         }
-    }
-
-    func resolveCellImage(_ cell: BoardImportCell, bundle: URL) -> URL? {
-        if cell.image?.source == "file", let rel = cell.image?.path, !rel.isEmpty {
-            return resolveImportImage(path: rel, bundle: bundle)
-        }
-        if cell.image?.source == "generate" {
-            return resolveGeneratedImage(cellID: cell.id, bundle: bundle)
-        }
-        return nil
-    }
-
-    /// Private originals for `generate` cells, held next to the import file (never in git).
-    func resolveGeneratedImage(cellID: String, bundle: URL) -> URL? {
-        let names = ["\(cellID).png", "\(cellID).jpg", "\(cellID).jpeg", "\(cellID).webp"]
-        var dirs = [
-            bundle.appendingPathComponent("generated"),
-            bundle.appendingPathComponent("images"),
-            bundle,
-        ]
-        if let children = try? FileManager.default.contentsOfDirectory(at: bundle, includingPropertiesForKeys: nil) {
-            dirs.append(contentsOf: children.filter(\.hasDirectoryPath))
-        }
-        for dir in dirs {
-            for name in names {
-                let url = dir.appendingPathComponent(name)
-                if FileManager.default.fileExists(atPath: url.path) {
-                    return url
-                }
-            }
-        }
-        return nil
-    }
-
-    func resolveImportImage(path: String, bundle: URL) -> URL? {
-        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let relative = trimmed.hasPrefix("./") ? String(trimmed.dropFirst(2)) : trimmed
-        let candidates: [URL] = [
-            bundle.appendingPathComponent(relative),
-            bundle.appendingPathComponent((relative as NSString).lastPathComponent),
-            bundle.appendingPathComponent("images").appendingPathComponent((relative as NSString).lastPathComponent),
-        ]
-        // Also accept a sibling folder that only holds the photos (name withheld from git).
-        let siblingPhotos = bundle.deletingLastPathComponent().appendingPathComponent((relative as NSString).lastPathComponent)
-        var all = candidates
-        if let contents = try? FileManager.default.contentsOfDirectory(at: bundle, includingPropertiesForKeys: nil) {
-            for dir in contents where dir.hasDirectoryPath {
-                all.append(dir.appendingPathComponent((relative as NSString).lastPathComponent))
-                all.append(dir.appendingPathComponent(relative))
-            }
-        }
-        all.append(siblingPhotos)
-        return all.first(where: { FileManager.default.fileExists(atPath: $0.path) })
     }
 
     private func rebuildImportIndexes() {

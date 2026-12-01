@@ -454,6 +454,9 @@ struct ContentView: View {
             if mode.isCaregiver {
                 caregiverBanner
             }
+            if let progress = store.importProgress {
+                ImportProgressBanner(progress: progress)
+            }
             if let banner = store.banner {
                 HStack(spacing: 12) {
                     Text(banner)
@@ -2635,19 +2638,22 @@ struct ContentView: View {
             importError = error.localizedDescription
         case .success(let urls):
             guard let url = urls.first else { return }
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            var file = url
-            var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue {
-                if let found = findBoardFile(in: url) {
-                    file = found
-                } else {
-                    importError = "That folder does not contain a bestwishes.board/v1 JSON file."
-                    return
+            Task { @MainActor in
+                // Keep access to the picked folder until every picture has been copied.
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                var file = url
+                var isDirectory: ObjCBool = false
+                if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                    if let found = findBoardFile(in: url) {
+                        file = found
+                    } else {
+                        importError = "That folder does not contain a bestwishes.board/v1 JSON file."
+                        return
+                    }
                 }
+                await importBoard(from: file)
             }
-            importBoard(from: file)
         }
     }
 
@@ -2657,13 +2663,13 @@ struct ContentView: View {
         return json.first(where: { $0.lastPathComponent.contains("bestwishes") }) ?? json.first
     }
 
-    private func importBoard(from url: URL, showBanner: Bool = true) {
+    private func importBoard(from url: URL, showBanner: Bool = true) async {
         do {
             if let data = try? Data(contentsOf: url), let share = try? FolderShareIO.decode(data) {
                 pendingFolderShare = PendingFolderShare(share: share)
                 return
             }
-            try store.importBoard(from: url)
+            try await store.importBoard(from: url)
             if let cols = store.importedBoardCols {
                 grid.setColumnCount(cols)
             }
@@ -2839,7 +2845,7 @@ struct ContentView: View {
         if let idx = args.firstIndex(of: "-ImportFolder"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
             Task { @MainActor in
-                importBoard(from: URL(fileURLWithPath: path), showBanner: false)
+                await importBoard(from: URL(fileURLWithPath: path), showBanner: false)
             }
         }
         if args.contains("-OpenHistory") { showingHistory = true }
@@ -2874,7 +2880,7 @@ struct ContentView: View {
         if let idx = args.firstIndex(of: "-ImportBoard"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
             Task { @MainActor in
-                importBoard(from: URL(fileURLWithPath: path), showBanner: false)
+                await importBoard(from: URL(fileURLWithPath: path), showBanner: false)
                 // Let folder-name onChange reset the page before we apply launch hooks.
                 try? await Task.sleep(for: .milliseconds(400))
                 if let folderIdx = args.firstIndex(of: "-OpenFolder"), args.indices.contains(folderIdx + 1) {
@@ -3675,4 +3681,29 @@ private struct BoardReorderDropDelegate: DropDelegate {
 
 #Preview("iPad") {
     ContentView(store: CardStore())
+}
+
+/// Shown while an imported board's pictures are being copied onto the device.
+struct ImportProgressBanner: View {
+    let progress: BoardImportProgress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(progress.total > 0
+                 ? "Adding pictures… \(progress.done) of \(progress.total)"
+                 : "Reading board…")
+                .font(.system(.headline, design: .rounded).weight(.semibold))
+                .foregroundStyle(Theme.cream)
+            if progress.total > 0 {
+                ProgressView(value: Double(progress.done), total: Double(progress.total))
+                    .tint(Theme.cream)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 10)
+        .background(Theme.slate.opacity(0.92))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("importProgress")
+    }
 }

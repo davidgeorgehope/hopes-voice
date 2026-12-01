@@ -572,3 +572,98 @@ enum JSONValue: Equatable, Sendable, Codable {
         }
     }
 }
+
+
+/// One picture to copy into the on-device cache while importing a board.
+struct BoardImportImageJob: Sendable, Equatable {
+    let slug: String
+    let source: URL
+}
+
+/// What a board import needs from disk, found before anything on the device changes.
+struct BoardImportFilePlan: Sendable, Equatable {
+    var jobs: [BoardImportImageJob]
+    var missing: [String]
+}
+
+/// How far a running board import has got. `total` is the number of pictures to copy.
+struct BoardImportProgress: Equatable, Sendable {
+    var done: Int
+    var total: Int
+}
+
+/// Board-import file work, kept off the main thread. A family bundle can hold 600+
+/// pictures; copying them on the main thread kept the app busy past the iOS watchdog,
+/// which killed it partway through and left later folders without pictures (issue #114).
+enum BoardImportFiles {
+    /// Find every cell's picture next to the import file. `file` cells must have theirs;
+    /// `generate` cells use `generated/<cell id>.png` when it is there.
+    nonisolated static func plan(for document: BoardImportDocument, bundle: URL) -> BoardImportFilePlan {
+        let subdirectories = (try? FileManager.default.contentsOfDirectory(
+            at: bundle,
+            includingPropertiesForKeys: [.isDirectoryKey]
+        ))?.filter(\.hasDirectoryPath) ?? []
+        var plan = BoardImportFilePlan(jobs: [], missing: [])
+        var seen: Set<String> = []
+        for board in document.boards {
+            for cell in board.cells {
+                let source: URL?
+                switch cell.image?.source {
+                case "file":
+                    let path = cell.image?.path ?? ""
+                    source = resolveImportImage(path: path, bundle: bundle, subdirectories: subdirectories)
+                    if source == nil {
+                        plan.missing.append("Cell “\(cell.id)” is missing image file “\(path)”.")
+                    }
+                case "generate":
+                    source = resolveGeneratedImage(cellID: cell.id, bundle: bundle, subdirectories: subdirectories)
+                default:
+                    source = nil
+                }
+                // Pictures are cached by cell id (folder cells too), the same key the board draws with.
+                if let source, seen.insert(cell.id).inserted {
+                    plan.jobs.append(BoardImportImageJob(slug: cell.id, source: source))
+                }
+            }
+        }
+        return plan
+    }
+
+    nonisolated static func resolveImportImage(path: String, bundle: URL, subdirectories: [URL]) -> URL? {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let relative = trimmed.hasPrefix("./") ? String(trimmed.dropFirst(2)) : trimmed
+        let name = (relative as NSString).lastPathComponent
+        var candidates: [URL] = [
+            bundle.appendingPathComponent(relative),
+            bundle.appendingPathComponent(name),
+            bundle.appendingPathComponent("images").appendingPathComponent(name),
+        ]
+        for dir in subdirectories {
+            candidates.append(dir.appendingPathComponent(name))
+            candidates.append(dir.appendingPathComponent(relative))
+        }
+        // Also accept a sibling folder that only holds the photos (name withheld from git).
+        candidates.append(bundle.deletingLastPathComponent().appendingPathComponent(name))
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Private originals for `generate` cells, held next to the import file (never in git).
+    nonisolated static func resolveGeneratedImage(cellID: String, bundle: URL, subdirectories: [URL]) -> URL? {
+        let names = ["\(cellID).png", "\(cellID).jpg", "\(cellID).jpeg", "\(cellID).webp"]
+        let dirs = [
+            bundle.appendingPathComponent("generated"),
+            bundle.appendingPathComponent("images"),
+            bundle,
+        ] + subdirectories
+        for dir in dirs {
+            for name in names {
+                let url = dir.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: url.path) {
+                    return url
+                }
+            }
+        }
+        return nil
+    }
+}

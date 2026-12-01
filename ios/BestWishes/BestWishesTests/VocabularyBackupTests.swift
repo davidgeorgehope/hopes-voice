@@ -87,7 +87,7 @@ final class VocabularyBackupTests: XCTestCase {
         let (oldCache, oldDefaults) = try device()
         let oldStore = CardStore(cache: oldCache, player: SpeechPlayer())
         let raw = try Data(contentsOf: Self.sampleBoard)
-        oldStore.applyImportedDocument(try BoardImport.decode(raw), raw: raw, bundle: nil)
+        oldStore.applyImportedDocument(try BoardImport.decode(raw), raw: raw)
         XCTAssertTrue(oldStore.hasImportedBoard)
         let data = try oldStore.makeBackupData(defaults: oldDefaults)
 
@@ -109,7 +109,7 @@ final class VocabularyBackupTests: XCTestCase {
         let (cache, defaults) = try device()
         let store = CardStore(cache: cache, player: SpeechPlayer())
         let raw = try Data(contentsOf: Self.sampleBoard)
-        store.applyImportedDocument(try BoardImport.decode(raw), raw: raw, bundle: nil)
+        store.applyImportedDocument(try BoardImport.decode(raw), raw: raw)
         try store.restoreBackup(data, defaults: defaults)
 
         XCTAssertFalse(store.hasImportedBoard)

@@ -44,6 +44,8 @@ final class CardStore {
     var addingWord: String?
     var errorMessage: String?
     var banner: String?
+    /// Set while a board import is copying its pictures (nil otherwise).
+    var importProgress: BoardImportProgress?
     var lastSpokenSlug: String?
     /// Set by sync so it can tell when the board is in use. Not observed by views.
     @ObservationIgnored var onInteraction: (() -> Void)?
@@ -291,7 +293,7 @@ final class CardStore {
         VocabularyBackupIO.writeFiles(backup, cache: cache, defaults: defaults)
         let saved = backup.profiles[activeProfile.fileKey]
         if let raw = cache.loadImportedBoard(for: activeProfile), let document = try? BoardImport.decode(raw) {
-            applyImportedDocument(document, raw: raw, bundle: nil)
+            applyImportedDocument(document, raw: raw)
         } else if hadImport {
             clearImportedBoard()
         }

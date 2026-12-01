@@ -1,5 +1,7 @@
 import Foundation
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 import os
 
 /// Disk cache for PECS images, MP3s, and the last successful board snapshot.
@@ -57,12 +59,12 @@ final class AssetCache: Sendable {
         try? fileManager.createDirectory(at: resolved, withIntermediateDirectories: true)
     }
 
-    func directory(for slug: String) -> URL {
+    nonisolated func directory(for slug: String) -> URL {
         root.appendingPathComponent("assets", isDirectory: true)
             .appendingPathComponent(slug, isDirectory: true)
     }
 
-    func imageURL(for slug: String) -> URL {
+    nonisolated func imageURL(for slug: String) -> URL {
         directory(for: slug).appendingPathComponent("image.png")
     }
 
@@ -82,7 +84,7 @@ final class AssetCache: Sendable {
         UIImage(contentsOfFile: imageURL(for: slug).path)
     }
 
-    func localImageMarkerURL(for slug: String) -> URL {
+    nonisolated func localImageMarkerURL(for slug: String) -> URL {
         directory(for: slug).appendingPathComponent("image.local")
     }
 
@@ -888,13 +890,38 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
 
     /// Copy a private import image into the on-device cache. The source path is never uploaded.
     @discardableResult
-    func importLocalImage(from source: URL, for slug: String) -> Bool {
-        guard let image = UIImage(contentsOfFile: source.path) ?? loadHeic(source) else { return false }
-        return saveLocalImage(image, for: slug)
+    /// Copy a picture from an import bundle into the cache and mark it on-device only.
+    /// Safe off the main thread, and meant to run there (see `CardStore.importBoard`).
+    /// A PNG is copied byte for byte; JPEG, HEIC, and WebP are decoded and stored as PNG.
+    /// Does not notify sync; call `noteImportedImages()` once the batch is done.
+    nonisolated func importLocalImageFile(from source: URL, for slug: String) -> Bool {
+        guard let reader = CGImageSourceCreateWithURL(source as CFURL, nil),
+              CGImageSourceGetCount(reader) > 0,
+              CGImageSourceGetStatus(reader) == .statusComplete else { return false }
+        let data: Data
+        if (CGImageSourceGetType(reader) as String?) == UTType.png.identifier,
+           let bytes = try? Data(contentsOf: source) {
+            data = bytes
+        } else if let image = UIImage(contentsOfFile: source.path), let png = image.pngData() {
+            data = png
+        } else {
+            return false
+        }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: directory(for: slug), withIntermediateDirectories: true)
+        do {
+            try data.write(to: imageURL(for: slug), options: .atomic)
+            try Data("local".utf8).write(to: localImageMarkerURL(for: slug), options: .atomic)
+            return true
+        } catch {
+            print("BestWishes: failed to import image for \(slug): \(error)")
+            return false
+        }
     }
 
-    private func loadHeic(_ url: URL) -> UIImage? {
-        UIImage(contentsOfFile: url.path)
+    /// Tell sync that imported pictures were written (one push for the whole import).
+    func noteImportedImages() {
+        noteChange(nil)
     }
 }
 

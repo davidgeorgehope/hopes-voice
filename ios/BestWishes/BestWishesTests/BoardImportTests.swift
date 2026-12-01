@@ -162,12 +162,12 @@ final class BoardImportTests: XCTestCase {
     }
 
     @MainActor
-    func testImportingTheSamplePlacesCellsAndAppliesSettings() throws {
+    func testImportingTheSamplePlacesCellsAndAppliesSettings() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer())
 
-        try store.importBoard(from: sampleURL())
+        try await store.importBoard(from: sampleURL())
 
         XCTAssertTrue(store.hasImportedBoard)
         XCTAssertEqual(store.settings.viewportRows, 4)
@@ -192,7 +192,7 @@ final class BoardImportTests: XCTestCase {
     }
 
     @MainActor
-    func testInvalidImportLeavesTheBoardUnchanged() throws {
+    func testInvalidImportLeavesTheBoardUnchanged() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-bad-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer())
@@ -209,7 +209,10 @@ final class BoardImportTests: XCTestCase {
         let bad = root.appendingPathComponent("bad.board.json")
         try JSONSerialization.data(withJSONObject: object).write(to: bad)
 
-        XCTAssertThrowsError(try store.importBoard(from: bad))
+        do {
+            try await store.importBoard(from: bad)
+            XCTFail("an invalid board must not import")
+        } catch {}
         XCTAssertFalse(store.hasImportedBoard)
         XCTAssertEqual(store.currentWordSlugs, ["want"])
         XCTAssertEqual(store.settings.colorMode, ProfileSettings.default.colorMode)
@@ -247,11 +250,11 @@ final class BoardImportTests: XCTestCase {
     }
 
     @MainActor
-    func testImportedFolderAndWordStylesUseTheCellId() throws {
+    func testImportedFolderAndWordStylesUseTheCellId() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-style-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer())
-        try store.importBoard(from: sampleURL())
+        try await store.importBoard(from: sampleURL())
 
         let help = store.slots(rows: 6, columns: 6, editing: false)
             .compactMap(\.item)
@@ -267,7 +270,7 @@ final class BoardImportTests: XCTestCase {
     }
 
     @MainActor
-    func testGenerateCellPicksUpALocalOriginalNextToTheFile() throws {
+    func testGenerateCellPicksUpALocalOriginalNextToTheFile() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-pic-\(UUID().uuidString)", isDirectory: true)
         let bundle = root.appendingPathComponent("bundle", isDirectory: true)
         let generated = bundle.appendingPathComponent("generated", isDirectory: true)
@@ -284,7 +287,7 @@ final class BoardImportTests: XCTestCase {
         try image.pngData()!.write(to: png)
 
         let store = CardStore(cache: AssetCache(root: root.appendingPathComponent("cache")), player: SpeechPlayer())
-        try store.importBoard(from: dest)
+        try await store.importBoard(from: dest)
         XCTAssertTrue(store.cache.hasImage("help"), "the local original should be cached under the cell id")
         XCTAssertNotNil(
             store.thumbnails.loadSynchronously(store.cache.imageURL(for: "help")),
@@ -293,11 +296,11 @@ final class BoardImportTests: XCTestCase {
     }
 
     @MainActor
-    func testOpenFolderResolvesAnImportTarget() throws {
+    func testOpenFolderResolvesAnImportTarget() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-open-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer())
-        try store.importBoard(from: sampleURL())
+        try await store.importBoard(from: sampleURL())
 
         store.openFolder(id: "want")
         XCTAssertEqual(store.folderPath, ["food"])
@@ -313,7 +316,7 @@ final class BoardImportTests: XCTestCase {
     /// Removing an import must bring back the default (server) board at once, not leave the
     /// imported buttons on screen until the server board changes.
     @MainActor
-    func testRemovingAnImportPutsTheServerBoardBack() throws {
+    func testRemovingAnImportPutsTheServerBoardBack() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-clear-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let cache = AssetCache(root: root)
@@ -325,7 +328,7 @@ final class BoardImportTests: XCTestCase {
         store.applyBoard(BoardResponse(items: [ball], folderId: "toys", count: 1))
         XCTAssertEqual(Set(store.currentItemIDs), ["car", "folder:toys"])
 
-        try store.importBoard(from: sampleURL())
+        try await store.importBoard(from: sampleURL())
         XCTAssertTrue(store.hasImportedBoard)
         XCTAssertFalse(store.cards.contains { $0.slug == "car" })
 
@@ -339,13 +342,13 @@ final class BoardImportTests: XCTestCase {
     }
 
     @MainActor
-    func testImportedWordTapSpeaksWithDeviceVoiceWhenThereIsNoCachedAudio() throws {
+    func testImportedWordTapSpeaksWithDeviceVoiceWhenThereIsNoCachedAudio() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-speak-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let player = SpeechPlayer()
         let store = CardStore(cache: AssetCache(root: root), player: player)
-        try store.importBoard(from: sampleURL())
+        try await store.importBoard(from: sampleURL())
 
         XCTAssertTrue(store.messageBar.speakOnTap)
         let help = store.cards.first { $0.slug == "help" }
@@ -360,13 +363,13 @@ final class BoardImportTests: XCTestCase {
     }
 
     @MainActor
-    func testImportedSpeakBarSpeaksTheSentence() throws {
+    func testImportedSpeakBarSpeaksTheSentence() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-import-bar-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let player = SpeechPlayer()
         let store = CardStore(cache: AssetCache(root: root), player: player)
-        try store.importBoard(from: sampleURL())
+        try await store.importBoard(from: sampleURL())
 
         XCTAssertTrue(store.messageBar.speakOnBarTap)
         let help = store.cards.first { $0.slug == "help" }!
@@ -375,6 +378,191 @@ final class BoardImportTests: XCTestCase {
         XCTAssertEqual(player.lastSpeakSequence, ["help"])
         XCTAssertEqual(player.lastSpeechRoute, .deviceUtterance)
     }
+
+    // MARK: - Large multi-folder bundles (issue #114)
+
+    /// A synthetic family-sized bundle: a home board of folder buttons, each opening its own
+    /// board, with a picture for every cell in `generated/<cell id>.png`. Cell ids carry
+    /// colons, like transcribed boards do. One subfolder cell uses a JPEG.
+    private func makeLargeBundle(folders: Int, perFolder: Int, side: CGFloat) throws -> (file: URL, cellIDs: [String: [String]]) {
+        let bundle = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bw-large-\(UUID().uuidString)", isDirectory: true)
+        let generated = bundle.appendingPathComponent("generated", isDirectory: true)
+        try FileManager.default.createDirectory(at: generated, withIntermediateDirectories: true)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side))
+        func picture(_ id: String, hue: CGFloat, jpeg: Bool = false) throws {
+            let image = renderer.image { ctx in
+                UIColor.white.setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
+                UIColor(hue: hue, saturation: 0.8, brightness: 0.9, alpha: 1).setFill()
+                ctx.cgContext.fillEllipse(in: CGRect(x: side * 0.1, y: side * 0.1, width: side * 0.8, height: side * 0.8))
+            }
+            if jpeg {
+                try image.jpegData(compressionQuality: 0.8)!.write(to: generated.appendingPathComponent("\(id).jpg"))
+            } else {
+                try image.pngData()!.write(to: generated.appendingPathComponent("\(id).png"))
+            }
+        }
+        let cols = 6
+        var homeCells: [[String: Any]] = []
+        var boards: [[String: Any]] = []
+        var ids: [String: [String]] = [:]
+        for f in 0..<folders {
+            let boardID = "topic-\(f + 1)"
+            let homeID = "home:\(f / cols):\(f % cols)"
+            homeCells.append([
+                "id": homeID, "row": f / cols, "col": f % cols, "type": "folder",
+                "label": "Topic \(f + 1)", "target": boardID,
+                "image": ["source": "generate", "prompt": "topic"],
+            ])
+            try picture(homeID, hue: CGFloat(f) / CGFloat(folders))
+            ids["home", default: []].append(homeID)
+            var cells: [[String: Any]] = []
+            for c in 0..<perFolder {
+                let id = "\(boardID):\(c / cols):\(c % cols)"
+                cells.append([
+                    "id": id, "row": c / cols, "col": c % cols, "type": "word",
+                    "label": "word \(f + 1)-\(c + 1)",
+                    "image": ["source": "generate", "prompt": "word"],
+                ])
+                try picture(id, hue: CGFloat(c) / CGFloat(perFolder), jpeg: f == folders - 1 && c == 0)
+                ids[boardID, default: []].append(id)
+            }
+            boards.append(["id": boardID, "title": "Topic \(f + 1)", "rows": (perFolder + cols - 1) / cols, "cols": cols, "cells": cells])
+        }
+        boards.insert(["id": "home", "title": "Home", "rows": (folders + cols - 1) / cols, "cols": cols, "cells": homeCells], at: 0)
+        let document: [String: Any] = [
+            "format": "bestwishes.board/v1",
+            "source": "synthetic-large-test",
+            "profile": [
+                "displayName": "Child 1", "homeBoard": "home", "grid": ["rows": 4, "cols": cols],
+                "voice": ["engine": "system", "voiceId": "com.apple.voice.compact.en-US.Samantha", "rate": 1.0, "pitch": 1.0],
+                "messageBar": ["enabled": true, "speakOnTap": true, "speakOnBarTap": true, "clearAfterSpeak": false],
+                "folderBehavior": ["returnHomeAfterSelection": false],
+                "colorScheme": "custom", "colors": [String: String](), "coreRow": [String](),
+            ],
+            "boards": boards,
+        ]
+        let file = bundle.appendingPathComponent("large.bestwishes.json")
+        try JSONSerialization.data(withJSONObject: document).write(to: file)
+        return (file, ids)
+    }
+
+    @MainActor
+    func testLargeMultiFolderImportCachesEverySubfolderPictureAndKeepsThemAfterRelaunch() async throws {
+        let (file, ids) = try makeLargeBundle(folders: 39, perFolder: 16, side: 32)
+        let cacheRoot = FileManager.default.temporaryDirectory.appendingPathComponent("bw-large-cache-\(UUID().uuidString)")
+        let store = CardStore(cache: AssetCache(root: cacheRoot), player: SpeechPlayer())
+
+        try await store.importBoard(from: file)
+
+        XCTAssertNil(store.importProgress, "progress clears when the import finishes")
+        let all = ids.values.flatMap { $0 }
+        XCTAssertEqual(all.count, 39 + 39 * 16)
+        let missing = all.filter { !store.cache.hasImage($0) || !store.cache.isLocalImage($0) }
+        XCTAssertEqual(missing, [], "every cell with a generated picture (home and subfolders) is cached")
+
+        // A fresh store on the same disk (the app relaunched, offline): subfolder pictures still draw.
+        let relaunched = CardStore(cache: AssetCache(root: cacheRoot), player: SpeechPlayer())
+        relaunched.loadImportedBoardIfPresent()
+        XCTAssertTrue(relaunched.hasImportedBoard)
+        for board in ["topic-1", "topic-20", "topic-39"] {
+            relaunched.folderPath = [board]
+            let words = relaunched.slots(rows: 3, columns: 6, editing: false).compactMap(\.item)
+            XCTAssertEqual(words.count, 16, board)
+            for item in words {
+                XCTAssertNotNil(
+                    relaunched.thumbnails.loadSynchronously(relaunched.cache.imageURL(for: item.id)),
+                    "\(board): \(item.id) should show its picture"
+                )
+            }
+        }
+    }
+
+    @MainActor
+    func testLargeImportLetsTheMainThreadRunWhilePicturesCopy() async throws {
+        let (file, ids) = try makeLargeBundle(folders: 12, perFolder: 16, side: 256)
+        let total = ids.values.reduce(0) { $0 + $1.count }
+        let store = CardStore(
+            cache: AssetCache(root: FileManager.default.temporaryDirectory.appendingPathComponent("bw-large-main-\(UUID().uuidString)")),
+            player: SpeechPlayer()
+        )
+        let importing = Task { @MainActor in try await store.importBoard(from: file) }
+        var seen: Set<Int> = []
+        let deadline = Date().addingTimeInterval(120)
+        // Spin on the main actor: each turn only runs if the import is not holding it.
+        while (store.importProgress != nil || seen.isEmpty), Date() < deadline {
+            if let progress = store.importProgress {
+                XCTAssertTrue(progress.total == 0 || progress.total == total)
+                seen.insert(progress.done)
+            }
+            await Task.yield()
+        }
+        try await importing.value
+        XCTAssertTrue(store.hasImportedBoard)
+        XCTAssertTrue(seen.contains { $0 > 0 && $0 < total }, "the main thread saw the import partway, so it was free to draw progress (saw \(seen.count) steps)")
+    }
+
+    @MainActor
+    func testImportStoppedBeforeItFinishesLeavesThePreviousBoard() async throws {
+        let (file, _) = try makeLargeBundle(folders: 4, perFolder: 6, side: 16)
+        let store = CardStore(
+            cache: AssetCache(root: FileManager.default.temporaryDirectory.appendingPathComponent("bw-large-stop-\(UUID().uuidString)")),
+            player: SpeechPlayer()
+        )
+        let want = Card(word: "want", slug: "want", imageURL: "", audioURL: "")
+        store.seedLocalBoard(cards: [want], folders: [])
+        let importing = Task { @MainActor in try await store.importBoard(from: file) }
+        // While pictures are still copying, the board on screen (and on disk) is the old one.
+        let deadline = Date().addingTimeInterval(60)
+        var checked = false
+        while !store.hasImportedBoard, Date() < deadline {
+            if let progress = store.importProgress, progress.done > 0, progress.done < progress.total {
+                XCTAssertFalse(store.hasImportedBoard)
+                XCTAssertNil(store.cache.loadImportedBoard(for: store.activeProfile), "the board file is written last")
+                XCTAssertEqual(store.currentWordSlugs, ["want"])
+                checked = true
+            }
+            await Task.yield()
+        }
+        XCTAssertTrue(checked, "the import should be observable partway through")
+        try await importing.value
+        XCTAssertTrue(store.hasImportedBoard)
+    }
+
+    @MainActor
+    func testSecondImportWhileOneIsRunningIsRefused() async throws {
+        let (file, _) = try makeLargeBundle(folders: 6, perFolder: 16, side: 64)
+        let store = CardStore(
+            cache: AssetCache(root: FileManager.default.temporaryDirectory.appendingPathComponent("bw-large-twice-\(UUID().uuidString)")),
+            player: SpeechPlayer()
+        )
+        let first = Task { @MainActor in try await store.importBoard(from: file) }
+        let deadline = Date().addingTimeInterval(30)
+        while store.importProgress == nil, Date() < deadline { await Task.yield() }
+        do {
+            try await store.importBoard(from: file)
+            XCTFail("a second import must wait for the first")
+        } catch {}
+        try await first.value
+        XCTAssertTrue(store.hasImportedBoard)
+    }
+
+    func testFilePlanFindsSubfolderPicturesWithColonIdsAndListsMissingFiles() throws {
+        let (file, ids) = try makeLargeBundle(folders: 3, perFolder: 4, side: 8)
+        let document = try BoardImport.decode(Data(contentsOf: file))
+        let bundle = file.deletingLastPathComponent()
+        let plan = BoardImportFiles.plan(for: document, bundle: bundle)
+        XCTAssertEqual(plan.missing, [])
+        XCTAssertEqual(Set(plan.jobs.map(\.slug)), Set(ids.values.flatMap { $0 }))
+        XCTAssertEqual(plan.jobs.first { $0.slug == "topic-3:0:0" }?.source.pathExtension, "jpg")
+
+        var broken = document
+        broken.boards[1].cells[0].image = BoardImportImage(source: "file", prompt: nil, path: "images/nowhere.heic")
+        let brokenPlan = BoardImportFiles.plan(for: broken, bundle: bundle)
+        XCTAssertEqual(brokenPlan.missing.count, 1)
+    }
+
 }
 
 /// Tap-flow behavior of imported boards: what a tap adds to the message bar and which board
@@ -494,7 +682,7 @@ final class ImportedFlowTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         roots.append(root)
         let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer())
-        store.applyImportedDocument(document, raw: data, bundle: nil)
+        store.applyImportedDocument(document, raw: data)
         return store
     }
 

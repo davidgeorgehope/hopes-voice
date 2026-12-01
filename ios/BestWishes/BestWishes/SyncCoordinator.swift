@@ -229,7 +229,7 @@ final class SyncCoordinator {
         }
         cache.withoutChangeNotifications {
             if let raw = plan.board, let document = try? BoardImport.decode(raw), BoardImport.validate(document).isValid {
-                store.applyImportedDocument(document, raw: raw, bundle: nil)
+                store.applyImportedDocument(document, raw: raw)
             }
             SyncPlanner.writeOverlays(plan.final.overlays, cache: cache, profile: profile)
             SyncPlanner.writeHistory(plan.final.history, cache: cache, profile: profile)
