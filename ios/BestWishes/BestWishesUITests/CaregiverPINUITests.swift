@@ -11,9 +11,11 @@ final class CaregiverPINUITests: XCTestCase {
         let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
+        // Slow hosted simulators can still be launching when the first query runs (#134).
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "Hope's Voice should be running")
 
         let keyboardSwitch = app.descendants(matching: .any)["settingsKidKeyboard"]
-        XCTAssertTrue(keyboardSwitch.waitForExistence(timeout: 20), "the Kid mode section should be near the top of Settings")
+        XCTAssertTrue(keyboardSwitch.waitForExistence(timeout: 30), "the Kid mode section should be near the top of Settings")
         let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         for ident in [
             "settingsKidKeyboard",
@@ -35,21 +37,30 @@ final class CaregiverPINUITests: XCTestCase {
                 "\(ident) should be one of the five big switches"
             )
         }
-        // Help at the top of Settings can leave Add a PIN just below the fold.
-        var addPIN = app.buttons["settingsAddPIN"]
-        if !addPIN.exists || !addPIN.isHittable {
-            for _ in 0..<10 {
-                form.swipeUp()
-                addPIN = app.buttons["settingsAddPIN"]
-                if addPIN.exists, addPIN.isHittable { break }
-            }
-        }
-        XCTAssertTrue(addPIN.waitForExistence(timeout: 5), "Add a PIN should be offered when none is set")
+        // Help at the top of Settings can leave Add a PIN below the fold, and a list only
+        // builds rows near the screen. Resolve it like the switches (any element type), then
+        // scroll down and, if a swipe overshot, back up, until it is on screen (#134).
+        let addPIN = app.descendants(matching: .any)["settingsAddPIN"].firstMatch
+        let found = scrollUntilHittable(addPIN, in: form)
+        XCTAssertTrue(found, "Add a PIN should be offered when none is set")
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "caregiver-kid-mode-settings"
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    /// Swipe the form up (then down, in case a swipe went past it) until `element` exists and is
+    /// hittable. Waits briefly after each swipe so the list can build the newly visible rows.
+    private func scrollUntilHittable(_ element: XCUIElement, in form: XCUIElement) -> Bool {
+        if element.waitForExistence(timeout: 3), element.isHittable { return true }
+        for direction in [true, false] {
+            for _ in 0..<12 {
+                if direction { form.swipeUp() } else { form.swipeDown() }
+                if element.waitForExistence(timeout: 1.5), element.isHittable { return true }
+            }
+        }
+        return element.waitForExistence(timeout: 5) && element.isHittable
     }
 
     func testCaregiverIndicatorIsVisible() {

@@ -9,8 +9,23 @@ final class FixtureURLProtocol: URLProtocol {
         let body: Data
     }
 
-    nonisolated(unsafe) static var recorded: [Recorded] = []
-    nonisolated(unsafe) static var handler: ((URLRequest) throws -> (Int, Data))?
+    // URLSession calls `startLoading` on its own thread, while tests reset and read these on
+    // the main thread, sometimes with a request from `refresh()` still in flight. Unguarded,
+    // that concurrent array append/replace corrupted memory and crashed the test process
+    // with SIGABRT (#134). Every access goes through one lock.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var storedRecorded: [Recorded] = []
+    nonisolated(unsafe) private static var storedHandler: ((URLRequest) throws -> (Int, Data))?
+
+    static var recorded: [Recorded] {
+        get { lock.withLock { storedRecorded } }
+        set { lock.withLock { storedRecorded = newValue } }
+    }
+
+    static var handler: ((URLRequest) throws -> (Int, Data))? {
+        get { lock.withLock { storedHandler } }
+        set { lock.withLock { storedHandler = newValue } }
+    }
 
     static var requests: [URLRequest] { recorded.map(\.request) }
 
@@ -19,9 +34,12 @@ final class FixtureURLProtocol: URLProtocol {
 
     override func startLoading() {
         let body = Self.bodyData(from: request)
-        Self.recorded.append(Recorded(request: request, body: body))
+        let handler = Self.lock.withLock {
+            Self.storedRecorded.append(Recorded(request: request, body: body))
+            return Self.storedHandler
+        }
         do {
-            guard let handler = Self.handler else {
+            guard let handler else {
                 throw URLError(.notConnectedToInternet)
             }
             let (status, data) = try handler(request)
@@ -42,8 +60,10 @@ final class FixtureURLProtocol: URLProtocol {
     override func stopLoading() {}
 
     static func reset() {
-        recorded = []
-        handler = nil
+        lock.withLock {
+            storedRecorded = []
+            storedHandler = nil
+        }
     }
 
     static func bodyData(from request: URLRequest) -> Data {
