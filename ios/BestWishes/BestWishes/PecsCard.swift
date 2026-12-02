@@ -62,9 +62,12 @@ struct PecsCardLabel: View {
     var size: CGFloat
     var compact: Bool
     var design: Font.Design = .rounded
+    /// True when the caller gives the label an exact frame: the text then scales down to fit
+    /// that frame instead of growing taller than it and being cropped.
+    var fitsFrame: Bool = false
 
     var body: some View {
-        Text(PecsCardLabelLayout.wrappableText(text))
+        let titleText = Text(PecsCardLabelLayout.wrappableText(text))
             .font(.system(size: size, weight: .heavy, design: design))
             .foregroundStyle(Theme.ink)
             .lineLimit(PecsCardLabelLayout.lineLimit)
@@ -73,6 +76,10 @@ struct PecsCardLabel: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 5)
             .padding(.vertical, compact ? 3 : 5)
-            .fixedSize(horizontal: false, vertical: true)
+        if fitsFrame {
+            titleText
+        } else {
+            titleText.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

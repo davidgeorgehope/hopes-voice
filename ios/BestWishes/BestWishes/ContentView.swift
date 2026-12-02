@@ -3456,6 +3456,12 @@ struct FolderTabShape: Shape {
         20 + max(4, (lineWidth / 2).rounded(.up))
     }
 
+    /// Top inset for a folder cell of `size`: the real tab for that size plus the stroke,
+    /// so a short phone cell does not reserve the tallest tab it will never draw.
+    static func contentTopInset(lineWidth: CGFloat, in size: CGSize) -> CGFloat {
+        tabHeight(in: size) + max(4, (lineWidth / 2).rounded(.up))
+    }
+
     func path(in rect: CGRect) -> Path {
         let tabHeight = Self.tabHeight(in: rect.size)
         let tabWidth = min(rect.width * 0.42, 96)
@@ -3497,6 +3503,50 @@ struct FolderTabShape: Shape {
     }
 }
 
+/// Where a folder cell puts its tab inset, title band, and picture well. The title band
+/// and the picture well never overlap, whichever side of the picture the word is on.
+struct FolderCellLayout: Equatable {
+    /// Distance from the top of the cell to the folder body's top edge, stroke included.
+    let topInset: CGFloat
+    let labelFrame: CGRect
+    let pictureFrame: CGRect
+
+    /// Height a two-line title needs at `titleSize`, including the label's own padding.
+    static func twoLineLabelHeight(titleSize: CGFloat, compact: Bool) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: titleSize, weight: .heavy)
+        return (font.lineHeight * CGFloat(PecsCardLabelLayout.lineLimit)).rounded(.up)
+            + (compact ? 6 : 10)
+    }
+
+    static func make(
+        size: CGSize,
+        titleSize: CGFloat,
+        compact: Bool,
+        lineWidth: CGFloat,
+        showsPicture: Bool,
+        showsWord: Bool,
+        wordAbovePicture: Bool
+    ) -> FolderCellLayout {
+        let inset = FolderTabShape.contentTopInset(lineWidth: lineWidth, in: size)
+        // The title band always holds two lines, so one-line and two-line folders in a row
+        // share one picture size. Cap it so a tiny cell keeps most of its picture.
+        let band = showsWord
+            ? min(twoLineLabelHeight(titleSize: titleSize, compact: compact), size.height * 0.36)
+            : 0
+        let bodyHeight = max(size.height - inset, 0)
+        let labelY = wordAbovePicture ? inset : max(size.height - band, inset)
+        let label = showsWord
+            ? CGRect(x: 0, y: labelY, width: size.width, height: min(band, bodyHeight))
+            : .zero
+        let pictureHeight = showsPicture ? max(bodyHeight - band, 0) : 0
+        let pictureY = wordAbovePicture ? inset + band : inset
+        let picture = showsPicture
+            ? CGRect(x: 0, y: pictureY, width: size.width, height: pictureHeight)
+            : .zero
+        return FolderCellLayout(topInset: inset, labelFrame: label, pictureFrame: picture)
+    }
+}
+
 struct FolderCell: View {
     let folder: BoardFolder
     var label: String? = nil
@@ -3520,43 +3570,33 @@ struct FolderCell: View {
 
     var body: some View {
         // Lay the tab inset, picture well, and label out in the cell's real size so
-        // the picture cannot shrink to a ~20 pt tile when the title wraps (issue #133).
+        // the picture cannot shrink to a ~20 pt tile when the title wraps (issue #133),
+        // and so the title never draws over the picture (issue #135).
         GeometryReader { geo in
-            let tab = FolderTabShape.contentTopInset(lineWidth: lineWidth)
-            let labelBudget: CGFloat = {
-                guard showsWord else { return 0 }
-                let line = chrome.cellTitleSize * display.textSize.scale
-                let pad: CGFloat = chrome.isCompact ? 8 : 12
-                // Cap the title so a wrap can never steal the picture well.
-                return min((line * 2.2) + pad, geo.size.height * 0.28)
-            }()
-            let pictureHeight = showsPicture
-                ? max(geo.size.height - tab - labelBudget, 0)
-                : 0
-            // Picture and label are not in the same VStack: a fixedSize two-line
-            // title must not compress the well (issue #133).
-            ZStack(alignment: .top) {
+            let layout = FolderCellLayout.make(
+                size: geo.size,
+                titleSize: chrome.cellTitleSize * display.textSize.scale,
+                compact: chrome.isCompact,
+                lineWidth: lineWidth,
+                showsPicture: showsPicture,
+                showsWord: showsWord,
+                wordAbovePicture: display.wordAbovePicture
+            )
+            // Picture and label are positioned independently from the same layout:
+            // a two-line title must neither compress the well nor sit on top of it.
+            ZStack(alignment: .topLeading) {
                 if showsPicture {
                     folderPicture
-                        .frame(width: geo.size.width, height: pictureHeight)
-                        .padding(.top, tab)
+                        .frame(width: layout.pictureFrame.width, height: layout.pictureFrame.height)
+                        .offset(x: layout.pictureFrame.minX, y: layout.pictureFrame.minY)
                 }
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: tab)
-                    if display.wordAbovePicture, showsWord {
-                        folderLabel
-                            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: labelBudget)
-                            .clipped()
-                    }
-                    Spacer(minLength: 0)
-                    if !display.wordAbovePicture, showsWord {
-                        folderLabel
-                            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: labelBudget)
-                            .clipped()
-                    }
+                if showsWord {
+                    folderLabel
+                        .frame(width: layout.labelFrame.width, height: layout.labelFrame.height)
+                        .offset(x: layout.labelFrame.minX, y: layout.labelFrame.minY)
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .background(paper)
             .clipShape(FolderTabShape())
             .overlay(
@@ -3583,7 +3623,9 @@ struct FolderCell: View {
     }
 
     private var folderLabel: some View {
-        PecsCardLabel(text: shown, size: chrome.cellTitleSize * display.textSize.scale, compact: chrome.isCompact, design: display.font.design)
+        // `fitsFrame`: the label scales to the band it is given, so a two-line title is
+        // never cropped (issue #135).
+        PecsCardLabel(text: shown, size: chrome.cellTitleSize * display.textSize.scale, compact: chrome.isCompact, design: display.font.design, fitsFrame: true)
     }
 
     private var folderFallbackIcon: some View {
