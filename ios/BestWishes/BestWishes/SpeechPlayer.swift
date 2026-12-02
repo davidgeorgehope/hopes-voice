@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import OSLog
+import UIKit
 
 /// Plays the server MP3. AVSpeech is a last-resort fallback only.
 final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
@@ -354,8 +355,29 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         }
     }
 
+    /// IPA for the English pronoun I. A bare capital "I" is otherwise spoken as “capital I”.
+    static let pronounIIPA = "ˈaɪ"
+
+    /// Pronunciation for a lone pronoun I, or nil when the text is a longer phrase.
+    static func pronounISpeech(for text: String) -> NSAttributedString? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed == "I" else { return nil }
+        let spoken = NSMutableAttributedString(string: "I")
+        spoken.addAttribute(
+            .accessibilitySpeechIPANotation,
+            value: pronounIIPA,
+            range: NSRange(location: 0, length: 1)
+        )
+        return spoken
+    }
+
     static func makeUtterance(_ word: String, settings: BoardImportVoice, volume: Float = 1) -> AVSpeechUtterance {
-        let utterance = AVSpeechUtterance(string: word)
+        let utterance: AVSpeechUtterance
+        if let spoken = pronounISpeech(for: word) {
+            utterance = AVSpeechUtterance(attributedString: spoken)
+        } else {
+            utterance = AVSpeechUtterance(string: word)
+        }
         // An unknown or retired identifier (including after an iOS voice-list change)
         // must not leave the utterance silent: fall back to a language voice, then the default.
         utterance.voice = AVSpeechSynthesisVoice(identifier: settings.voiceId)

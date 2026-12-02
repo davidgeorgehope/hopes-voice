@@ -22,22 +22,40 @@ extension CardStore {
     }
 
     func style(for item: BoardItem) -> CellStyle {
+        let base: CellStyle
         if let saved = styleOverlays[item.id] ?? styleOverlays[editorSlug(item.id)] {
-            return saved
+            base = saved
+        } else if case .word(let card) = item, let fill = wordClassFill(for: card) {
+            base = styleFromWordClassFill(fill)
+        } else {
+            base = .default
         }
-        if case .word(let card) = item, let fill = wordClassFill(for: card) {
-            return styleFromWordClassFill(fill)
-        }
-        return .default
+        return Self.withTextOnlyNumerals(base, label: displayLabel(for: item))
     }
 
     func style(forCard slug: String) -> CellStyle {
-        if let saved = styleOverlays[slug] { return saved }
-        if let card = cards.first(where: { $0.slug == slug }) ?? coreCards.first(where: { $0.slug == slug }),
-           let fill = wordClassFill(for: card) {
-            return styleFromWordClassFill(fill)
+        let base: CellStyle
+        if let saved = styleOverlays[slug] {
+            base = saved
+        } else if let card = cards.first(where: { $0.slug == slug }) ?? coreCards.first(where: { $0.slug == slug }),
+                  let fill = wordClassFill(for: card) {
+            base = styleFromWordClassFill(fill)
+        } else {
+            base = .default
         }
-        return .default
+        let label = labelOverlays[slug]
+            ?? cards.first(where: { $0.slug == slug })?.word
+            ?? coreCards.first(where: { $0.slug == slug })?.word
+            ?? slug
+        return Self.withTextOnlyNumerals(base, label: label)
+    }
+
+    /// Numerals are large text, never a generated picture, even if a style overlay still has one.
+    static func withTextOnlyNumerals(_ style: CellStyle, label: String) -> CellStyle {
+        guard NumberButtons.isNumeral(label) else { return style }
+        var style = style
+        style.contentMode = .wordOnly
+        return style
     }
 
     /// Word-class color is a border on the thin-bar dark canvas, or a fill on the cream canvas.

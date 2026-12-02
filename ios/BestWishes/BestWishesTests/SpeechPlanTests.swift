@@ -72,4 +72,41 @@ final class SpeechPlanTests: XCTestCase {
         XCTAssertNil(api.absoluteURL(for: "   "))
         XCTAssertNotNil(api.absoluteURL(for: "/v1/cards/help/audio"))
     }
+
+    /// A lone capital "I" is the pronoun, not a letter to be spelled. Device voices
+    /// announce a bare "I" as “capital I” unless the utterance carries pronunciation.
+    func testLoneCapitalIUsesPronounPronunciationNotLetterName() {
+        let utterance = SpeechPlayer.makeUtterance("I", settings: .default)
+        XCTAssertEqual(utterance.speechString, "I")
+        let ipa = utterance.attributedSpeechString.attribute(
+            .accessibilitySpeechIPANotation,
+            at: 0,
+            effectiveRange: nil
+        ) as? String
+        XCTAssertEqual(
+            ipa,
+            "ˈaɪ",
+            "A lone I must carry IPA so the voice says the pronoun, not “capital I”"
+        )
+
+        let padded = SpeechPlayer.makeUtterance("  I  ", settings: .default)
+        let paddedIPA = padded.attributedSpeechString.attribute(
+            .accessibilitySpeechIPANotation,
+            at: 0,
+            effectiveRange: nil
+        ) as? String
+        XCTAssertEqual(paddedIPA, "ˈaɪ")
+        XCTAssertEqual(padded.speechString, "I")
+    }
+
+    func testSentenceContainingIIsLeftAsWritten() {
+        let utterance = SpeechPlayer.makeUtterance("I want pizza", settings: .default)
+        XCTAssertEqual(utterance.speechString, "I want pizza")
+        let ipa = utterance.attributedSpeechString.attribute(
+            .accessibilitySpeechIPANotation,
+            at: 0,
+            effectiveRange: nil
+        )
+        XCTAssertNil(ipa, "A full sentence already reads I as the pronoun")
+    }
 }

@@ -126,6 +126,99 @@ struct BoardImportImage: Equatable, Sendable, Codable {
     var path: String?
 }
 
+/// Whole-number button labels, such as "1" or "20". These read better as large
+/// numerals than as generated pictures.
+enum NumberButtons {
+    static let defaultRange = 1...20
+
+    static func isNumeral(_ label: String) -> Bool {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value = Int(trimmed), value >= 0 else { return false }
+        return String(value) == trimmed
+    }
+
+    static func numeralValue(_ label: String) -> Int? {
+        guard isNumeral(label) else { return nil }
+        return Int(label.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
+/// A Numbers folder should show 1–20 in reading order, with no gaps and no pictures.
+enum NumberBoard {
+    static func isNumberBoard(_ board: BoardImportBoard) -> Bool {
+        board.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare("Numbers") == .orderedSame
+    }
+
+    static func repaired(_ document: BoardImportDocument) -> BoardImportDocument {
+        var document = document
+        document.boards = document.boards.map(repaired)
+        return document
+    }
+
+    static func repaired(_ board: BoardImportBoard) -> BoardImportBoard {
+        guard isNumberBoard(board) else { return board }
+        let cols = max(board.cols ?? 6, 1)
+        var existing: [Int: BoardImportCell] = [:]
+        var extras: [BoardImportCell] = []
+        for cell in board.cells {
+            if let number = NumberButtons.numeralValue(cell.label) {
+                existing[number] = cell
+            } else if cell.label.caseInsensitiveCompare("Go back") != .orderedSame {
+                extras.append(cell)
+            }
+        }
+        let upper = max(NumberButtons.defaultRange.upperBound, existing.keys.max() ?? 0)
+        var cells: [BoardImportCell] = []
+        var index = 0
+        for number in NumberButtons.defaultRange.lowerBound...upper {
+            let row = index / cols
+            let col = index % cols
+            if var cell = existing[number] {
+                cell.row = row
+                cell.col = col
+                cell.image = BoardImportImage(source: "none", prompt: nil, path: nil)
+                cells.append(cell)
+            } else {
+                cells.append(
+                    BoardImportCell(
+                        id: "\(board.id):numeral:\(number)",
+                        row: row,
+                        col: col,
+                        type: "word",
+                        label: String(number),
+                        speak: nil,
+                        pos: nil,
+                        bg: nil,
+                        border: nil,
+                        image: BoardImportImage(source: "none", prompt: nil, path: nil),
+                        target: nil,
+                        action: nil,
+                        addToMessage: nil,
+                        hidden: false,
+                        extra: [:]
+                    )
+                )
+            }
+            index += 1
+        }
+        for extra in extras {
+            var cell = extra
+            cell.row = index / cols
+            cell.col = index % cols
+            cells.append(cell)
+            index += 1
+        }
+        var board = board
+        board.cells = cells
+        board.cols = cols
+        // Size the board to the numerals (and any leftover cells), so an old 5-row
+        // capture does not leave a blank second page.
+        board.rows = max((index + cols - 1) / cols, 1)
+        return board
+    }
+}
+
 /// Validation result. On failure, `errors` is a complete list and the document must not be applied.
 struct BoardImportReport: Equatable, Sendable {
     var errors: [String]
@@ -616,7 +709,10 @@ enum BoardImportFiles {
                         plan.missing.append("Cell “\(cell.id)” is missing image file “\(path)”.")
                     }
                 case "generate":
-                    source = resolveGeneratedImage(cellID: cell.id, bundle: bundle, subdirectories: subdirectories)
+                    // Numerals should stay text-only; do not attach a generated picture by label.
+                    source = NumberButtons.isNumeral(cell.label)
+                        ? nil
+                        : resolveGeneratedImage(cellID: cell.id, bundle: bundle, subdirectories: subdirectories)
                 default:
                     source = nil
                 }

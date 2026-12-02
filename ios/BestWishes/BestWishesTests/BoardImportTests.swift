@@ -563,6 +563,162 @@ final class BoardImportTests: XCTestCase {
         XCTAssertEqual(brokenPlan.missing.count, 1)
     }
 
+    /// Synthetic copy of the reported Numbers layout: gaps, 20 where 16 belongs,
+    /// 14 at the end, 2/8/16 missing, and generated pictures on every numeral.
+    private func messyNumbersDocument() throws -> (document: BoardImportDocument, raw: Data) {
+        let cells: [(Int, Int, String)] = [
+            (0, 0, "Go back"),
+            (0, 1, "1"),
+            (0, 3, "3"),
+            (0, 4, "4"),
+            (0, 5, "5"),
+            (1, 1, "6"),
+            (1, 2, "7"),
+            (1, 4, "9"),
+            (1, 5, "10"),
+            (2, 0, "12"),
+            (2, 1, "13"),
+            (2, 2, "20"),
+            (2, 3, "15"),
+            (2, 4, "17"),
+            (2, 5, "14"),
+            (3, 1, "19"),
+            (3, 4, "18"),
+            (4, 5, "11"),
+        ]
+        var cellJSON: [String] = []
+        for (row, col, label) in cells {
+            let id = "learning__numbers:\(row):\(col)"
+            cellJSON.append("""
+                    {"id": "\(id)", "row": \(row), "col": \(col), "type": "word", "label": "\(label)", "image": {"source": "generate", "prompt": "\(label)"}}
+                """)
+        }
+        let json = """
+        {
+          "format": "bestwishes.board/v1",
+          "source": "synthetic-test",
+          "profile": {
+            "displayName": "Child 1",
+            "homeBoard": "home",
+            "grid": { "rows": 5, "cols": 6 },
+            "voice": { "engine": "system", "voiceId": "com.apple.voice.compact.en-US.Samantha", "rate": 1.0, "pitch": 1.0 },
+            "messageBar": { "enabled": true, "speakOnTap": true, "speakOnBarTap": true, "clearAfterSpeak": false },
+            "folderBehavior": { "returnHomeAfterSelection": false },
+            "colorScheme": "custom",
+            "colors": {},
+            "coreRow": []
+          },
+          "boards": [
+            {
+              "id": "home",
+              "title": "Home",
+              "rows": 2,
+              "cols": 6,
+              "cells": [
+                {"id": "learning-numbers", "row": 0, "col": 0, "type": "folder", "label": "Numbers", "target": "learning__numbers", "image": {"source": "generate", "prompt": "Numbers"}}
+              ]
+            },
+            {
+              "id": "learning__numbers",
+              "title": "Numbers",
+              "rows": 5,
+              "cols": 6,
+              "cells": [
+                \(cellJSON.joined(separator: ",\n"))
+              ]
+            }
+          ]
+        }
+        """
+        let data = Data(json.utf8)
+        return (try BoardImport.decode(data), data)
+    }
+
+    private func numberLabels(in store: CardStore, rows: Int = 5, columns: Int = 6) -> [String] {
+        store.folderPath = ["learning__numbers"]
+        let slots = store.slots(rows: rows, columns: columns, editing: false)
+        return slots.compactMap { slot in
+            guard let item = slot.item else { return nil }
+            let label = store.displayLabel(for: item)
+            return label
+        }
+    }
+
+    @MainActor
+    func testNumbersBoardIsOrderedTextOnlyNumeralsWithNoGaps() throws {
+        let (document, data) = try messyNumbersDocument()
+        // The raw import still has the messy layout; this is the bug.
+        let rawNumbers = document.boards.first { $0.id == "learning__numbers" }
+        XCTAssertEqual(rawNumbers?.cells.first { $0.row == 2 && $0.col == 2 }?.label, "20")
+        XCTAssertFalse(rawNumbers?.cells.contains { $0.label == "16" } ?? true)
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bw-numbers-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer(), profile: .child1)
+        store.applyImportedDocument(document, raw: data)
+
+        let expected = (1...20).map(String.init)
+        let labels = numberLabels(in: store)
+        XCTAssertEqual(
+            labels.filter { Int($0) != nil },
+            expected,
+            "Numbers should read 1–20 in order with missing numerals filled in"
+        )
+        XCTAssertFalse(labels.contains("Go back"))
+
+        store.folderPath = ["learning__numbers"]
+        let slots = store.slots(rows: 5, columns: 6, editing: false)
+        let firstTwenty = Array(slots.prefix(20))
+        XCTAssertTrue(firstTwenty.allSatisfy { !$0.isEmpty }, "No empty gaps among 1–20")
+        XCTAssertEqual(firstTwenty.map { store.displayLabel(for: $0.item!) }, expected)
+        for slot in firstTwenty {
+            let style = store.style(for: slot.item!)
+            XCTAssertEqual(style.contentMode, .wordOnly, "\(store.displayLabel(for: slot.item!)) should be a large text numeral, not a picture")
+        }
+
+        let repaired = store.importedDocument?.boards.first { $0.id == "learning__numbers" }
+        XCTAssertEqual(Set(repaired?.cells.compactMap { $0.image?.source } ?? []), ["none"])
+        XCTAssertEqual(repaired?.cells.map(\.label).sorted { (Int($0) ?? 0) < (Int($1) ?? 0) }, expected)
+    }
+
+    @MainActor
+    func testExistingImportedNumbersBoardIsRepairedOnLoad() throws {
+        let (_, data) = try messyNumbersDocument()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bw-numbers-load-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let cache = AssetCache(root: root)
+        cache.saveImportedBoard(data, for: .child1)
+
+        let store = CardStore(cache: cache, player: SpeechPlayer(), profile: .child1)
+        XCTAssertTrue(store.hasImportedBoard)
+        let expected = (1...20).map(String.init)
+        XCTAssertEqual(numberLabels(in: store).filter { Int($0) != nil }, expected)
+
+        store.folderPath = ["learning__numbers"]
+        let firstTwenty = Array(store.slots(rows: 5, columns: 6, editing: false).prefix(20))
+        XCTAssertTrue(firstTwenty.allSatisfy { !$0.isEmpty })
+        XCTAssertEqual(firstTwenty.map { store.displayLabel(for: $0.item!) }, expected)
+        for slot in firstTwenty {
+            XCTAssertEqual(store.style(for: slot.item!).contentMode, .wordOnly)
+        }
+    }
+
+    @MainActor
+    func testNumeralLabelsPreferTextOnlyEvenWithoutAnImport() {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bw-numeral-style-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer(), profile: .child1)
+        let one = Card(word: "1", slug: "num-1", imageURL: "https://example.invalid/1.png", audioURL: "")
+        XCTAssertEqual(store.style(for: .word(one)).contentMode, .wordOnly, "A numeral should not show a picture")
+        let twelve = Card(word: "12", slug: "num-12", imageURL: "https://example.invalid/12.png", audioURL: "")
+        XCTAssertEqual(store.style(for: .word(twelve)).contentMode, .wordOnly)
+        let help = Card(word: "help", slug: "help", imageURL: "https://example.invalid/help.png", audioURL: "")
+        XCTAssertNotEqual(store.style(for: .word(help)).contentMode, .wordOnly)
+    }
+
 }
 
 /// Tap-flow behavior of imported boards: what a tap adds to the message bar and which board

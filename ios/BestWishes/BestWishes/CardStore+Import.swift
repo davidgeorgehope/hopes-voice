@@ -22,11 +22,12 @@ extension CardStore {
         } else {
             data = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url) }.value
         }
-        let document = try BoardImport.decode(data)
-        let report = BoardImport.validate(document)
+        let decoded = try BoardImport.decode(data)
+        let report = BoardImport.validate(decoded)
         guard report.isValid else {
             throw BoardImportError.failed(report.errors)
         }
+        let document = NumberBoard.repaired(decoded)
 
         let bundle = url.deletingLastPathComponent()
         let plan = await Task.detached(priority: .userInitiated) {
@@ -55,6 +56,7 @@ extension CardStore {
     }
 
     func applyImportedDocument(_ document: BoardImportDocument, raw: Data, importedImageSlugs: [String] = []) {
+        let document = NumberBoard.repaired(document)
         importedDocument = document
         settings = ProfileSettings.fromImport(document.profile)
         cache.saveImportedBoard(raw, for: activeProfile)
@@ -169,7 +171,7 @@ extension CardStore {
             importedDocument = nil
             return
         }
-        importedDocument = try? BoardImport.decode(data)
+        importedDocument = (try? BoardImport.decode(data)).map(NumberBoard.repaired)
         if importedDocument != nil {
             settings = cache.loadProfileSettings(for: activeProfile)
             messageBar = settings.messageBar
@@ -405,6 +407,7 @@ extension CardStore {
                 ?? ProfileSettings.stripHash(settings.colors[wordClass.rawValue])
                 ?? wordClass.defaultHex
         }
+        let contentMode: ButtonContentMode? = NumberButtons.isNumeral(cell.label) ? .wordOnly : nil
         switch settings.colorMode {
         case "border":
             // Keep an explicit fill only when the transcription sampled a non-white interior.
@@ -414,11 +417,11 @@ extension CardStore {
             } else {
                 bg = writtenBg
             }
-            return CellStyle(backgroundHex: bg, borderHex: border)
+            return CellStyle(backgroundHex: bg, borderHex: border, contentMode: contentMode)
         case "fill":
-            return CellStyle(backgroundHex: writtenBg, borderHex: border)
+            return CellStyle(backgroundHex: writtenBg, borderHex: border, contentMode: contentMode)
         default:
-            return CellStyle(backgroundHex: writtenBg, borderHex: border)
+            return CellStyle(backgroundHex: writtenBg, borderHex: border, contentMode: contentMode)
         }
     }
 
