@@ -80,6 +80,11 @@ final class AssetCache: Sendable {
         fileManager.fileExists(atPath: audioURL(for: slug).path)
     }
 
+    /// Drop a cached server or starter MP3. Recorded caregiver voices are a different file.
+    func removeAudio(_ slug: String) {
+        try? fileManager.removeItem(at: audioURL(for: slug))
+    }
+
     func loadImage(_ slug: String) -> UIImage? {
         UIImage(contentsOfFile: imageURL(for: slug).path)
     }

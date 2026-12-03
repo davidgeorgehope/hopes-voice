@@ -43,6 +43,8 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         case deviceUtterance
     }
     private(set) var lastSpeechRoute: SpeechRoute?
+    /// Exact string last handed to AVSpeech, for tests and device logs.
+    private(set) var lastUtteranceSpeechString: String?
     /// On-device voice used when spoken text differs from the cached MP3, or when there is no MP3.
     var voiceSettings: BoardImportVoice = .default
     /// 0...1 level for the current message. Never above the hearing cap. Default 1, same as today.
@@ -84,7 +86,25 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
                 steps.append(.utterance(spoken))
             }
         }
-        return steps
+        return steps.map { step in
+            if case .utterance(let text) = step {
+                return .utterance(spokenText(for: text))
+            }
+            return step
+        }
+    }
+
+    /// Text sent to the synthesizer or to a server TTS request. A lone pronoun I
+    /// becomes "eye" so every voice says the pronoun, not “capital I”. The tile
+    /// and the message bar still show I. A longer phrase that contains I is unchanged.
+    static let spokenPronounI = "eye"
+
+    static func isLonePronounI(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines) == "I"
+    }
+
+    static func spokenText(for text: String) -> String {
+        isLonePronounI(text) ? spokenPronounI : text
     }
 
     func speak(card: Card, spokenText: String? = nil, cache: AssetCache, api: APIClient) {
@@ -99,9 +119,19 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         }
         lastSpeakAudioURLs = [cache.audioURL(for: card.slug)]
         if let spoken = Self.customSpeech(for: card, spokenText: spokenText) {
-            SpeakTrace.log("speak utterance slug=\(card.slug) word=\(card.word) text=\(spoken)")
+            SpeakTrace.log("speak utterance slug=\(card.slug) word=\(card.word) text=\(Self.spokenText(for: spoken))")
             lastSpeechRoute = .deviceUtterance
             speakFallback(spoken)
+            return
+        }
+        // A lone I must not play a starter or server MP3 that already says “capital I”.
+        if Self.isLonePronounI(card.word) || Self.isLonePronounI(spokenText ?? "") {
+            if cache.hasAudio(card.slug) {
+                cache.removeAudio(card.slug)
+            }
+            SpeakTrace.log("speak pronoun I as \(Self.spokenPronounI) slug=\(card.slug)")
+            lastSpeechRoute = .deviceUtterance
+            speakFallback(Self.spokenPronounI)
             return
         }
         if voiceSettings.speaksButtonsWithDevice {
@@ -195,6 +225,14 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
             playFile(cache.recordedVoiceURL(for: card.slug), slug: card.slug, word: card.word, label: "recorded voice")
             return
         }
+        if Self.isLonePronounI(card.word) {
+            if cache.hasAudio(card.slug) {
+                cache.removeAudio(card.slug)
+            }
+            lastSpeechRoute = .deviceUtterance
+            speakFallback(Self.spokenPronounI)
+            return
+        }
         let local = cache.audioURL(for: card.slug)
         if cache.hasAudio(card.slug) {
             lastSpeechRoute = .cachedFile
@@ -241,6 +279,14 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         if cache.hasRecordedVoice(card.slug) {
             lastSpeechRoute = .recorded
             await playFileAndWait(cache.recordedVoiceURL(for: card.slug), slug: card.slug, label: "recorded voice")
+            return
+        }
+        if Self.isLonePronounI(card.word) {
+            if cache.hasAudio(card.slug) {
+                cache.removeAudio(card.slug)
+            }
+            lastSpeechRoute = .deviceUtterance
+            await speakAndWait(Self.spokenPronounI)
             return
         }
         let local = cache.audioURL(for: card.slug)
@@ -332,6 +378,8 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     private func speakAndWait(_ text: String) async {
         let settings = voiceSettings
         let waits = Self.utteranceWaits
+        lastUtteranceSpeechString = Self.spokenText(for: text)
+        SpeakTrace.log("utterance text=\(Self.spokenText(for: text))")
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             // The utterance is made and spoken on the audio queue, like every other utterance.
             audioQueue.async { [synthesizer, audioQueue] in
@@ -349,35 +397,16 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     private func speakFallback(_ word: String) {
         let settings = voiceSettings
         let volume = playbackVolume
+        lastUtteranceSpeechString = Self.spokenText(for: word)
+        SpeakTrace.log("utterance text=\(Self.spokenText(for: word))")
         audioQueue.async { [synthesizer] in
             self.ensurePlaybackSession()
             synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
         }
     }
 
-    /// IPA for the English pronoun I. A bare capital "I" is otherwise spoken as “capital I”.
-    static let pronounIIPA = "ˈaɪ"
-
-    /// Pronunciation for a lone pronoun I, or nil when the text is a longer phrase.
-    static func pronounISpeech(for text: String) -> NSAttributedString? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed == "I" else { return nil }
-        let spoken = NSMutableAttributedString(string: "I")
-        spoken.addAttribute(
-            .accessibilitySpeechIPANotation,
-            value: pronounIIPA,
-            range: NSRange(location: 0, length: 1)
-        )
-        return spoken
-    }
-
     static func makeUtterance(_ word: String, settings: BoardImportVoice, volume: Float = 1) -> AVSpeechUtterance {
-        let utterance: AVSpeechUtterance
-        if let spoken = pronounISpeech(for: word) {
-            utterance = AVSpeechUtterance(attributedString: spoken)
-        } else {
-            utterance = AVSpeechUtterance(string: word)
-        }
+        let utterance = AVSpeechUtterance(string: spokenText(for: word))
         // An unknown or retired identifier (including after an iOS voice-list change)
         // must not leave the utterance silent: fall back to a language voice, then the default.
         utterance.voice = AVSpeechSynthesisVoice(identifier: VoiceChoice.resolvedId(saved: settings.voiceId, in: VoiceChoice.installedCached()))
