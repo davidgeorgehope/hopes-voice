@@ -89,6 +89,8 @@ struct BoardSettingsSheet: View {
         displayName: String
     ) {
         let previous = store.settings
+        var draft = draft
+        draft.backgroundHex = BoardBackgroundPalette.resolved(draft.backgroundHex, fallback: previous.backgroundHex)
         store.updateSettings(draft)
         if !store.hasImportedBoard {
             grid.setColumnCount(draft.viewportCols)
@@ -901,20 +903,88 @@ struct BoardSettingsSheet: View {
     }
 }
 
+/// Board background choices a caregiver can tap instead of typing a color code.
+/// Dark first (the default canvas), then light, low-glare colors.
+enum BoardBackgroundPalette {
+    struct Swatch: Hashable {
+        let hex: String
+        let name: String
+    }
+
+    static let swatches: [Swatch] = [
+        Swatch(hex: "000000", name: "Black"),
+        Swatch(hex: "2B2B2B", name: "Charcoal"),
+        Swatch(hex: "FFFFFF", name: "White"),
+        Swatch(hex: "F2F2F2", name: "Light gray"),
+        Swatch(hex: "FCFCF7", name: "Cream"),
+        Swatch(hex: "E8F1FB", name: "Light blue"),
+        Swatch(hex: "FFF6D6", name: "Light yellow"),
+    ]
+
+    /// Six uppercase hex digits without "#", or nil when the text is not a color.
+    static func normalized(_ raw: String) -> String? {
+        guard let value = ProfileSettings.stripHash(raw),
+              value.count == 6,
+              value.allSatisfy(\.isHexDigit) else { return nil }
+        return value
+    }
+
+    /// The color to save: a typed or picked color, or the previous one when the text is not a color.
+    static func resolved(_ raw: String, fallback: String) -> String {
+        normalized(raw) ?? fallback
+    }
+}
+
 private struct ColorHexField: View {
     let title: String
     @Binding var hex: String
 
+    private var pickerColor: Binding<Color> {
+        Binding(
+            get: { Color(hex: hex) ?? .black },
+            set: { hex = $0.hexString }
+        )
+    }
+
     var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            TextField("000000", text: $hex)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 120)
-                .accessibilityIdentifier("settingsBackground")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title)
+                Spacer()
+                ColorPicker("More colors", selection: pickerColor, supportsOpacity: false)
+                    .labelsHidden()
+                    .accessibilityIdentifier("settingsBackgroundPicker")
+                TextField("000000", text: $hex)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 90)
+                    .accessibilityIdentifier("settingsBackground")
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(BoardBackgroundPalette.swatches, id: \.self) { swatch in
+                        let selected = BoardBackgroundPalette.normalized(hex) == swatch.hex
+                        Button {
+                            hex = swatch.hex
+                        } label: {
+                            Circle()
+                                .fill(Color(hex: swatch.hex) ?? .gray)
+                                .frame(width: 30, height: 30)
+                                .overlay(
+                                    Circle().stroke(Color.accentColor.opacity(selected ? 1 : 0), lineWidth: 3)
+                                        .padding(-4)
+                                )
+                                .overlay(Circle().stroke(Color.secondary.opacity(0.5), lineWidth: 1))
+                                .padding(4)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Background \(swatch.name)")
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("settingsBackground-\(swatch.hex)")
+                    }
+                }
+            }
         }
     }
 }

@@ -66,3 +66,55 @@ final class ButtonDisplayUITests: XCTestCase {
         add(shot)
     }
 }
+
+/// Caregiver taps a background swatch in Settings instead of typing a color code, and it is kept.
+final class BoardBackgroundUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func openSettings(_ app: XCUIApplication, clear: Bool) {
+        app.launchArguments = (clear ? ["-ClearImportedBoard"] : []) + ["-CaregiverMode", "-OpenSettings"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Settings should open")
+    }
+
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<20 where !element.waitForExistence(timeout: 0.6) || !element.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "\(element) should be on screen")
+    }
+
+    func testTapSwatchSetsAndKeepsBoardBackground() {
+        let app = XCUIApplication.hopesVoice()
+        openSettings(app, clear: true)
+        let lightBlue = app.buttons["settingsBackground-E8F1FB"]
+        scrollTo(lightBlue, in: app)
+        lightBlue.tap()
+        let field = app.textFields["settingsBackground"]
+        XCTAssertEqual(field.value as? String, "E8F1FB", "the color code follows the swatch")
+        XCTAssertTrue(app.buttons["settingsBackgroundPicker"].exists || app.descendants(matching: .any)["settingsBackgroundPicker"].exists,
+                      "the full color picker is next to the swatches")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "board-background-swatches"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["settingsSave"].tap()
+
+        app.terminate()
+        openSettings(app, clear: false)
+        let black = app.buttons["settingsBackground-000000"]
+        scrollTo(black, in: app)
+        XCTAssertEqual(app.textFields["settingsBackground"].value as? String, "E8F1FB", "the background survives a relaunch")
+        let board = XCTAttachment(screenshot: app.screenshot())
+        board.name = "board-background-after-relaunch"
+        board.lifetime = .keepAlways
+        add(board)
+
+        // Put the default dark canvas back for the other UI tests.
+        black.tap()
+        app.buttons["settingsSave"].tap()
+    }
+}
