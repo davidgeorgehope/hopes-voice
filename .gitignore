@@ -52,3 +52,4 @@ __pycache__/
 keystore.properties
 *.jks
 *.keystore
+ios/BestWishes/Vendor/

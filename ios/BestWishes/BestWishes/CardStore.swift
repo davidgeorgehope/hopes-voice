@@ -896,6 +896,7 @@ final class CardStore {
         if folderPath.last == resolved { return }
         folderPath.append(resolved)
         persistFolderPath()
+        prerenderNeuralVoice()
     }
 
     func goBack() {
@@ -903,12 +904,14 @@ final class CardStore {
         guard !folderPath.isEmpty else { return }
         folderPath.removeLast()
         persistFolderPath()
+        prerenderNeuralVoice()
     }
 
     func goHome() {
         onInteraction?()
         folderPath.removeAll()
         persistFolderPath()
+        prerenderNeuralVoice()
     }
 
     /// Same path the Edit confirm button uses. Local only — no DELETE/PATCH.
@@ -1003,6 +1006,7 @@ final class CardStore {
 
     func applyVoiceSettings() {
         player.voiceSettings = settings.voice
+        prerenderNeuralVoice()
     }
 
     func preview(_ card: Card) {

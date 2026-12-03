@@ -13,12 +13,16 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
     let quality: Quality
     /// An iOS Personal Voice the person made themselves. Only listed once they allow it.
     var isPersonal = false
+    /// A bundled neural Kokoro voice (needs the downloaded model). Never chosen automatically.
+    var isKokoro = false
 
     /// "Samantha · US", "Ava · US · Enhanced".
     var label: String {
         var parts = [name, Self.regionName(language)]
         if isPersonal { parts.append("Personal Voice") }
+        if isKokoro { parts.append("Kokoro") }
         switch quality {
+        case _ where isKokoro: break
         case .standard: break
         case .enhanced: parts.append("Enhanced")
         case .premium: parts.append("Premium")
@@ -79,7 +83,7 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
     /// Enhanced, then standard) in the device's language and region, else US English, else any
     /// English. A Personal Voice is never chosen automatically; a person picks that on purpose.
     static func best(in choices: [VoiceChoice], locale: String = Locale.current.identifier) -> VoiceChoice? {
-        let candidates = choices.filter { !$0.isPersonal }
+        let candidates = choices.filter { !$0.isPersonal && !$0.isKokoro }
         let wanted = locale.replacingOccurrences(of: "_", with: "-")
         for region in [wanted, "en-US"] {
             let local = candidates.filter { $0.language == region }
@@ -90,12 +94,29 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
         return candidates.first { $0.language == wanted } ?? candidates.first { $0.language == "en-US" } ?? candidates.first
     }
 
+    /// Kokoro voices for the picker. Empty unless Kokoro can run here: enough memory and the model installed.
+    static func kokoroChoices(availability: KokoroAvailability) -> [VoiceChoice] {
+        guard availability == .available else { return [] }
+        return KokoroSupport.voices.map {
+            VoiceChoice(id: $0.id, name: $0.name, language: "en-US", quality: .premium, isPersonal: false, isKokoro: true)
+        }
+    }
+
+    /// Everything the picker shows: Apple voices, then Kokoro voices when they are available.
+    static func pickerChoices(apple: [VoiceChoice], availability: KokoroAvailability) -> [VoiceChoice] {
+        apple + kokoroChoices(availability: availability)
+    }
+
     /// The stock compact voice saved on every board that never chose a voice.
     static let stockDefaultId = BoardImportVoice.default.voiceId
 
     /// Voice to speak with. The stock default, or a voice that was removed from the device,
     /// upgrades to the best installed one. Any other saved voice is kept as chosen.
     static func resolvedId(saved: String, in choices: [VoiceChoice]) -> String {
+        if KokoroSupport.isKokoroVoiceId(saved) {
+            // Kokoro voices are kept while they can run; otherwise the Apple voice speaks instead.
+            return choices.contains(where: { $0.id == saved }) ? saved : (best(in: choices)?.id ?? stockDefaultId)
+        }
         if saved != stockDefaultId, choices.contains(where: { $0.id == saved }) { return saved }
         guard let best = best(in: choices) else { return saved }
         if saved == stockDefaultId, best.quality == .standard { return saved }

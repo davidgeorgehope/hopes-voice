@@ -112,7 +112,15 @@ struct BoardSettingsSheet: View {
     private var voiceIdBinding: Binding<String> {
         Binding(
             get: { VoiceChoice.selection(saved: VoiceChoice.resolvedId(saved: draft.voice.voiceId, in: voiceChoices), in: voiceChoices) },
-            set: { draft.voice.voiceId = $0 }
+            set: { id in
+                draft.voice.voiceId = id
+                if KokoroSupport.isKokoroVoiceId(id) {
+                    draft.voice.engine = KokoroSupport.engineId
+                    draft.voice.buttonsUseDeviceVoice = true
+                } else {
+                    draft.voice.engine = "system"
+                }
+            }
         )
     }
 
@@ -661,6 +669,9 @@ struct BoardSettingsSheet: View {
                         }
                     }
                     .accessibilityIdentifier("settingsVoicePicker")
+                    KokoroSettingsRows(onInstalled: {
+                        voiceChoices = VoiceChoice.pickerChoices(apple: VoiceChoice.installed, availability: KokoroSupport.currentAvailability)
+                    })
                     Stepper(
                         "Rate \(draft.voice.rate, specifier: "%.2f")×",
                         value: $draft.voice.rate,
@@ -675,7 +686,9 @@ struct BoardSettingsSheet: View {
                     )
                     Button {
                         tryVoice.stopSpeaking(at: .immediate)
-                        tryVoice.speak(SpeechPlayer.makeUtterance(VoiceChoice.sample, settings: draft.voice))
+                        KokoroTry.shared.play(VoiceChoice.sample, voice: draft.voice) {
+                            tryVoice.speak(SpeechPlayer.makeUtterance(VoiceChoice.sample, settings: draft.voice))
+                        }
                     } label: {
                         Label("Try it: “\(VoiceChoice.sample)”", systemImage: "speaker.wave.2.fill")
                     }
@@ -697,7 +710,7 @@ struct BoardSettingsSheet: View {
                         .foregroundStyle(.secondary)
                 }
                 .onAppear {
-                    if voiceChoices.isEmpty { voiceChoices = VoiceChoice.installed }
+                    if voiceChoices.isEmpty { voiceChoices = VoiceChoice.pickerChoices(apple: VoiceChoice.installed, availability: KokoroSupport.currentAvailability) }
                 }
                 if let sync {
                     SyncSettingsSection(

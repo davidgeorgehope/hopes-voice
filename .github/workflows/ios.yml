@@ -73,6 +73,9 @@ jobs:
             exit 1
           fi
 
+      - name: Fetch ONNX Runtime (optional Kokoro voice)
+        run: ios/scripts/fetch-onnxruntime.sh
+
       - name: Pick an iPad simulator, then build and test
         run: |
           set -euo pipefail

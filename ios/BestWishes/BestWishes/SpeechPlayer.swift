@@ -377,6 +377,15 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
 
     private func speakAndWait(_ text: String) async {
         let settings = voiceSettings
+        if KokoroRuntime.isSelected(settings), let service = KokoroRuntime.service,
+           let url = await service.clip(for: text, voice: KokoroRuntime.voiceKey(for: settings), speed: KokoroRuntime.speed(for: settings)),
+           let player = try? AVAudioPlayer(contentsOf: url) {
+            player.delegate = self
+            audioPlayer = player
+            startPlayer(player)
+            try? await Task.sleep(for: .seconds(max(player.duration, 0.1)))
+            return
+        }
         let waits = Self.utteranceWaits
         lastUtteranceSpeechString = Self.spokenText(for: text)
         SpeakTrace.log("utterance text=\(Self.spokenText(for: text))")
@@ -399,6 +408,27 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         let volume = playbackVolume
         lastUtteranceSpeechString = Self.spokenText(for: word)
         SpeakTrace.log("utterance text=\(Self.spokenText(for: word))")
+        if KokoroRuntime.isSelected(settings), let service = KokoroRuntime.service {
+            // Kokoro: cached clip plays at once. A miss synthesizes; past the deadline, or on any
+            // failure, this one utterance is spoken by the Apple voice instead.
+            let token = playbackToken
+            service.clip(for: word, voice: KokoroRuntime.voiceKey(for: settings), speed: KokoroRuntime.speed(for: settings)) { [self] url, outcome in
+                audioQueue.async { [self] in
+                    guard playbackToken == token else { return }
+                    if let url, let player = try? AVAudioPlayer(contentsOf: url) {
+                        player.delegate = self
+                        audioPlayer = player
+                        startPlayer(player)
+                        SpeakTrace.log("speak kokoro \(outcome) text=\(word)")
+                    } else {
+                        SpeakTrace.log("speak kokoro \(outcome), Apple voice for text=\(word)")
+                        ensurePlaybackSession()
+                        synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
+                    }
+                }
+            }
+            return
+        }
         audioQueue.async { [synthesizer] in
             self.ensurePlaybackSession()
             synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
