@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// What a board button shows: picture, word, or both.
 enum ButtonContentMode: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -157,5 +158,60 @@ struct ButtonDisplaySample: View {
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 5)
+    }
+}
+
+
+/// A single numeral or letter that should be drawn huge, filling the tile,
+/// with no picture and no separate caption band.
+enum GlyphTile {
+    static func isSingleLetter(_ label: String) -> Bool {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count == 1, let character = trimmed.first else { return false }
+        return character.isLetter
+    }
+
+    static func isAlphabetBoardTitle(_ title: String) -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ["ABCs", "ABC", "Alphabet", "Letters", "Letter"].contains {
+            $0.caseInsensitiveCompare(trimmed) == .orderedSame
+        }
+    }
+
+    /// Numerals are always glyph tiles. A single letter is, on an alphabet board.
+    static func fillsTile(_ label: String, boardTitle: String?) -> Bool {
+        if NumberButtons.isNumeral(label) { return true }
+        guard isSingleLetter(label), let boardTitle, isAlphabetBoardTitle(boardTitle) else {
+            return false
+        }
+        return true
+    }
+
+    /// A font size that fills most of the tile, leaving a small inset so the glyph
+    /// does not touch the border. Two-digit numerals shrink to fit.
+    static func fontSize(fitting text: String, in size: CGSize) -> CGFloat {
+        let inset = min(size.width, size.height) * 0.10
+        let maxWidth = max(size.width - inset * 2, 1)
+        let maxHeight = max(size.height - inset * 2, 1)
+        var low: CGFloat = 8
+        var high = max(maxWidth, maxHeight)
+        var best = low
+        for _ in 0..<18 {
+            let mid = (low + high) / 2
+            let font = UIFont.systemFont(ofSize: mid, weight: .heavy)
+            let used = (text as NSString).boundingRect(
+                with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: [.font: font],
+                context: nil
+            ).integral.size
+            if used.width <= maxWidth && used.height <= maxHeight {
+                best = mid
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        return best.rounded(.down)
     }
 }

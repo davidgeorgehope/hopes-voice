@@ -30,7 +30,7 @@ extension CardStore {
         } else {
             base = .default
         }
-        return Self.withTextOnlyNumerals(base, label: displayLabel(for: item))
+        return Self.withTextOnlyGlyphs(base, label: displayLabel(for: item), boardTitle: currentFolderName ?? importedBoardTitle)
     }
 
     func style(forCard slug: String) -> CellStyle {
@@ -47,12 +47,12 @@ extension CardStore {
             ?? cards.first(where: { $0.slug == slug })?.word
             ?? coreCards.first(where: { $0.slug == slug })?.word
             ?? slug
-        return Self.withTextOnlyNumerals(base, label: label)
+        return Self.withTextOnlyGlyphs(base, label: label, boardTitle: currentFolderName ?? importedBoardTitle)
     }
 
-    /// Numerals are large text, never a generated picture, even if a style overlay still has one.
-    static func withTextOnlyNumerals(_ style: CellStyle, label: String) -> CellStyle {
-        guard NumberButtons.isNumeral(label) else { return style }
+    /// Numerals, and letters on an alphabet board, are large text with no picture.
+    static func withTextOnlyGlyphs(_ style: CellStyle, label: String, boardTitle: String?) -> CellStyle {
+        guard GlyphTile.fillsTile(label, boardTitle: boardTitle) else { return style }
         var style = style
         style.contentMode = .wordOnly
         return style

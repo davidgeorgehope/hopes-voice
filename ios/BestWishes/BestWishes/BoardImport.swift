@@ -152,7 +152,7 @@ enum NumberBoard {
 
     static func repaired(_ document: BoardImportDocument) -> BoardImportDocument {
         var document = document
-        document.boards = document.boards.map(repaired)
+        document.boards = document.boards.map { NumberBoard.repaired(LetterBoard.repaired($0)) }
         return document
     }
 
@@ -215,6 +215,22 @@ enum NumberBoard {
         // Size the board to the numerals (and any leftover cells), so an old 5-row
         // capture does not leave a blank second page.
         board.rows = max((index + cols - 1) / cols, 1)
+        return board
+    }
+}
+
+/// An alphabet board (ABCs, Letters, …) shows A–Z as text-only glyphs, not generated pictures.
+enum LetterBoard {
+    static func repaired(_ board: BoardImportBoard) -> BoardImportBoard {
+        guard GlyphTile.isAlphabetBoardTitle(board.title) else { return board }
+        var board = board
+        board.cells = board.cells.map { cell in
+            var cell = cell
+            if GlyphTile.isSingleLetter(cell.label) {
+                cell.image = BoardImportImage(source: "none", prompt: nil, path: nil)
+            }
+            return cell
+        }
         return board
     }
 }
@@ -709,8 +725,8 @@ enum BoardImportFiles {
                         plan.missing.append("Cell “\(cell.id)” is missing image file “\(path)”.")
                     }
                 case "generate":
-                    // Numerals should stay text-only; do not attach a generated picture by label.
-                    source = NumberButtons.isNumeral(cell.label)
+                    // Numerals, and letters on an alphabet board, stay text-only.
+                    source = GlyphTile.fillsTile(cell.label, boardTitle: board.title)
                         ? nil
                         : resolveGeneratedImage(cellID: cell.id, bundle: bundle, subdirectories: subdirectories)
                 default:

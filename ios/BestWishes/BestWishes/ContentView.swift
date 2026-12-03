@@ -3662,17 +3662,28 @@ struct CardCell: View {
     private var paper: Color { PecsCard.paper(backgroundColor, hex: fillHex) }
     private var rim: Color { PecsCard.rim(fill: backgroundColor, fillHex: fillHex, border: borderColor, highlighted: highlighted) }
 
+    /// A text-only numeral or letter fills the panel; ordinary word tiles are unchanged.
+    private var isGlyphTile: Bool {
+        showsWord && !showsPicture && (NumberButtons.isNumeral(shown) || GlyphTile.isSingleLetter(shown))
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            if display.wordAbovePicture, showsWord { cardLabel }
-            if showsPicture {
-                PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 36)
-                    .padding(5)
-                    .frame(maxWidth: .infinity)
-                    .frame(maxHeight: expands ? .infinity : nil)
-                    .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
+        Group {
+            if isGlyphTile {
+                glyphLabel
+            } else {
+                VStack(spacing: 0) {
+                    if display.wordAbovePicture, showsWord { cardLabel }
+                    if showsPicture {
+                        PecsImageView(image: image, remoteURL: remoteURL, placeholderSize: 36)
+                            .padding(5)
+                            .frame(maxWidth: .infinity)
+                            .frame(maxHeight: expands ? .infinity : nil)
+                            .aspectRatio(expands ? nil as CGFloat? : 1, contentMode: .fit)
+                    }
+                    if !display.wordAbovePicture, showsWord { cardLabel }
+                }
             }
-            if !display.wordAbovePicture, showsWord { cardLabel }
         }
         .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
         .background(paper)
@@ -3694,6 +3705,18 @@ struct CardCell: View {
             }
         }
         .id("\(card.slug)-\(revision)")
+    }
+
+    private var glyphLabel: some View {
+        GeometryReader { geo in
+            let size = GlyphTile.fontSize(fitting: shown, in: geo.size)
+            Text(shown)
+                .font(.system(size: size, weight: .heavy, design: display.font.design))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(width: geo.size.width, height: geo.size.height)
+        }
     }
 
     private var cardLabel: some View {

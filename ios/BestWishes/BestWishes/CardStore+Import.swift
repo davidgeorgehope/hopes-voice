@@ -92,7 +92,7 @@ extension CardStore {
                 if cell.label.isEmpty == false {
                     nextLabels[editorSlug(itemID)] = cell.label
                 }
-                let style = resolvedStyle(for: cell, settings: settings)
+                let style = resolvedStyle(for: cell, settings: settings, boardTitle: board.title)
                 nextStyles[itemID] = style
                 nextStyles[editorSlug(itemID)] = style
                 if cell.hidden {
@@ -396,7 +396,7 @@ extension CardStore {
         }
     }
 
-    func resolvedStyle(for cell: BoardImportCell, settings: ProfileSettings) -> CellStyle {
+    func resolvedStyle(for cell: BoardImportCell, settings: ProfileSettings, boardTitle: String? = nil) -> CellStyle {
         let border = ProfileSettings.stripHash(cell.border) ?? CellStyle.default.borderHex
         var writtenBg = ProfileSettings.stripHash(cell.bg) ?? CellStyle.default.backgroundHex
         // Fitzgerald scheme: a cell with no explicit fill takes its word type's color.
@@ -407,7 +407,7 @@ extension CardStore {
                 ?? ProfileSettings.stripHash(settings.colors[wordClass.rawValue])
                 ?? wordClass.defaultHex
         }
-        let contentMode: ButtonContentMode? = NumberButtons.isNumeral(cell.label) ? .wordOnly : nil
+        let contentMode: ButtonContentMode? = GlyphTile.fillsTile(cell.label, boardTitle: boardTitle) ? .wordOnly : nil
         switch settings.colorMode {
         case "border":
             // Keep an explicit fill only when the transcription sampled a non-white interior.

@@ -719,6 +719,110 @@ final class BoardImportTests: XCTestCase {
         XCTAssertNotEqual(store.style(for: .word(help)).contentMode, .wordOnly)
     }
 
+    private func lettersAndArticleDocument() throws -> (document: BoardImportDocument, raw: Data) {
+        var letterCells: [String] = []
+        for i in 0..<26 {
+            let label = String(UnicodeScalar(65 + i)!)
+            let index = i + 1 // leave 0,0 for Go Back
+            let row = index / 6
+            let col = index % 6
+            letterCells.append("""
+                {"id": "abcs:\(row):\(col)", "row": \(row), "col": \(col), "type": "word", "label": "\(label)", "image": {"source": "generate", "prompt": "\(label)"}}
+                """)
+        }
+        let json = """
+        {
+          "format": "bestwishes.board/v1",
+          "source": "synthetic-test",
+          "profile": {
+            "displayName": "Child 1",
+            "homeBoard": "home",
+            "grid": { "rows": 5, "cols": 6 },
+            "voice": { "engine": "system", "voiceId": "com.apple.voice.compact.en-US.Samantha", "rate": 1.0, "pitch": 1.0 },
+            "messageBar": { "enabled": true, "speakOnTap": true, "speakOnBarTap": true, "clearAfterSpeak": false },
+            "folderBehavior": { "returnHomeAfterSelection": false },
+            "colorScheme": "custom",
+            "colors": {},
+            "coreRow": []
+          },
+          "boards": [
+            {
+              "id": "home",
+              "title": "Home",
+              "rows": 2,
+              "cols": 6,
+              "cells": [
+                {"id": "folder-abcs", "row": 0, "col": 0, "type": "folder", "label": "ABCs", "target": "abcs", "image": {"source": "generate", "prompt": "ABCs"}},
+                {"id": "folder-lunch", "row": 0, "col": 1, "type": "folder", "label": "Lunch", "target": "lunch", "image": {"source": "generate", "prompt": "Lunch"}},
+                {"id": "home-i", "row": 1, "col": 0, "type": "word", "label": "I", "image": {"source": "generate", "prompt": "I"}}
+              ]
+            },
+            {
+              "id": "abcs",
+              "title": "ABCs",
+              "rows": 5,
+              "cols": 6,
+              "cells": [
+                {"id": "abcs-back", "row": 0, "col": 0, "type": "action", "label": "Go Back", "action": "back", "image": {"source": "generate", "prompt": "Go Back"}},
+                \(letterCells.joined(separator: ",\n"))
+              ]
+            },
+            {
+              "id": "lunch",
+              "title": "Lunch",
+              "rows": 2,
+              "cols": 6,
+              "cells": [
+                {"id": "lunch-a", "row": 0, "col": 0, "type": "word", "label": "a", "image": {"source": "generate", "prompt": "a"}},
+                {"id": "lunch-sandwich", "row": 0, "col": 1, "type": "word", "label": "sandwich", "image": {"source": "generate", "prompt": "sandwich"}}
+              ]
+            }
+          ]
+        }
+        """
+        let data = Data(json.utf8)
+        return (try BoardImport.decode(data), data)
+    }
+
+    @MainActor
+    func testAlphabetLettersAreTextOnlyButTheArticleAIsNot() throws {
+        let (document, data) = try lettersAndArticleDocument()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bw-letters-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer(), profile: .child1)
+        store.applyImportedDocument(document, raw: data)
+
+        store.folderPath = ["abcs"]
+        let letters = store.slots(rows: 5, columns: 6, editing: false)
+            .compactMap { $0.item }
+            .filter { store.displayLabel(for: $0).count == 1 }
+        XCTAssertEqual(letters.count, 26)
+        for item in letters {
+            let label = store.displayLabel(for: item)
+            XCTAssertEqual(store.style(for: item).contentMode, .wordOnly, "\(label) on ABCs should be a text-only letter")
+        }
+        let repaired = store.importedDocument?.boards.first { $0.id == "abcs" }
+        let letterSources = Set((repaired?.cells ?? []).compactMap { cell -> String? in
+            GlyphTile.isSingleLetter(cell.label) ? cell.image?.source : nil
+        })
+        XCTAssertEqual(letterSources, ["none"])
+
+        store.folderPath = ["lunch"]
+        let article = store.slots(rows: 2, columns: 6, editing: false)
+            .compactMap(\.item)
+            .first { store.displayLabel(for: $0) == "a" }
+        XCTAssertNotNil(article)
+        XCTAssertNotEqual(store.style(for: article!).contentMode, .wordOnly, "the article a on Lunch must keep its usual word tile")
+
+        store.folderPath = []
+        let pronoun = store.slots(rows: 2, columns: 6, editing: false)
+            .compactMap(\.item)
+            .first { store.displayLabel(for: $0) == "I" }
+        XCTAssertNotNil(pronoun)
+        XCTAssertNotEqual(store.style(for: pronoun!).contentMode, .wordOnly, "the pronoun I on Home keeps its picture")
+    }
+
 }
 
 /// Tap-flow behavior of imported boards: what a tap adds to the message bar and which board

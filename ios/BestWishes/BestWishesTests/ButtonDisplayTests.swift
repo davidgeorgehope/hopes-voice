@@ -94,4 +94,32 @@ final class ButtonDisplayTests: XCTestCase {
         // A two-line title starting at `inset` cannot overlap the tab itself.
         XCTAssertGreaterThanOrEqual(inset, FolderTabShape.tabHeight(in: CGSize(width: 200, height: 200)) + 4)
     }
+
+    func testGlyphFontSizeFillsMostOfABoardTile() {
+        // A typical compact board cell is much larger than the 15 pt caption
+        // currently used on word tiles. A numeral or letter should fill the panel.
+        let tile = CGSize(width: 80, height: 120)
+        let eight = GlyphTile.fontSize(fitting: "8", in: tile)
+        XCTAssertGreaterThan(eight, 50, "A single numeral must be much larger than the 15 pt word caption")
+        XCTAssertGreaterThan(eight, min(tile.width, tile.height) * 0.65)
+
+        let twenty = GlyphTile.fontSize(fitting: "20", in: tile)
+        XCTAssertGreaterThan(twenty, 30, "Two-digit numerals should still fill most of the tile")
+        XCTAssertLessThan(twenty, eight, "20 has to shrink a bit to fit both digits")
+
+        let letter = GlyphTile.fontSize(fitting: "W", in: tile)
+        XCTAssertGreaterThan(letter, 50, "A single letter should fill the tile the same way")
+    }
+
+    func testAlphabetLettersFillATileButTheArticleADoesNot() {
+        XCTAssertTrue(GlyphTile.fillsTile("A", boardTitle: "ABCs"))
+        XCTAssertTrue(GlyphTile.fillsTile("z", boardTitle: "Letters"))
+        XCTAssertTrue(GlyphTile.fillsTile("8", boardTitle: nil), "numerals fill a tile on any board")
+        XCTAssertFalse(GlyphTile.fillsTile("a", boardTitle: "Lunch"), "the article a is a word, not a letter tile")
+        XCTAssertFalse(GlyphTile.fillsTile("I", boardTitle: "Home"), "the pronoun I keeps its picture off an alphabet board")
+        XCTAssertTrue(GlyphTile.fillsTile("I", boardTitle: "ABCs"), "I on the alphabet board is the letter")
+        XCTAssertFalse(GlyphTile.fillsTile("help", boardTitle: "ABCs"))
+        XCTAssertFalse(GlyphTile.isSingleLetter("20"))
+        XCTAssertTrue(GlyphTile.isSingleLetter("A"))
+    }
 }
