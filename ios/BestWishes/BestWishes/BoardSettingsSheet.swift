@@ -111,7 +111,7 @@ struct BoardSettingsSheet: View {
     /// The saved voice, or the best installed one when the saved voice isn't on this device.
     private var voiceIdBinding: Binding<String> {
         Binding(
-            get: { VoiceChoice.selection(saved: draft.voice.voiceId, in: voiceChoices) },
+            get: { VoiceChoice.selection(saved: VoiceChoice.resolvedId(saved: draft.voice.voiceId, in: voiceChoices), in: voiceChoices) },
             set: { draft.voice.voiceId = $0 }
         )
     }

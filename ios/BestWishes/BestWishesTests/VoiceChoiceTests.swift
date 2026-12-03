@@ -41,4 +41,40 @@ final class VoiceChoiceTests: XCTestCase {
     func testDeviceHasAtLeastOneEnglishVoice() {
         XCTAssertFalse(VoiceChoice.installed.isEmpty)
     }
+
+    func testBestPrefersPremiumThenEnhancedInTheDeviceRegion() {
+        let all = [
+            v("sam", "Samantha", "en-US"),
+            v("ava-e", "Ava", "en-US", .enhanced),
+            v("ava-p", "Ava", "en-US", .premium),
+            v("ser-p", "Serena", "en-GB", .premium),
+        ]
+        XCTAssertEqual(VoiceChoice.best(in: all, locale: "en_US")?.id, "ava-p")
+        XCTAssertEqual(VoiceChoice.best(in: all, locale: "en_GB")?.id, "ser-p")
+        XCTAssertEqual(VoiceChoice.best(in: Array(all.filter { $0.id != "ava-p" }), locale: "en_US")?.id, "ava-e")
+    }
+
+    func testBestFallsBackToStandardAndNeverPicksPersonalVoice() {
+        var mine = v("me", "Mine", "en-US", .premium)
+        mine.isPersonal = true
+        XCTAssertEqual(VoiceChoice.best(in: [mine, v("sam", "Samantha", "en-US")], locale: "en_US")?.id, "sam")
+        XCTAssertNil(VoiceChoice.best(in: [], locale: "en_US"))
+    }
+
+    func testStockDefaultUpgradesButAChosenVoiceStays() {
+        let choices = [v("ava", "Ava", "en-US", .premium), v("dan", "Daniel", "en-GB"), v(VoiceChoice.stockDefaultId, "Samantha", "en-US")]
+        XCTAssertEqual(VoiceChoice.resolvedId(saved: VoiceChoice.stockDefaultId, in: choices), "ava")
+        XCTAssertEqual(VoiceChoice.resolvedId(saved: "dan", in: choices), "dan")
+        XCTAssertEqual(VoiceChoice.resolvedId(saved: "gone", in: choices), "ava")
+        let plain = [v(VoiceChoice.stockDefaultId, "Samantha", "en-US")]
+        XCTAssertEqual(VoiceChoice.resolvedId(saved: VoiceChoice.stockDefaultId, in: plain), VoiceChoice.stockDefaultId)
+    }
+
+    func testPersonalVoiceIsLabelledAndListedFirst() {
+        var mine = v("me", "Mine", "en-US")
+        mine.isPersonal = true
+        XCTAssertEqual(mine.label, "Mine · US · Personal Voice")
+        let ordered = VoiceChoice.choices(from: [v("ava", "Ava", "en-US", .premium), mine])
+        XCTAssertEqual(ordered.first?.id, "me")
+    }
 }

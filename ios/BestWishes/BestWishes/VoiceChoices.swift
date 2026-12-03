@@ -11,10 +11,13 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
     let name: String
     let language: String
     let quality: Quality
+    /// An iOS Personal Voice the person made themselves. Only listed once they allow it.
+    var isPersonal = false
 
     /// "Samantha · US", "Ava · US · Enhanced".
     var label: String {
         var parts = [name, Self.regionName(language)]
+        if isPersonal { parts.append("Personal Voice") }
         switch quality {
         case .standard: break
         case .enhanced: parts.append("Enhanced")
@@ -50,6 +53,7 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
             .filter { v in !novelty.contains { v.name.hasPrefix($0) } && !v.id.contains("eloquence") && !v.id.contains("speech.synthesis.voice") }
             .filter { seen.insert($0.id).inserted }
             .sorted { a, b in
+                if a.isPersonal != b.isPersonal { return a.isPersonal }
                 if a.quality != b.quality { return a.quality > b.quality }
                 let aUS = a.language == "en-US", bUS = b.language == "en-US"
                 if aUS != bUS { return aUS }
@@ -65,8 +69,49 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
             case .enhanced: quality = .enhanced
             default: quality = .standard
             }
-            return VoiceChoice(id: voice.identifier, name: voice.name, language: voice.language, quality: quality)
+            var personal = false
+            if #available(iOS 17.0, *) { personal = voice.voiceTraits.contains(.isPersonalVoice) }
+            return VoiceChoice(id: voice.identifier, name: voice.name, language: voice.language, quality: quality, isPersonal: personal)
         })
+    }
+
+    /// The voice a board that never picked one should use: the highest quality (Premium, then
+    /// Enhanced, then standard) in the device's language and region, else US English, else any
+    /// English. A Personal Voice is never chosen automatically; a person picks that on purpose.
+    static func best(in choices: [VoiceChoice], locale: String = Locale.current.identifier) -> VoiceChoice? {
+        let candidates = choices.filter { !$0.isPersonal }
+        let wanted = locale.replacingOccurrences(of: "_", with: "-")
+        for region in [wanted, "en-US"] {
+            let local = candidates.filter { $0.language == region }
+            if let top = local.max(by: { $0.quality < $1.quality }), top.quality > .standard { return top }
+        }
+        let anyEnglish = candidates.max { $0.quality < $1.quality }
+        if let anyEnglish, anyEnglish.quality > .standard { return anyEnglish }
+        return candidates.first { $0.language == wanted } ?? candidates.first { $0.language == "en-US" } ?? candidates.first
+    }
+
+    /// The stock compact voice saved on every board that never chose a voice.
+    static let stockDefaultId = BoardImportVoice.default.voiceId
+
+    /// Voice to speak with. The stock default, or a voice that was removed from the device,
+    /// upgrades to the best installed one. Any other saved voice is kept as chosen.
+    static func resolvedId(saved: String, in choices: [VoiceChoice]) -> String {
+        if saved != stockDefaultId, choices.contains(where: { $0.id == saved }) { return saved }
+        guard let best = best(in: choices) else { return saved }
+        if saved == stockDefaultId, best.quality == .standard { return saved }
+        return best.id
+    }
+
+    private static let cacheLock = NSLock()
+    nonisolated(unsafe) private static var cached: (at: Date, choices: [VoiceChoice])?
+
+    /// Installed voices, refreshed at most every 30 s so a tap never waits on the voice list.
+    static func installedCached() -> [VoiceChoice] {
+        cacheLock.lock(); defer { cacheLock.unlock() }
+        if let cached, Date().timeIntervalSince(cached.at) < 30 { return cached.choices }
+        let fresh = installed
+        cached = (Date(), fresh)
+        return fresh
     }
 
     /// The saved voice if it is still on this device, else the first choice, so the picker

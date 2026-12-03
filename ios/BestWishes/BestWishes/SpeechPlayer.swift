@@ -380,7 +380,7 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         }
         // An unknown or retired identifier (including after an iOS voice-list change)
         // must not leave the utterance silent: fall back to a language voice, then the default.
-        utterance.voice = AVSpeechSynthesisVoice(identifier: settings.voiceId)
+        utterance.voice = AVSpeechSynthesisVoice(identifier: VoiceChoice.resolvedId(saved: settings.voiceId, in: VoiceChoice.installedCached()))
             ?? AVSpeechSynthesisVoice(language: "en-US")
             ?? AVSpeechSynthesisVoice(language: "en-GB")
         let rate = max(0.1, min(settings.rate, 2.0))
