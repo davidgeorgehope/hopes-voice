@@ -72,6 +72,20 @@ enum BoardSlot: Identifiable, Hashable {
         if case .comingSoon = self { return true }
         return false
     }
+
+    /// Same occupant, moved to a new seat (used when an alphabet board is reflowed).
+    func placed(at coord: GridCoord) -> BoardSlot {
+        switch self {
+        case .empty:
+            return .empty(coord)
+        case .hidden(let item, _):
+            return .hidden(item, coord)
+        case .comingSoon(let item, _):
+            return .comingSoon(item, coord)
+        case .item(let item, _):
+            return .item(item, coord)
+        }
+    }
 }
 
 /// Per-button colors and an optional show-picture/show-word override. Stored on device as an overlay; not copied from any commercial AAC set.

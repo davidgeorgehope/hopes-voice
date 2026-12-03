@@ -253,6 +253,11 @@ extension CardStore {
 
     var importedPageCount: Int {
         guard let rows = importedBoardRows else { return 1 }
+        // Alphabet boards pick a denser one-page grid at display time, so a
+        // 4-row profile viewport must not spill X–Y–Z onto a second page.
+        if let title = importedBoardTitle, GlyphTile.isAlphabetBoardTitle(title) {
+            return 1
+        }
         let viewport = max(settings.viewportRows, 1)
         return max(Int(ceil(Double(rows) / Double(viewport))), 1)
     }

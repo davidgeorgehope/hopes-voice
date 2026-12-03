@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import SwiftUI
 @testable import BestWishes
 
 final class BoardImportTests: XCTestCase {
@@ -719,7 +720,7 @@ final class BoardImportTests: XCTestCase {
         XCTAssertNotEqual(store.style(for: .word(help)).contentMode, .wordOnly)
     }
 
-    private func lettersAndArticleDocument() throws -> (document: BoardImportDocument, raw: Data) {
+    private func lettersAndArticleDocument(profileRows: Int = 5) throws -> (document: BoardImportDocument, raw: Data) {
         var letterCells: [String] = []
         for i in 0..<26 {
             let label = String(UnicodeScalar(65 + i)!)
@@ -737,7 +738,7 @@ final class BoardImportTests: XCTestCase {
           "profile": {
             "displayName": "Child 1",
             "homeBoard": "home",
-            "grid": { "rows": 5, "cols": 6 },
+            "grid": { "rows": \(profileRows), "cols": 6 },
             "voice": { "engine": "system", "voiceId": "com.apple.voice.compact.en-US.Samantha", "rate": 1.0, "pitch": 1.0 },
             "messageBar": { "enabled": true, "speakOnTap": true, "speakOnBarTap": true, "clearAfterSpeak": false },
             "folderBehavior": { "returnHomeAfterSelection": false },
@@ -823,7 +824,96 @@ final class BoardImportTests: XCTestCase {
         XCTAssertNotEqual(store.style(for: pronoun!).contentMode, .wordOnly, "the pronoun I on Home keeps its picture")
     }
 
+    /// The imported profile often keeps a 4-row viewport, so a 5-row ABCs board
+    /// used to spill X–Y–Z onto a second page and leave a large empty band.
+    @MainActor
+    func testAlphabetBoardFitsOnOnePageWhenProfileViewportIsFourRows() throws {
+        let (document, data) = try lettersAndArticleDocument(profileRows: 4)
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bw-letters-onepage-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer(), profile: .child1)
+        store.applyImportedDocument(document, raw: data)
+
+        XCTAssertEqual(store.settings.viewportRows, 4, "other boards keep the profile viewport")
+
+        store.folderPath = ["abcs"]
+        XCTAssertEqual(store.importedPageCount, 1, "ABCs plus Go Back must fit on one page")
+        let rows = store.importedBoardRows ?? 0
+        let cols = store.importedBoardCols ?? 0
+        XCTAssertGreaterThanOrEqual(rows * cols, 27, "the packed alphabet grid seats Go Back and A–Z")
+        let labels = store.slots(rows: rows, columns: cols, editing: false)
+            .compactMap(\.item)
+            .map { store.displayLabel(for: $0) }
+        XCTAssertEqual(labels.filter { $0.count == 1 && $0.first!.isLetter }.count, 26)
+        XCTAssertTrue(labels.contains { $0.caseInsensitiveCompare("Go Back") == .orderedSame })
+
+        store.folderPath = []
+        // Home is a short pictured board; the 4-row viewport must not grow for it.
+        XCTAssertEqual(store.settings.viewportRows, 4)
+        XCTAssertLessThanOrEqual(store.importedBoardRows ?? 0, 4)
+    }
+
+    func testAlphabetPageGridFillsIPhoneAndIPadBoardAreaOnOnePage() {
+        // Board area under the nav and compact message bar, from typical device sizes.
+        let phones: [(String, CGSize, BoardChrome)] = [
+            ("iPhone", CGSize(width: 393, height: 640), BoardChrome.make(horizontalSizeClass: .compact, availableWidth: 393, columnCount: 6, availableHeight: 852)),
+            ("iPad", CGSize(width: 744, height: 1000), BoardChrome.make(horizontalSizeClass: .regular, availableWidth: 744, columnCount: 6, availableHeight: 1133)),
+        ]
+        for (name, available, chrome) in phones {
+            let verticalPadding = chrome.gridPadding + chrome.highlightStroke
+            let grid = LetterBoard.pageGrid(
+                cellCount: 27,
+                available: available,
+                horizontalPadding: chrome.gridPadding,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing,
+                preferredCols: 6
+            )
+            XCTAssertGreaterThanOrEqual(grid.rows * grid.cols, 27, "\(name): seats for Go Back and A–Z")
+            XCTAssertEqual(
+                BoardPaging.pageCount(totalRows: grid.rows, rowsPerPage: grid.rows),
+                1,
+                "\(name): the chosen grid is a single page"
+            )
+            let usedHeight = verticalPadding * 2
+                + grid.cellHeight * CGFloat(grid.rows)
+                + chrome.gridSpacing * CGFloat(max(grid.rows - 1, 0))
+            XCTAssertLessThanOrEqual(usedHeight, available.height + 0.5, "\(name): rows must fit in the board area")
+            XCTAssertGreaterThan(
+                usedHeight / available.height,
+                0.85,
+                "\(name): the alphabet grid should fill the leftover band, not leave a large empty region (used \(usedHeight) of \(available.height))"
+            )
+            let usedWidth = chrome.gridPadding * 2
+                + grid.cellWidth * CGFloat(grid.cols)
+                + chrome.gridSpacing * CGFloat(max(grid.cols - 1, 0))
+            XCTAssertGreaterThan(usedWidth / available.width, 0.85, "\(name): columns should span the board width")
+            XCTAssertGreaterThan(grid.cellWidth, 40, "\(name): tiles stay tappable")
+            XCTAssertGreaterThan(grid.cellHeight, 40, "\(name): tiles stay tappable")
+        }
+    }
+
+    func testAlphabetPageGridDoesNotApplyToANormalPicturedBoardHeight() {
+        // Pictured boards still use the 1.6 aspect cap, so a 4-row 6-col phone
+        // board may leave unused height. That path must stay unchanged.
+        let chrome = BoardChrome.make(horizontalSizeClass: .compact, availableWidth: 393, columnCount: 6, availableHeight: 852)
+        let verticalPadding = chrome.gridPadding + chrome.highlightStroke
+        let cellWidth = chrome.cellWidth(columns: 6)
+        let capped = chrome.boardCellHeight(
+            available: 640,
+            rows: 4,
+            cellWidth: cellWidth,
+            verticalPadding: verticalPadding,
+            spacing: chrome.gridSpacing
+        )
+        XCTAssertLessThanOrEqual(capped, cellWidth * BoardChrome.maximumCellAspect + 0.5)
+        let used = verticalPadding * 2 + capped * 4 + chrome.gridSpacing * 3
+        XCTAssertLessThan(used / 640, 0.85, "sanity: the old 4-row cap is what left wasted space")
+    }
+
 }
+
 
 /// Tap-flow behavior of imported boards: what a tap adds to the message bar and which board
 /// shows next. Covers word cells that open a board, speaking and silent folders, home/back

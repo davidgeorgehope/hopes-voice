@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// A `bestwishes.board/v1` document. The format is public; a real child's file is not.
@@ -221,16 +222,152 @@ enum NumberBoard {
 
 /// An alphabet board (ABCs, Letters, …) shows A–Z as text-only glyphs, not generated pictures.
 enum LetterBoard {
+    /// A one-page grid that fills the available board area.
+    struct PageGrid: Equatable, Sendable {
+        var rows: Int
+        var cols: Int
+        var cellWidth: CGFloat
+        var cellHeight: CGFloat
+    }
+
+    static func isAlphabetBoard(_ board: BoardImportBoard) -> Bool {
+        GlyphTile.isAlphabetBoardTitle(board.title)
+    }
+
+    /// Tightest rows×cols that seats `cellCount` buttons, staying in the usual 2...8 range.
+    static func compactGrid(cellCount: Int, preferredCols: Int? = nil) -> (rows: Int, cols: Int) {
+        let count = max(cellCount, 1)
+        let colRange = GridLayout.allowedColumnRange
+        let rowRange = GridLayout.allowedRowRange
+        if let preferred = preferredCols, colRange.contains(preferred) {
+            let rows = max((count + preferred - 1) / preferred, 1)
+            if rowRange.contains(rows) {
+                return (rows, preferred)
+            }
+        }
+        var best: (rows: Int, cols: Int)?
+        var bestLeftover = Int.max
+        var bestBalance = Int.max
+        for cols in colRange {
+            let rows = max((count + cols - 1) / cols, 1)
+            guard rowRange.contains(rows) else { continue }
+            let leftover = rows * cols - count
+            let balance = abs(rows - cols)
+            if leftover < bestLeftover || (leftover == bestLeftover && balance < bestBalance) {
+                bestLeftover = leftover
+                bestBalance = balance
+                best = (rows, cols)
+            }
+        }
+        return best ?? (max((count + 5) / 6, 1), 6)
+    }
+
+    /// Pick rows and columns so `cellCount` tiles share the board area on one page.
+    /// Tiles fill the leftover height instead of stopping at the pictured-card aspect cap.
+    static func pageGrid(
+        cellCount: Int,
+        available: CGSize,
+        horizontalPadding: CGFloat,
+        verticalPadding: CGFloat,
+        spacing: CGFloat,
+        preferredCols: Int? = nil,
+        columnRange: ClosedRange<Int> = GridLayout.allowedColumnRange,
+        rowRange: ClosedRange<Int> = GridLayout.allowedRowRange,
+        minimumCellSide: CGFloat = 44
+    ) -> PageGrid {
+        let count = max(cellCount, 1)
+        var best: PageGrid?
+        var bestScore: CGFloat = -.greatestFiniteMagnitude
+        for cols in columnRange {
+            let rows = max((count + cols - 1) / cols, 1)
+            guard rowRange.contains(rows) else { continue }
+            let cellWidth = (
+                available.width
+                    - horizontalPadding * 2
+                    - spacing * CGFloat(max(cols - 1, 0))
+            ) / CGFloat(cols)
+            let cellHeight = (
+                available.height
+                    - verticalPadding * 2
+                    - spacing * CGFloat(max(rows - 1, 0))
+            ) / CGFloat(rows)
+            guard cellWidth >= minimumCellSide, cellHeight >= minimumCellSide else { continue }
+            // Prefer large, less-skinny tiles. A small bonus keeps an existing column
+            // count when two grids are essentially the same size.
+            var score = min(cellWidth, cellHeight)
+            if preferredCols == cols {
+                score += 4
+            }
+            score -= CGFloat(rows * cols - count) * 0.25
+            if score > bestScore {
+                bestScore = score
+                best = PageGrid(rows: rows, cols: cols, cellWidth: cellWidth, cellHeight: cellHeight)
+            }
+        }
+        if let best {
+            return best
+        }
+        let packed = compactGrid(cellCount: count, preferredCols: preferredCols)
+        let cols = packed.cols
+        let rows = packed.rows
+        let cellWidth = max(
+            (
+                available.width
+                    - horizontalPadding * 2
+                    - spacing * CGFloat(max(cols - 1, 0))
+            ) / CGFloat(max(cols, 1)),
+            minimumCellSide
+        )
+        let cellHeight = max(
+            (
+                available.height
+                    - verticalPadding * 2
+                    - spacing * CGFloat(max(rows - 1, 0))
+            ) / CGFloat(max(rows, 1)),
+            minimumCellSide
+        )
+        return PageGrid(rows: rows, cols: cols, cellWidth: cellWidth, cellHeight: cellHeight)
+    }
+
+
+    /// Place occupied seats in reading order onto a new rows×cols grid.
+    static func reflow(_ slots: [BoardSlot], rows: Int, cols: Int) -> [BoardSlot] {
+        let rows = max(rows, 1)
+        let cols = max(cols, 1)
+        let items = slots.filter { $0.item != nil }.sorted {
+            if $0.coord.row != $1.coord.row { return $0.coord.row < $1.coord.row }
+            return $0.coord.col < $1.coord.col
+        }
+        return (0..<(rows * cols)).map { index in
+            let coord = GridCoord.rowMajor(index: index, columns: cols)
+            if index < items.count {
+                return items[index].placed(at: coord)
+            }
+            return .empty(coord)
+        }
+    }
+
     static func repaired(_ board: BoardImportBoard) -> BoardImportBoard {
         guard GlyphTile.isAlphabetBoardTitle(board.title) else { return board }
         var board = board
-        board.cells = board.cells.map { cell in
-            var cell = cell
+        let ordered = board.cells.sorted {
+            if $0.row != $1.row { return $0.row < $1.row }
+            return $0.col < $1.col
+        }
+        let packed = compactGrid(cellCount: max(ordered.count, 1), preferredCols: board.cols)
+        var cells: [BoardImportCell] = []
+        for (index, var cell) in ordered.enumerated() {
+            let coord = GridCoord.rowMajor(index: index, columns: packed.cols)
+            cell.row = coord.row
+            cell.col = coord.col
             if GlyphTile.isSingleLetter(cell.label) {
                 cell.image = BoardImportImage(source: "none", prompt: nil, path: nil)
             }
-            return cell
+            cells.append(cell)
         }
+        board.cells = cells
+        board.rows = packed.rows
+        board.cols = packed.cols
         return board
     }
 }

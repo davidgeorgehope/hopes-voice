@@ -87,6 +87,9 @@ struct ContentView: View {
 
     private var defaultBoardColumns: Int {
         if showsCoreWordHome { return CoreWords.columnsPerRow }
+        if isAlphabetBoard {
+            return alphabetCompactGrid.cols
+        }
         let columns = grid.columnCount(forFolder: defaultBoardFolderId)
         let rows = grid.rowCount(forFolder: defaultBoardFolderId)
         return turnsDefaultBoard ? max(columns, rows) : columns
@@ -97,6 +100,9 @@ struct ContentView: View {
             let count = store.coreHomeItems.count
             return max((count + CoreWords.columnsPerRow - 1) / CoreWords.columnsPerRow, 1)
         }
+        if isAlphabetBoard {
+            return alphabetCompactGrid.rows
+        }
         let columns = grid.columnCount(forFolder: defaultBoardFolderId)
         let rows = grid.rowCount(forFolder: defaultBoardFolderId)
         return turnsDefaultBoard ? min(columns, rows) : rows
@@ -106,6 +112,19 @@ struct ContentView: View {
     /// Imported boards carry their own sizes, so this is nil there.
     private var defaultBoardFolderId: String? {
         store.hasImportedBoard ? nil : store.folderPath.last
+    }
+
+    /// ABCs / Alphabet / Letters (imported or a starter folder).
+    private var isAlphabetBoard: Bool {
+        GlyphTile.isAlphabetBoardTitle(store.currentFolderName ?? "")
+    }
+
+    private var alphabetCompactGrid: (rows: Int, cols: Int) {
+        LetterBoard.compactGrid(
+            cellCount: max(store.currentItems.count, 1),
+            preferredCols: store.importedBoardCols
+                ?? grid.columnCount(forFolder: defaultBoardFolderId)
+        )
     }
 
     init(
@@ -1458,23 +1477,36 @@ struct ContentView: View {
             let rowsForSize = mode.isEditing ? max(defaultBoardRows, occupiedRows) : occupiedRows
             let totalRows = mode.isEditing ? max((slots.count + cols - 1) / cols, rowsForSize) : occupiedRows
             let verticalPadding = chrome.gridPadding + chrome.highlightStroke
-            let cellWidth = chrome.cellWidth(columns: cols)
             let usableHeight = max(geo.size.height - geo.safeAreaInsets.bottom, 1)
-            let cellHeight = chrome.boardCellHeight(
+            let alphabet = isAlphabetBoard
+                ? LetterBoard.pageGrid(
+                    cellCount: max(slots.filter { $0.item != nil }.count, 1),
+                    available: CGSize(width: geo.size.width, height: usableHeight),
+                    horizontalPadding: chrome.gridPadding,
+                    verticalPadding: verticalPadding,
+                    spacing: chrome.gridSpacing,
+                    preferredCols: cols
+                )
+                : nil
+            let displaySlots = alphabet.map { LetterBoard.reflow(slots, rows: $0.rows, cols: $0.cols) } ?? slots
+            let gridCols = alphabet?.cols ?? cols
+            let gridRows = alphabet?.rows ?? totalRows
+            let cellWidth = alphabet?.cellWidth ?? chrome.cellWidth(columns: cols)
+            let cellHeight = alphabet?.cellHeight ?? chrome.boardCellHeight(
                 available: usableHeight,
                 rows: max(rowsForSize, 1),
                 cellWidth: cellWidth,
                 verticalPadding: verticalPadding,
                 spacing: chrome.gridSpacing
             )
-            let visibleRows = chrome.rowsThatFit(
+            let visibleRows = alphabet?.rows ?? chrome.rowsThatFit(
                 available: usableHeight,
                 cellHeight: cellHeight,
                 verticalPadding: verticalPadding,
                 spacing: chrome.gridSpacing
             )
-            let rowsPerPage = max(forceRowsPerPage ?? visibleRows, 1)
-            let pageCount = BoardPaging.pageCount(totalRows: totalRows, rowsPerPage: rowsPerPage)
+            let rowsPerPage = alphabet?.rows ?? max(forceRowsPerPage ?? visibleRows, 1)
+            let pageCount = alphabet != nil ? 1 : BoardPaging.pageCount(totalRows: gridRows, rowsPerPage: rowsPerPage)
             let pageHeight = geo.size.height
             ScrollView(.vertical) {
                 // A regular VStack + a hard frame, so a page is exactly the board
@@ -1485,14 +1517,14 @@ struct ContentView: View {
                         ZStack(alignment: .top) {
                             Color.clear
                             LazyVGrid(
-                                columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: chrome.gridSpacing), count: cols),
+                                columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: chrome.gridSpacing), count: gridCols),
                                 spacing: chrome.gridSpacing
                             ) {
-                                ForEach(0..<(rowsPerPage * cols), id: \.self) { index in
-                                    let slotIndex = page * rowsPerPage * cols + index
+                                ForEach(0..<(rowsPerPage * gridCols), id: \.self) { index in
+                                    let slotIndex = page * rowsPerPage * gridCols + index
                                     Group {
-                                        if slotIndex < totalRows * cols, slotIndex < slots.count {
-                                            boardSlotCell(slots[slotIndex])
+                                        if slotIndex < gridRows * gridCols, slotIndex < displaySlots.count {
+                                            boardSlotCell(displaySlots[slotIndex])
                                         } else {
                                             Color.clear
                                         }
@@ -1567,32 +1599,46 @@ struct ContentView: View {
     private func filledImportGrid(slots: [BoardSlot], rowStart: Int, rows: Int, cols: Int) -> some View {
         let rows = max(rows, 1)
         let cols = max(cols, 1)
-        let lookup = Dictionary(uniqueKeysWithValues: slots.map { ($0.coord, $0) })
         let verticalPadding = chrome.gridPadding + chrome.highlightStroke
         return GeometryReader { geo in
-            let cellWidth = chrome.cellWidth(columns: cols)
-            let occupied = (0..<rows).filter { row in
-                (0..<cols).contains { col in
-                    lookup[GridCoord(row: rowStart + row, col: col)]?.item != nil
+            let usableHeight = max(geo.size.height - geo.safeAreaInsets.bottom, 1)
+            let alphabet = isAlphabetBoard
+                ? LetterBoard.pageGrid(
+                    cellCount: max(slots.filter { $0.item != nil }.count, 1),
+                    available: CGSize(width: geo.size.width, height: usableHeight),
+                    horizontalPadding: chrome.gridPadding,
+                    verticalPadding: verticalPadding,
+                    spacing: chrome.gridSpacing,
+                    preferredCols: cols
+                )
+                : nil
+            let displaySlots = alphabet.map { LetterBoard.reflow(slots, rows: $0.rows, cols: $0.cols) } ?? slots
+            let displayLookup = Dictionary(uniqueKeysWithValues: displaySlots.map { ($0.coord, $0) })
+            let gridCols = alphabet?.cols ?? cols
+            let gridRows = alphabet?.rows ?? rows
+            let gridRowStart = alphabet == nil ? rowStart : 0
+            let cellWidth = alphabet?.cellWidth ?? chrome.cellWidth(columns: cols)
+            let occupied = (0..<gridRows).filter { row in
+                (0..<gridCols).contains { col in
+                    displayLookup[GridCoord(row: gridRowStart + row, col: col)]?.item != nil
                 }
             }.count
-            let rowsForSize = mode.isEditing ? rows : max(occupied, 1)
-            let usableHeight = max(geo.size.height - geo.safeAreaInsets.bottom, 1)
-            let cellHeight = chrome.boardCellHeight(
+            let rowsForSize = mode.isEditing ? gridRows : max(occupied, 1)
+            let cellHeight = alphabet?.cellHeight ?? chrome.boardCellHeight(
                 available: usableHeight,
                 rows: rowsForSize,
                 cellWidth: cellWidth,
                 verticalPadding: verticalPadding,
                 spacing: chrome.gridSpacing
             )
-            let visibleRows = chrome.rowsThatFit(
+            let visibleRows = alphabet?.rows ?? chrome.rowsThatFit(
                 available: usableHeight,
                 cellHeight: cellHeight,
                 verticalPadding: verticalPadding,
                 spacing: chrome.gridSpacing
             )
-            let rowsPerPage = max(forceRowsPerPage ?? visibleRows, 1)
-            let pageCount = BoardPaging.pageCount(totalRows: rows, rowsPerPage: rowsPerPage)
+            let rowsPerPage = alphabet?.rows ?? max(forceRowsPerPage ?? visibleRows, 1)
+            let pageCount = alphabet != nil ? 1 : BoardPaging.pageCount(totalRows: gridRows, rowsPerPage: rowsPerPage)
             let pageHeight = geo.size.height
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
@@ -1600,16 +1646,16 @@ struct ContentView: View {
                         ZStack(alignment: .top) {
                             Color.clear
                             LazyVGrid(
-                                columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: chrome.gridSpacing), count: cols),
+                                columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: chrome.gridSpacing), count: gridCols),
                                 spacing: chrome.gridSpacing
                             ) {
-                                ForEach(0..<(rowsPerPage * cols), id: \.self) { index in
-                                    let row = rowStart + page * rowsPerPage + index / cols
-                                    let col = index % cols
+                                ForEach(0..<(rowsPerPage * gridCols), id: \.self) { index in
+                                    let row = gridRowStart + page * rowsPerPage + index / gridCols
+                                    let col = index % gridCols
                                     let coord = GridCoord(row: row, col: col)
                                     Group {
-                                        if row < rowStart + rows {
-                                            boardSlotCell(lookup[coord] ?? .empty(coord))
+                                        if row < gridRowStart + gridRows {
+                                            boardSlotCell(displayLookup[coord] ?? .empty(coord))
                                         } else {
                                             Color.clear
                                         }
