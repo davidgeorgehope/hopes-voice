@@ -1,9 +1,11 @@
 #!/bin/zsh
 # Exercise the Hope's Voice build already installed on a device (TestFlight / App Store)
-# without replacing it. The UI test runner is built under a separate ".launchcheck" bundle
-# ID and the xctestrun is stripped of the host app, so nothing is installed over the real app.
+# without replacing it. The UI test runner is built under separate ".launchcheck" bundle
+# IDs; XCTest also installs its own ".launchcheck" copy as the nominal target app, but the test
+# drives the real app by bundle ID, so nothing is installed over the real app.
 # usage: ios/scripts/testflight-device-check.sh DEVICE_UDID EXPECTED_BUILD OUT_DIR [TEAM_ID]
 set -u
+export PATH=$PATH:/opt/homebrew/bin  # idevicecrashreport
 UDID=$1; EXPECT=$2; OUT=$3; TEAM=${4:-4P2629648N}
 BID=com.davidgeorgehope.hopesvoice
 HERE=${0:A:h}; PROJ=$HERE/../BestWishes
@@ -19,12 +21,18 @@ for a in d["result"]["apps"]:
         print(f'{a.get("version")}({a.get("bundleVersion")}) dev={a.get("builtByDeveloper")}')
 PY
 }
-check_intact() {
+check_intact() {  # build number from devicectl; TestFlight origin from the home screen "Beta" badge
+  # (devicectl's builtByDeveloper flag stays true after a TestFlight install, so it can't be used).
   local s; s=$(app_state); echo "[$1] installed $BID: $s"
-  [[ $s == *"($EXPECT) dev=False"* ]] || { echo "STOP: installed app is not the distributed build $EXPECT"; exit 3; }
+  [[ $s == *"($EXPECT)"* ]] || { echo "STOP: installed app is not build $EXPECT"; exit 3; }
+  $HERE/drive-device-app.sh $UDID com.apple.springboard "" $OUT beta-$1 >/dev/null 2>&1
+  if grep -q "label: 'Hope's Voice', value: Beta" $OUT/shots-beta-$1/*.txt 2>/dev/null; then
+    echo "[$1] home screen shows Hope's Voice as Beta (TestFlight)"
+  else
+    echo "STOP: home screen does not show Hope's Voice as a TestFlight Beta"; exit 3
+  fi
 }
 
-check_intact before
 cat > $OUT/runner.xcconfig <<CFG
 BW_ID_BestWishes = $BID.launchcheck
 BW_ID_BestWishesTests = $BID.launchcheck.tests
@@ -36,15 +44,18 @@ ls $DD/Build/Products/*.xctestrun >/dev/null 2>&1 || (cd $PROJ && xcodebuild bui
   -destination generic/platform=iOS -allowProvisioningUpdates -derivedDataPath $DD > $OUT/build.log 2>&1) \
   || { echo "BUILD FAILED (see $OUT/build.log)"; exit 2; }
 
-RUN=$(ls $DD/Build/Products/*.xctestrun | head -1); TR=$OUT/installed-only.xctestrun
+check_intact before
+
+RUN=$(ls $DD/Build/Products/BestWishes_*.xctestrun | head -1); TR=${RUN:h}/installed-only.xctestrun
 python3 - "$RUN" "$TR" <<'PY'
 import plistlib, sys
 p = plistlib.load(open(sys.argv[1], "rb"))
 def strip(t):
-    for k in ("UITargetAppPath", "UITargetAppBundleIdentifier", "UITargetAppEnvironmentVariables",
-              "UITargetAppCommandLineArguments"):
-        t.pop(k, None)
-    t["DependentProductPaths"] = [x for x in t.get("DependentProductPaths", []) if "BestWishesUITests" in x]
+    # XCTest insists on a target app; it must be the separate .launchcheck copy, never the real app.
+    import os
+    app = t["UITargetAppPath"].replace("__TESTROOT__", os.path.dirname(sys.argv[1]))
+    bid = plistlib.load(open(app + "/Info.plist", "rb"))["CFBundleIdentifier"]
+    assert bid.endswith(".launchcheck"), f"target app is {bid}, refusing"
     t.setdefault("EnvironmentVariables", {})["HV_INSTALLED_APP_CHECK"] = "1"
     t["OnlyTestIdentifiers"] = ["InstalledAppCheckUITests/testInstalledAppScenario"]
 if "TestConfigurations" in p:  # format 2
@@ -66,5 +77,7 @@ check_intact after
 xcrun xcresulttool export attachments --path $OUT/ui.xcresult --output-path $OUT/shots >/dev/null 2>&1
 mkdir -p $OUT/crash; idevicecrashreport -k -u $UDID $OUT/crash >/dev/null 2>&1
 echo "crash logs: $(ls $OUT/crash | grep -iE 'BestWishes|Hope' | tr '\n' ' ')"
-xcrun devicectl device uninstall app --device $UDID $BID.launchcheck.uitests.xctrunner >/dev/null 2>&1
-check_intact cleanup
+for b in $BID.launchcheck.uitests.xctrunner $BID.launchcheck; do
+  xcrun devicectl device uninstall app --device $UDID $b >/dev/null 2>&1 && echo "uninstalled $b"
+done
+echo "[cleanup] installed $BID: $(app_state)"
