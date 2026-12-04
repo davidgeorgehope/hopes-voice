@@ -363,4 +363,40 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(store.settings.chromeLayoutVersion, ProfileSettings.currentChromeLayoutVersion)
         XCTAssertEqual(cache.loadMessageBarSettings(for: .child1).style, "compactBlue")
     }
+
+    func testBackgroundPaletteHexesAreValidAndDistinct() {
+        let hexes = BoardBackgroundPalette.swatches.map(\.hex)
+        XCTAssertEqual(Set(hexes).count, hexes.count)
+        XCTAssertTrue(hexes.contains(ProfileSettings.unifiedBoardBackgroundHex), "the default canvas is one of the swatches")
+        for hex in hexes {
+            XCTAssertEqual(BoardBackgroundPalette.normalized(hex), hex)
+        }
+        XCTAssertEqual(BoardBackgroundPalette.normalized(" #e8f1fb "), "E8F1FB")
+        XCTAssertNil(BoardBackgroundPalette.normalized("blue"))
+        XCTAssertNil(BoardBackgroundPalette.normalized("12345"))
+        XCTAssertNil(BoardBackgroundPalette.normalized(""))
+    }
+
+    func testPickedBackgroundSwatchSurvivesRelaunchPerProfile() {
+        var child1 = BoardSettingsSheet.initialDraft(store: store, grid: grid)
+        child1.backgroundHex = BoardBackgroundPalette.swatches.first { $0.name == "Light blue" }!.hex
+        BoardSettingsSheet.apply(child1, store: store, grid: grid, profiles: profiles, displayName: "")
+
+        profiles.switchTo(.child2, overlay: store, grid: grid)
+        var child2 = BoardSettingsSheet.initialDraft(store: store, grid: grid)
+        child2.backgroundHex = "#fff6d6"
+        BoardSettingsSheet.apply(child2, store: store, grid: grid, profiles: profiles, displayName: "")
+
+        XCTAssertEqual(relaunch(profile: .child1).store.settings.backgroundHex, "E8F1FB")
+        XCTAssertEqual(relaunch(profile: .child2).store.settings.backgroundHex, "FFF6D6")
+    }
+
+    func testTypoInBackgroundKeepsThePreviousColor() {
+        var draft = BoardSettingsSheet.initialDraft(store: store, grid: grid)
+        draft.backgroundHex = "F2F2F2"
+        BoardSettingsSheet.apply(draft, store: store, grid: grid, profiles: profiles, displayName: "")
+        draft.backgroundHex = "F2F2"
+        BoardSettingsSheet.apply(draft, store: store, grid: grid, profiles: profiles, displayName: "")
+        XCTAssertEqual(relaunch(profile: .child1).store.settings.backgroundHex, "F2F2F2")
+    }
 }
