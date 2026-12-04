@@ -149,7 +149,12 @@ final class StressUITests: XCTestCase {
     func testOtherAppsThenReturn() {
         let app = XCUIApplication()
         launch(app, "other apps")
+        #if targetEnvironment(simulator)
+        // Recent simulator runtimes ship only Settings and Safari of these.
+        let others = ["com.apple.Preferences", "com.apple.mobilesafari"]
+        #else
         let others = ["com.apple.Preferences", "com.apple.calculator", "com.apple.mobilesafari", "com.apple.camera"]
+        #endif
         for (round, bundle) in (others + others).enumerated() {
             let other = XCUIApplication(bundleIdentifier: bundle)
             other.activate()
