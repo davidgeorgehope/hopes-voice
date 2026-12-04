@@ -260,13 +260,46 @@ struct SwitchKeyCatcher: UIViewRepresentable {
 
 final class SwitchKeyView: UIView {
     var onKey: ((String) -> Bool)?
+    /// Presses this view swallowed in `pressesBegan`. UIKit requires that a press kept from
+    /// `super` at the start is also kept from it when it changes, ends, or is cancelled;
+    /// handing UIKit only half of a press can leave a key stuck down or trip the focus engine.
+    private var swallowed = Set<ObjectIdentifier>()
 
     override var canBecomeFirstResponder: Bool { true }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        if let key = presses.first?.key, let name = SwitchScanner.keyName(from: key), onKey?(name) == true {
-            return
+        var passOn = Set<UIPress>()
+        for press in presses {
+            if let key = press.key, let name = SwitchScanner.keyName(from: key), onKey?(name) == true {
+                swallowed.insert(ObjectIdentifier(press))
+            } else {
+                passOn.insert(press)
+            }
         }
-        super.pressesBegan(presses, with: event)
+        if !passOn.isEmpty { super.pressesBegan(passOn, with: event) }
+    }
+
+    override func pressesChanged(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let passOn = presses.filter { !swallowed.contains(ObjectIdentifier($0)) }
+        if !passOn.isEmpty { super.pressesChanged(passOn, with: event) }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let passOn = finish(presses)
+        if !passOn.isEmpty { super.pressesEnded(passOn, with: event) }
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let passOn = finish(presses)
+        if !passOn.isEmpty { super.pressesCancelled(passOn, with: event) }
+    }
+
+    /// Forgets swallowed presses that are over and returns the ones UIKit should still see.
+    private func finish(_ presses: Set<UIPress>) -> Set<UIPress> {
+        var passOn = Set<UIPress>()
+        for press in presses {
+            if swallowed.remove(ObjectIdentifier(press)) == nil { passOn.insert(press) }
+        }
+        return passOn
     }
 }

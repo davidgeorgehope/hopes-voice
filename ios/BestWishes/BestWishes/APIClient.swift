@@ -241,7 +241,7 @@ struct APIClient: Sendable {
         try throwIfNeeded(response, data: data)
     }
 
-    func absoluteURL(for path: String) -> URL? {
+    nonisolated func absoluteURL(for path: String) -> URL? {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         // Empty paths must not become the API root. Imported buttons have no
         // server recording, and treating "" as a remote URL would start a silent

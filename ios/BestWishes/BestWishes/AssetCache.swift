@@ -59,6 +59,24 @@ final class AssetCache: Sendable {
         try? fileManager.createDirectory(at: resolved, withIntermediateDirectories: true)
     }
 
+    /// Decodes a saved JSON file. A file that exists but no longer decodes (cut short, or written
+    /// by an older or newer app) is copied to `<name>.unreadable` before the caller falls back to
+    /// a default. Otherwise the next save would silently replace the only copy of a family's
+    /// changes. The first unreadable copy is kept; later ones don't overwrite it.
+    nonisolated func decodeOrSetAside<T: Decodable>(_ type: T.Type, at url: URL) -> T? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            let aside = url.appendingPathExtension("unreadable")
+            if !FileManager.default.fileExists(atPath: aside.path) {
+                try? data.write(to: aside, options: .atomic)
+            }
+            print("BestWishes: \(url.lastPathComponent) did not decode, kept a copy: \(error)")
+            return nil
+        }
+    }
+
     nonisolated func directory(for slug: String) -> URL {
         root.appendingPathComponent("assets", isDirectory: true)
             .appendingPathComponent(slug, isDirectory: true)
@@ -68,7 +86,7 @@ final class AssetCache: Sendable {
         directory(for: slug).appendingPathComponent("image.png")
     }
 
-    func audioURL(for slug: String) -> URL {
+    nonisolated func audioURL(for slug: String) -> URL {
         directory(for: slug).appendingPathComponent("audio.mp3")
     }
 
@@ -76,12 +94,12 @@ final class AssetCache: Sendable {
         fileManager.fileExists(atPath: imageURL(for: slug).path)
     }
 
-    func hasAudio(_ slug: String) -> Bool {
+    nonisolated func hasAudio(_ slug: String) -> Bool {
         fileManager.fileExists(atPath: audioURL(for: slug).path)
     }
 
     /// Drop a cached server or starter MP3. Recorded caregiver voices are a different file.
-    func removeAudio(_ slug: String) {
+    nonisolated func removeAudio(_ slug: String) {
         try? fileManager.removeItem(at: audioURL(for: slug))
     }
 
@@ -125,15 +143,15 @@ final class AssetCache: Sendable {
         try? fileManager.removeItem(at: image)
     }
 
-    func recordedVoiceURL(for slug: String) -> URL {
+    nonisolated func recordedVoiceURL(for slug: String) -> URL {
         directory(for: slug).appendingPathComponent("voice.m4a")
     }
 
-    func recordedVoiceMarkerURL(for slug: String) -> URL {
+    nonisolated func recordedVoiceMarkerURL(for slug: String) -> URL {
         directory(for: slug).appendingPathComponent("voice.local")
     }
 
-    func hasRecordedVoice(_ slug: String) -> Bool {
+    nonisolated func hasRecordedVoice(_ slug: String) -> Bool {
         fileManager.fileExists(atPath: recordedVoiceURL(for: slug).path)
             && fileManager.fileExists(atPath: recordedVoiceMarkerURL(for: slug).path)
     }
@@ -233,8 +251,7 @@ final class AssetCache: Sendable {
     }
 
     func loadCachedCards() -> [Card] {
-        guard let data = try? Data(contentsOf: cardsIndexURL) else { return [] }
-        return (try? JSONDecoder().decode([Card].self, from: data)) ?? []
+        return decodeOrSetAside([Card].self, at: cardsIndexURL) ?? []
     }
 
     func saveGrouping(_ grouping: BoardGrouping) {
@@ -247,13 +264,11 @@ final class AssetCache: Sendable {
     }
 
     func loadGrouping() -> BoardGrouping? {
-        guard let data = try? Data(contentsOf: groupingURL) else { return nil }
-        return try? JSONDecoder().decode(BoardGrouping.self, from: data)
+        return decodeOrSetAside(BoardGrouping.self, at: groupingURL)
     }
 
     func loadAddedFolderShare() -> AddedFolderShareStore {
-        guard let data = try? Data(contentsOf: addedFolderShareURL),
-              let store = try? JSONDecoder().decode(AddedFolderShareStore.self, from: data) else {
+        guard let store = decodeOrSetAside(AddedFolderShareStore.self, at: addedFolderShareURL) else {
             return AddedFolderShareStore()
         }
         return store
@@ -333,8 +348,7 @@ final class AssetCache: Sendable {
     private var boardETagsURL: URL { root.appendingPathComponent("board-etags.json") }
 
     private func loadETagFile() -> [String: String] {
-        guard let data = try? Data(contentsOf: boardETagsURL) else { return [:] }
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: String].self, at: boardETagsURL) ?? [:]
     }
 
     /// Local hide overlay. Not a server DELETE — persists next to grouping.json.
@@ -370,8 +384,7 @@ final class AssetCache: Sendable {
     }
 
     func loadFolderPath(for profile: KidProfile) -> [String] {
-        guard let data = try? Data(contentsOf: folderPathFileURL(for: profile)) else { return [] }
-        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+        return decodeOrSetAside([String].self, at: folderPathFileURL(for: profile)) ?? []
     }
 
     
@@ -385,8 +398,7 @@ final class AssetCache: Sendable {
     }
 
     func loadRecentSearches(for profile: KidProfile) -> [String] {
-        guard let data = try? Data(contentsOf: recentSearchesFileURL(for: profile)) else { return [] }
-        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+        return decodeOrSetAside([String].self, at: recentSearchesFileURL(for: profile)) ?? []
     }
 
     func recentSearchesFileURL(for profile: KidProfile) -> URL {
@@ -431,8 +443,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadOrderOverlays(for profile: KidProfile) -> [String: [String]] {
-        guard let data = try? Data(contentsOf: orderFileURL(for: profile)) else { return [:] }
-        return (try? JSONDecoder().decode([String: [String]].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: [String]].self, at: orderFileURL(for: profile)) ?? [:]
     }
 
     /// Local display-label overlay keyed by slug. Server `word` is unchanged.
@@ -447,8 +458,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadLabelOverlays(for profile: KidProfile) -> [String: String] {
-        guard let data = try? Data(contentsOf: labelsFileURL(for: profile)) else { return [:] }
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: String].self, at: labelsFileURL(for: profile)) ?? [:]
     }
 
     func orderFileURL(for profile: KidProfile) -> URL {
@@ -470,8 +480,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadPositionOverlays(for profile: KidProfile) -> [String: [String: GridCoord]] {
-        guard let data = try? Data(contentsOf: positionsFileURL(for: profile)) else { return [:] }
-        return (try? JSONDecoder().decode([String: [String: GridCoord]].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: [String: GridCoord]].self, at: positionsFileURL(for: profile)) ?? [:]
     }
 
     func positionsFileURL(for profile: KidProfile) -> URL {
@@ -489,8 +498,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadSpeakOverlays(for profile: KidProfile) -> [String: String] {
-        guard let data = try? Data(contentsOf: speakFileURL(for: profile)) else { return [:] }
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: String].self, at: speakFileURL(for: profile)) ?? [:]
     }
 
     func speakFileURL(for profile: KidProfile) -> URL {
@@ -508,8 +516,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadStyleOverlays(for profile: KidProfile) -> [String: CellStyle] {
-        guard let data = try? Data(contentsOf: stylesFileURL(for: profile)) else { return [:] }
-        return (try? JSONDecoder().decode([String: CellStyle].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: CellStyle].self, at: stylesFileURL(for: profile)) ?? [:]
     }
 
     func stylesFileURL(for profile: KidProfile) -> URL {
@@ -527,8 +534,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadFollowUps(for profile: KidProfile) -> [String: ButtonFollowUp] {
-        guard let data = try? Data(contentsOf: followUpFileURL(for: profile)) else { return [:] }
-        return (try? JSONDecoder().decode([String: ButtonFollowUp].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: ButtonFollowUp].self, at: followUpFileURL(for: profile)) ?? [:]
     }
 
     func followUpFileURL(for profile: KidProfile) -> URL {
@@ -545,8 +551,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadMessageBarSettings(for profile: KidProfile) -> MessageBarSettings {
-        guard let data = try? Data(contentsOf: messageBarFileURL(for: profile)),
-              let settings = try? JSONDecoder().decode(MessageBarSettings.self, from: data) else {
+        guard let settings = decodeOrSetAside(MessageBarSettings.self, at: messageBarFileURL(for: profile)) else {
             return .default
         }
         return settings
@@ -567,8 +572,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadRecents(for profile: KidProfile) -> [String] {
-        guard let data = try? Data(contentsOf: recentsFileURL(for: profile)) else { return [] }
-        return CardStore.sanitizedRecents((try? JSONDecoder().decode([String].self, from: data)) ?? [])
+        return CardStore.sanitizedRecents(decodeOrSetAside([String].self, at: recentsFileURL(for: profile)) ?? [])
     }
 
     /// Words typed on the keyboard page, for prediction. Per profile, on this device only.
@@ -582,8 +586,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadKeyboardHistory(for profile: KidProfile) -> KeyboardHistory {
-        guard let data = try? Data(contentsOf: keyboardHistoryFileURL(for: profile)) else { return KeyboardHistory() }
-        return (try? JSONDecoder().decode(KeyboardHistory.self, from: data)) ?? KeyboardHistory()
+        return decodeOrSetAside(KeyboardHistory.self, at: keyboardHistoryFileURL(for: profile)) ?? KeyboardHistory()
     }
 
     func keyboardHistoryFileURL(for profile: KidProfile) -> URL {
@@ -615,8 +618,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
 
     /// Saved phrases, or the starters when this profile never saved any.
     func loadQuickPhrases(for profile: KidProfile) -> QuickPhrases {
-        guard let data = try? Data(contentsOf: quickPhrasesFileURL(for: profile)) else { return .starters }
-        return (try? JSONDecoder().decode(QuickPhrases.self, from: data)) ?? .starters
+        return decodeOrSetAside(QuickPhrases.self, at: quickPhrasesFileURL(for: profile)) ?? .starters
     }
 
     func quickPhrasesFileURL(for profile: KidProfile) -> URL {
@@ -626,8 +628,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     /// Words made while offline that still need their picture and voice from the server.
     /// The shared board is the same for every profile, so this list is too.
     func loadPendingPictures() -> [PendingPicture] {
-        guard let data = try? Data(contentsOf: pendingPicturesFileURL) else { return [] }
-        return (try? JSONDecoder().decode([PendingPicture].self, from: data)) ?? []
+        return decodeOrSetAside([PendingPicture].self, at: pendingPicturesFileURL) ?? []
     }
 
     func savePendingPictures(_ pending: [PendingPicture]) {
@@ -654,8 +655,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadMessageHistory(for profile: KidProfile) -> [MessageHistoryItem] {
-        guard let data = try? Data(contentsOf: messageHistoryFileURL(for: profile)) else { return [] }
-        return MessageHistory.sanitized((try? JSONDecoder().decode([MessageHistoryItem].self, from: data)) ?? [])
+        return MessageHistory.sanitized(decodeOrSetAside([MessageHistoryItem].self, at: messageHistoryFileURL(for: profile)) ?? [])
     }
 
     func messageHistoryFileURL(for profile: KidProfile) -> URL {
@@ -761,8 +761,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     private func loadBoardFile() -> [String: BoardResponse] {
-        guard let data = try? Data(contentsOf: boardsURL) else { return [:] }
-        return (try? JSONDecoder().decode([String: BoardResponse].self, from: data)) ?? [:]
+        return decodeOrSetAside([String: BoardResponse].self, at: boardsURL) ?? [:]
     }
 
     private static func boardKey(_ folderId: String?) -> String {
@@ -807,8 +806,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func loadProfileSettings(for profile: KidProfile) -> ProfileSettings {
-        guard let data = try? Data(contentsOf: profileSettingsFileURL(for: profile)),
-              let settings = try? JSONDecoder().decode(ProfileSettings.self, from: data) else {
+        guard let settings = decodeOrSetAside(ProfileSettings.self, at: profileSettingsFileURL(for: profile)) else {
             return .default
         }
         // Leave an imported board's settings (and its grid) alone.

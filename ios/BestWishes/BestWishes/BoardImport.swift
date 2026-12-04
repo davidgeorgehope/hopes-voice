@@ -42,7 +42,7 @@ struct BoardImportVoice: Equatable, Sendable, Codable {
     /// recorded voice, and only typed words and phrases use the device voice.
     var buttonsUseDeviceVoice: Bool?
 
-    var speaksButtonsWithDevice: Bool { buttonsUseDeviceVoice ?? false }
+    nonisolated var speaksButtonsWithDevice: Bool { buttonsUseDeviceVoice ?? false }
 
     init(engine: String, voiceId: String, rate: Double, pitch: Double, buttonsUseDeviceVoice: Bool? = nil) {
         self.engine = engine

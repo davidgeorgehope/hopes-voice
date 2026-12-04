@@ -4,7 +4,9 @@ import OSLog
 import UIKit
 
 /// Plays the server MP3. AVSpeech is a last-resort fallback only.
-final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
+/// Not main-actor bound: taps call in on the main thread and players start on `audioQueue`,
+/// so every piece of shared state below sits behind `stateLock`.
+nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecked Sendable {
     static let shared = SpeechPlayer()
 
     /// Taps start audio on `audioQueue` so a tap never waits on the audio system, so these three
@@ -26,15 +28,27 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         set { stateLock.withLock { _playbackToken = newValue } }
     }
     private let audioQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.audio", qos: .userInitiated)
-    private var endObserver: NSObjectProtocol?
+    private var _endObserver: NSObjectProtocol?
+    private var endObserver: NSObjectProtocol? {
+        get { stateLock.withLock { _endObserver } }
+        set { stateLock.withLock { _endObserver = newValue } }
+    }
     private let synthesizer = AVSpeechSynthesizer()
     private let sessionLock = NSLock()
     private var sessionReady = false
 
     /// Slugs of the last Speak request, in play order. Set before audio starts.
-    private(set) var lastSpeakSequence: [String] = []
+    private var _lastSpeakSequence: [String] = []
+    private(set) var lastSpeakSequence: [String] {
+        get { stateLock.withLock { _lastSpeakSequence } }
+        set { stateLock.withLock { _lastSpeakSequence = newValue } }
+    }
     /// Cached MP3 URLs requested for that sequence, same order.
-    private(set) var lastSpeakAudioURLs: [URL] = []
+    private var _lastSpeakAudioURLs: [URL] = []
+    private(set) var lastSpeakAudioURLs: [URL] {
+        get { stateLock.withLock { _lastSpeakAudioURLs } }
+        set { stateLock.withLock { _lastSpeakAudioURLs = newValue } }
+    }
     /// How the last tap or Speak actually produced sound. Set before playback starts.
     enum SpeechRoute: Equatable {
         case recorded
@@ -42,11 +56,24 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         case remoteStream
         case deviceUtterance
     }
-    private(set) var lastSpeechRoute: SpeechRoute?
-    /// Exact string last handed to AVSpeech, for tests and device logs.
-    private(set) var lastUtteranceSpeechString: String?
+    private var _lastSpeechRoute: SpeechRoute?
+    private(set) var lastSpeechRoute: SpeechRoute? {
+        get { stateLock.withLock { _lastSpeechRoute } }
+        set { stateLock.withLock { _lastSpeechRoute = newValue } }
+    }
+    /// Exact string last handed to AVSpeech, for tests and device logs. Written from the audio
+    /// queue when a file fails and the device voice takes over, so it is locked like the rest.
+    private var _lastUtteranceSpeechString: String?
+    private(set) var lastUtteranceSpeechString: String? {
+        get { stateLock.withLock { _lastUtteranceSpeechString } }
+        set { stateLock.withLock { _lastUtteranceSpeechString = newValue } }
+    }
     /// On-device voice used when spoken text differs from the cached MP3, or when there is no MP3.
-    var voiceSettings: BoardImportVoice = .default
+    private var _voiceSettings: BoardImportVoice = .default
+    var voiceSettings: BoardImportVoice {
+        get { stateLock.withLock { _voiceSettings } }
+        set { stateLock.withLock { _voiceSettings = newValue } }
+    }
     /// 0...1 level for the current message. Never above the hearing cap. Default 1, same as today.
     private var _playbackVolume: Float = 1
     var playbackVolume: Float {
@@ -208,9 +235,11 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
         audioPlayer = nil
         streamPlayer?.pause()
         streamPlayer = nil
-        if let endObserver {
-            NotificationCenter.default.removeObserver(endObserver)
-            self.endObserver = nil
+        if let observer = stateLock.withLock({ () -> NSObjectProtocol? in
+            defer { _endObserver = nil }
+            return _endObserver
+        }) {
+            NotificationCenter.default.removeObserver(observer)
         }
         audioQueue.async { [synthesizer] in
             if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
@@ -330,7 +359,9 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             NotificationCenter.default.removeObserver(observer)
-            endObserver = nil
+            stateLock.withLock {
+                if _endObserver === observer { _endObserver = nil }
+            }
             return
         }
 
@@ -517,11 +548,16 @@ final class SpeechPlayer: NSObject, AVAudioPlayerDelegate {
     }
 }
 
-private final class PlaybackDone: @unchecked Sendable {
-    var flag = false
+nonisolated private final class PlaybackDone: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _flag = false
+    var flag: Bool {
+        get { lock.withLock { _flag } }
+        set { lock.withLock { _flag = newValue } }
+    }
 }
 
-enum SpeakTrace {
+nonisolated enum SpeakTrace {
     private static let logger = Logger(subsystem: "com.davidgeorgehope.hopesvoice", category: "speak")
     /// File appends happen here, never on the main thread: a tap must not wait on disk.
     private static let fileQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.speaktrace", qos: .utility)
@@ -533,21 +569,42 @@ enum SpeakTrace {
             print(line)
             fflush(stdout)
             guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-            let url = dir.appendingPathComponent("speak.log")
-            let data = Data((line + "\n").utf8)
-            if FileManager.default.fileExists(atPath: url.path), let handle = try? FileHandle(forWritingTo: url) {
+            append(line, to: dir.appendingPathComponent("speak.log"), maxBytes: maxLogBytes)
+        }
+    }
+
+    /// One log file never passes this; older lines move to `speak.log.1` (one generation kept).
+    static let maxLogBytes = 512 * 1024
+
+    /// Appends a line, rotating first if the file is full. Never throws or traps: the legacy
+    /// `FileHandle.write(_:)` raised an Objective-C exception (an app crash) when the disk was
+    /// full, so this uses the throwing API and drops the line on any error.
+    static func append(_ line: String, to url: URL, maxBytes: Int) {
+        let data = Data((line + "\n").utf8)
+        let fileManager = FileManager.default
+        if let size = (try? fileManager.attributesOfItem(atPath: url.path))?[.size] as? Int,
+           size + data.count > maxBytes {
+            let old = url.appendingPathExtension("1")
+            try? fileManager.removeItem(at: old)
+            try? fileManager.moveItem(at: url, to: old)
+        }
+        do {
+            if fileManager.fileExists(atPath: url.path) {
+                let handle = try FileHandle(forWritingTo: url)
                 defer { try? handle.close() }
-                handle.seekToEndOfFile()
-                handle.write(data)
+                try handle.seekToEnd()
+                try handle.write(contentsOf: data)
             } else {
-                try? data.write(to: url, options: .atomic)
+                try data.write(to: url, options: .atomic)
             }
+        } catch {
+            // Disk full or file unwritable: the log is best-effort, speech must go on.
         }
     }
 }
 
 /// Continuations waiting for an utterance to finish, keyed by the utterance. Each resumes once.
-private final class UtteranceWaits: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+nonisolated private final class UtteranceWaits: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var waits: [ObjectIdentifier: CheckedContinuation<Void, Never>] = [:]
 

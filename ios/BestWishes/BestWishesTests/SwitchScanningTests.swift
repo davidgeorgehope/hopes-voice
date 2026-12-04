@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import BestWishes
 
 @MainActor
@@ -109,5 +110,35 @@ final class SwitchScanningTests: XCTestCase {
         XCTAssertEqual(cues.last, "Speak")
         scanner.moveNext()
         XCTAssertEqual(cues.last, "want")
+    }
+}
+
+/// UIKit's rule for press handling: a view that keeps a press from `super` in `pressesBegan`
+/// must also handle that press's change, end, and cancel. Overriding only `pressesBegan` (as the
+/// switch key catcher once did) leaves UIKit with presses that began but never ended.
+final class SwitchKeyPressContractTests: XCTestCase {
+    func testKeyCatcherHandlesEveryPressPhase() {
+        let selectors = [
+            #selector(UIResponder.pressesBegan(_:with:)),
+            #selector(UIResponder.pressesChanged(_:with:)),
+            #selector(UIResponder.pressesEnded(_:with:)),
+            #selector(UIResponder.pressesCancelled(_:with:)),
+        ]
+        for selector in selectors {
+            XCTAssertNotEqual(
+                SwitchKeyView.instanceMethod(for: selector),
+                UIView.instanceMethod(for: selector),
+                "SwitchKeyView must override \(selector)"
+            )
+        }
+    }
+
+    func testUnclaimedPressPhasesDoNotCrash() {
+        let view = SwitchKeyView()
+        view.onKey = { _ in true }
+        view.pressesBegan([], with: nil)
+        view.pressesChanged([], with: nil)
+        view.pressesEnded([], with: nil)
+        view.pressesCancelled([], with: nil)
     }
 }

@@ -34,9 +34,9 @@ enum MessageVolumeLevel: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Hearing protection: never louder than the device player's maximum.
-    static let hearingCap: Float = 1.0
+    nonisolated static let hearingCap: Float = 1.0
 
-    static func clamped(_ value: Float) -> Float {
+    nonisolated static func clamped(_ value: Float) -> Float {
         min(max(value, 0), hearingCap)
     }
 
