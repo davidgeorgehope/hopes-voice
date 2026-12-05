@@ -1,0 +1,22 @@
+---
+title: "Hope's Voice: Home, folders and Back"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: home
+    lg1: folder
+  }
+  class lg0 teal
+  class lg1 blue
+  s0: Home board
+  s1: In a folder
+  s2: In a folder inside a folder
+  [*] --> s0
+  s0 --> s1: a word jumps to a folder or you tap a folder
+  s1 --> s0: you press Back or you press Home or a word jumps Back or a word jumps Home or the open folder is deleted or you reopen the app
+  s1 --> s2: a word jumps to a folder or you tap a folder
+  s2 --> s0: you press Home or a word jumps Home or the open folder is deleted or you reopen the app
+  s2 --> s1: you press Back or a word jumps Back
+  class s0 teal
+  class s1 blue
+  class s2 blue

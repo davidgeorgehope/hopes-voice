@@ -1,0 +1,39 @@
+---
+title: "Hope's Voice: edit and use"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: kid
+    lg1: caregiver
+  }
+  class lg0 teal
+  class lg1 orange
+  s0: Use mode
+  s1: Unlocked, not editing
+  s2: Profiles open
+  s3: Settings open
+  s4: Edit mode
+  s5: Editing a word
+  [*] --> s0
+  [*] --> s1
+  s0 --> s4: hold to edit
+  s1 --> s0: press Lock
+  s1 --> s2: open a caregiver screen
+  s1 --> s3: open a caregiver screen
+  s1 --> s4: hold to edit
+  s2 --> s1: close a caregiver screen
+  s3 --> s1: close a caregiver screen
+  s4 --> s0: press Lock
+  s4 --> s1: press Done
+  s4 --> s5: open a caregiver screen
+  s4 --> s2: open a caregiver screen
+  s4 --> s3: open a caregiver screen
+  s5 --> s4: close a caregiver screen
+  s2 --> s4: close a caregiver screen
+  s3 --> s4: close a caregiver screen
+  class s0 teal
+  class s1 orange
+  class s2 orange
+  class s3 orange
+  class s4 orange
+  class s5 orange

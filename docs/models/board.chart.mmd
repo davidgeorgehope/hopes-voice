@@ -1,0 +1,37 @@
+---
+title: "Hope's Voice: opening the app and loading the board"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: off
+    lg1: loading
+    lg2: booted
+    lg3: ready
+  }
+  class lg0 tan
+  class lg1 orange
+  class lg2 orange
+  class lg3 teal
+  s0: App closed
+  s1: Loading (imported)
+  s2: Loading (none)
+  s3: Loading (starter)
+  s4: Ready: imported words
+  s5: Ready: starter words
+  [*] --> s0
+  s0 --> s1: open the app
+  s0 --> s2: open the app
+  s1 --> s0: quit and reopen
+  s2 --> s0: quit and reopen
+  s2 --> s3: first load
+  s1 --> s4: fetch the board
+  s3 --> s0: quit and reopen
+  s3 --> s5: fetch the board
+  s4 --> s0: quit and reopen
+  s5 --> s0: quit and reopen
+  s5 --> s4: import finishes
+  class s0 tan
+  class s2 orange
+  class s3 orange
+  class s4 teal
+  class s5 teal

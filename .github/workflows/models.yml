@@ -1,0 +1,32 @@
+name: models
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/models/**"
+      - "scripts/check-models.sh"
+      - ".github/workflows/models.yml"
+  pull_request:
+    paths:
+      - "docs/models/**"
+      - "scripts/check-models.sh"
+      - ".github/workflows/models.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tlc:
+    name: TLC models
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Every model keeps its rules
+        run: scripts/check-models.sh
+      - name: Every model can still fail (old bugs are caught)
+        run: scripts/check-models.sh --mutants

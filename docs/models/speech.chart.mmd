@@ -1,0 +1,23 @@
+---
+title: "Hope's Voice: sentence strip and speech"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: quiet
+    lg1: speaking
+  }
+  class lg0 teal
+  class lg1 orange
+  s0: Empty strip
+  s1: 1 word in the strip
+  s2: 1 word in the strip, speaking
+  s3: Empty strip, speaking
+  [*] --> s0
+  s0 --> s1: tap a word
+  s1 --> s0: delete a word or clear the strip
+  s1 --> s2: tap Speak
+  s2 --> s3: delete a word or clear the strip
+  class s0 teal
+  class s1 teal
+  class s2 orange
+  class s3 orange
