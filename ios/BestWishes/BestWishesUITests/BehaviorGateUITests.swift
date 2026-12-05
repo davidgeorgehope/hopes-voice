@@ -99,13 +99,14 @@ final class BehaviorGateUITests: XCTestCase {
     /// open folder remembered across a relaunch.
     func testFolderNavigationScript() throws {
         let board = ProcessInfo.processInfo.environment["HV_GATE_BOARD"] ?? ""
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: board), "set HV_GATE_BOARD to a bestwishes.json")
+        // A relative path is resolved by the app inside its own Documents folder (device runs push the board there).
+        try XCTSkipUnless(board.hasPrefix("/") ? FileManager.default.fileExists(atPath: board) : !board.isEmpty, "set HV_GATE_BOARD to a bestwishes.json")
         resetBoard()
         let app = XCUIApplication()
         app.launchArguments = ["-KidMode", "-ImportBoard", board]
         app.launch()
         XCTAssertTrue(app.scrollViews["boardScroll"].waitForExistence(timeout: 90))
-        pause(25) // the import finishes
+        pause(Double(ProcessInfo.processInfo.environment["HV_GATE_IMPORT_WAIT"] ?? "") ?? 25) // the import finishes
         app.terminate()
         app.launchArguments = ["-KidMode"]
         app.launch()
