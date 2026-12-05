@@ -3104,7 +3104,7 @@ struct ContentView: View {
         if !actions.isEmpty || changed {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(900))
-                refreshScanTargets()
+                refreshScanTargets(force: true)
                 if scanner.isOn, scanner.currentID == nil {
                     scanner.moveToStart()
                 }
@@ -3120,7 +3120,10 @@ struct ContentView: View {
         }
     }
 
-    private func refreshScanTargets() {
+    /// Rebuilds the list the scanner steps through. With scanning off nothing reads it, so the work (a label lookup for
+    /// every button on the board) is skipped; turning scanning on applies the settings first and then calls this.
+    private func refreshScanTargets(force: Bool = false) {
+        guard force || scanner.isOn else { return }
         var list: [SwitchScanTarget] = []
         if !store.strip.isEmpty {
             list.append(SwitchScanTarget(id: "speakSentence", name: "Speak", group: .bar))
