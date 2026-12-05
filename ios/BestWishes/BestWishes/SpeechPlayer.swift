@@ -435,6 +435,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
             audioQueue.async { [synthesizer, audioQueue] in
                 let utterance = Self.makeUtterance(text, settings: settings, volume: self.playbackVolume)
                 waits.wait(for: utterance, done: done)
+                self.endSharedWarmUp()
                 self.ensurePlaybackSession()
                 synthesizer.speak(utterance)
                 audioQueue.asyncAfter(deadline: .now() + 4.0 + Double(text.count) * 0.2) {
@@ -463,6 +464,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
                         SpeakTrace.log("speak kokoro \(outcome) text=\(word)")
                     } else {
                         SpeakTrace.log("speak kokoro \(outcome), Apple voice for text=\(word)")
+                        endSharedWarmUp()
                         ensurePlaybackSession()
                         synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
                     }
@@ -471,6 +473,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
             return
         }
         audioQueue.async { [synthesizer] in
+            self.endSharedWarmUp()
             self.ensurePlaybackSession()
             synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
         }
@@ -586,6 +589,8 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     private var _warmRuns = 0
     private var _warmed: Set<WarmStep> = []
     private var _warmHolds: [AnyObject] = []
+    private var _sharedWarmActive = false
+    private var _utteranceSpoken = false
     private let warmQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.warm", qos: .userInitiated)
 
     var warmedSteps: Set<WarmStep> { stateLock.withLock { _warmed } }
@@ -637,20 +642,39 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     }
 
     /// Render a word with the device voice into a buffer that is thrown away: the voice loads
-    /// without any sound and without touching the audio session.
+    /// without any sound and without touching the audio session. It runs on the shared
+    /// synthesizer, because the first `speak` on a synthesizer pays its own connection cost
+    /// (about 45 ms on an iPhone), and that is the synthesizer a tap on "I" will use. It goes through
+    /// `audioQueue`, in order with every utterance a tap starts; `endSharedWarmUp` cancels it first.
     private func warmVoice(settings: BoardImportVoice) {
-        let synth = AVSpeechSynthesizer()
         let utterance = Self.makeUtterance("ready", settings: settings, volume: Self.warmUpVolume)
-        hold(synth)
         let finished = DispatchSemaphore(value: 0)
         let once = NSLock()
         var signalled = false
-        synth.write(utterance) { buffer in
-            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength == 0 else { return }
-            once.withLock { if !signalled { signalled = true; finished.signal() } }
+        audioQueue.async { [self, synthesizer] in
+            let go = stateLock.withLock { () -> Bool in
+                guard !_utteranceSpoken else { return false }
+                _sharedWarmActive = true
+                return true
+            }
+            guard go else { finished.signal(); return }
+            synthesizer.write(utterance) { [self] buffer in
+                guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength == 0 else { return }
+                stateLock.withLock { _sharedWarmActive = false }
+                once.withLock { if !signalled { signalled = true; finished.signal() } }
+            }
         }
-        if finished.wait(timeout: .now() + 4) == .success { markWarm(.voice) }
-        release(synth)
+        if finished.wait(timeout: .now() + 4) == .success, !stateLock.withLock({ _utteranceSpoken }) { markWarm(.voice) }
+    }
+
+    /// Called on `audioQueue` right before a tap's utterance starts: a warm-up render still in flight
+    /// on the shared synthesizer is cancelled, so the tap's words never queue behind it.
+    private func endSharedWarmUp() {
+        let cancel = stateLock.withLock { () -> Bool in
+            defer { _utteranceSpoken = true; _sharedWarmActive = false }
+            return _sharedWarmActive
+        }
+        if cancel { synthesizer.stopSpeaking(at: .immediate) }
     }
 
     /// Never blocks. If the session is ready this is a no-op; otherwise setup continues in the

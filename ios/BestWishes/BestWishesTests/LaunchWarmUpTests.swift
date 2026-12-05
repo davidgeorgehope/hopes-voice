@@ -70,6 +70,18 @@ final class LaunchWarmUpTests: XCTestCase {
         player.stop()
     }
 
+    func testATapDuringTheVoiceWarmUpIsSpokenAndNotQueuedBehindIt() {
+        let player = SpeechPlayer()
+        player.playbackVolume = 0
+        let done = expectation(description: "warm-up finished")
+        player.launchWarmUp { done.fulfill() }
+        player.speakText("go now")
+        wait(for: [done], timeout: 15)
+        XCTAssertEqual(player.lastUtteranceSpeechString, "go now", "the tap's words, not the warm-up word")
+        XCTAssertEqual(player.lastSpeechRoute, .deviceUtterance)
+        player.stop()
+    }
+
     @MainActor
     func testStartingTheBoardWarmsTheSpeechPlayer() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-warm-\(UUID().uuidString)", isDirectory: true)
