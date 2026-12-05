@@ -205,4 +205,33 @@ final class OfflineBoardTests: XCTestCase {
         XCTAssertNil(store.banner)
         XCTAssertFalse(store.isAdding)
     }
+
+    /// Rule SavedBoardShowsWords from docs/models/board.tla (#156). Model path: the saved cards index becomes
+    /// unreadable while the saved board snapshot is fine, then the app opens with no network.
+    func testUnreadableCardsIndexStillShowsTheSavedBoardOffline() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-board-model-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let cache = AssetCache(root: root)
+        let board = try JSONDecoder().decode(
+            BoardResponse.self,
+            from: Data(#"{"items":[{"kind":"word","slug":"juice","word":"juice","image_url":"/x/juice.png","audio_url":"/x/juice.mp3"},{"kind":"word","slug":"want","word":"want","image_url":"/x/want.png","audio_url":"/x/want.mp3"}],"folder_id":null,"count":2}"#.utf8)
+        )
+        cache.saveBoard(board)
+        cache.saveCards(board.items.map { $0.asCard() })
+        DeferredWrites.flush()
+        try Data([0xFF, 0x00, 0x7B]).write(to: root.appendingPathComponent("cards.json"))
+
+        StagedURLProtocol.reset(script: [])
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StagedURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let api = APIClient(baseURL: URL(string: "https://hopes.test")!, session: session)
+        let store = CardStore(api: api, cache: cache, player: SpeechPlayer(), thumbnails: ThumbnailCache())
+
+        await store.bootstrap()
+
+        XCTAssertEqual(Set(store.cards.map(\.slug)), ["juice", "want"], "the saved board should show while offline")
+    }
 }

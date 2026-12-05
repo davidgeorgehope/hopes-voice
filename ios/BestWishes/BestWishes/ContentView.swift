@@ -2482,6 +2482,8 @@ struct ContentView: View {
         draft = ""
         store.setSearchQuery("")
         showingHidden = false
+        showingSettings = false
+        showingProfiles = false
         isSelecting = false
         selectedIDs = []
         pendingHide = nil

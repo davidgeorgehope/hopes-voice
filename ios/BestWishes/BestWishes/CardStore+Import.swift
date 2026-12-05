@@ -223,6 +223,12 @@ extension CardStore {
         persistFollowUps()
         persistLabels()
         persistFolderPath()
+        applySavedBoardSnapshots()
+        Task { await refresh() }
+    }
+
+    /// Put the last server board (root, then each folder) back from the snapshots saved on this device.
+    func applySavedBoardSnapshots() {
         if let root = cache.loadBoard(folderId: nil) {
             applyBoard(root)
             for folder in grouping.folders {
@@ -231,7 +237,6 @@ extension CardStore {
                 }
             }
         }
-        Task { await refresh() }
     }
 
     var hasImportedBoard: Bool { importedDocument != nil }

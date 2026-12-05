@@ -359,6 +359,10 @@ final class CardStore {
         let cached = cache.loadCachedCards()
         if !cached.isEmpty {
             cards = cached
+        } else if !hasImportedBoard, cache.loadBoard(folderId: nil) != nil {
+            // The saved cards index is gone or unreadable, but the last server board is on disk: show it
+            // now instead of an empty board until the network answers (#156).
+            applySavedBoardSnapshots()
         } else {
             seedStarterPackIfNew()
         }
@@ -413,8 +417,6 @@ final class CardStore {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
-        let previousCards = cards
-        let previousGrouping = grouping
         do {
             // Always already on screen from the cached snapshot. This only asks the server
             // whether anything changed (If-None-Match); a 304 costs one tiny round trip.
@@ -436,9 +438,9 @@ final class CardStore {
             await prefetchAssets()
         } catch {
             lastBoardFetchSucceeded = false
-            // Failed GET must not wipe a warm board or its on-device assets.
-            cards = previousCards
-            grouping = previousGrouping
+            // A failed GET changes nothing here: the board is only applied after a successful fetch, so a
+            // warm board and its on-device assets stay. Putting back a copy taken when this refresh started
+            // would undo what a refresh that started later already applied (#153).
             if cards.isEmpty && grouping.folders.isEmpty {
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             } else {
@@ -1632,7 +1634,11 @@ final class CardStore {
 
     private func clampedFolderPath(_ stored: [String]) -> [String] {
         if grouping.folders.isEmpty {
-            return stored
+            // An imported board's path is clamped before that board loads, so it has no folders here yet.
+            // Anything else with no folders has no folder to be inside (#152).
+            let hasImport = importedDocument != nil
+                || FileManager.default.fileExists(atPath: cache.importedBoardFileURL(for: activeProfile).path)
+            return hasImport ? stored : []
         }
         var valid: [String] = []
         for id in stored {

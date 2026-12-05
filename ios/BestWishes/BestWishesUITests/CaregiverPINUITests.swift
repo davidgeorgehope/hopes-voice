@@ -174,6 +174,27 @@ final class CaregiverPINUITests: XCTestCase {
         XCTAssertFalse(app.buttons["boardSettings"].exists)
     }
 
+    /// Rule NoCaregiverUIInUseMode from docs/models/edit.tla (#155): auto-lock must take the
+    /// caregiver-only sheets down with it, not leave Profiles or Settings open in kid mode.
+    private func assertAutoLockClosesSheet(launch: String, sheet: (XCUIApplication) -> XCUIElement) {
+        let app = XCUIApplication.hopesVoice()
+        app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-AutoLockSeconds", "6", launch]
+        app.launch()
+        XCTAssertTrue(sheet(app).waitForExistence(timeout: 20), "the sheet should open")
+        // Touch nothing; the timer ticks every 5 seconds, so the lock lands within about 11 seconds.
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: sheet(app))
+        wait(for: [gone], timeout: 25)
+        XCTAssertFalse(sheet(app).exists, "auto-lock returned to kid mode but left a caregiver sheet open")
+    }
+
+    func testAutoLockClosesTheProfilesSheet() {
+        assertAutoLockClosesSheet(launch: "-OpenProfiles") { $0.descendants(matching: .any)["profilesSheet"] }
+    }
+
+    func testAutoLockClosesTheSettingsSheet() {
+        assertAutoLockClosesSheet(launch: "-OpenSettings") { $0.navigationBars["Settings"] }
+    }
+
     private func enterPIN(_ app: XCUIApplication, _ pin: String) {
         let pad = app.descendants(matching: .any)["pinPad"]
         for digit in pin {
