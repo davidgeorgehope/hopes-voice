@@ -45,8 +45,8 @@ plistlib.dump(p, open(sys.argv[2], "wb"))
 PY
 rm -rf $OUT/ui.xcresult
 if [[ $SCEN == large ]]; then
-  BOARD=~/workspace/aac-tools/perfboard/perf.bestwishes.json
-  [[ -f $BOARD ]] || swift $HERE/make-perf-board.swift ~/workspace/aac-tools/perfboard >/dev/null
+  BOARDDIR=${PERF_BOARD_DIR:-~/workspace/aac-tools/perfboard}; BOARD=$BOARDDIR/perf.bestwishes.json
+  [[ -f $BOARD ]] || swift $HERE/make-perf-board.swift $BOARDDIR >/dev/null
   xcrun devicectl device install app --device $UDID $DD/Build/Products/Release-iphoneos/BestWishes.app >/dev/null 2>&1
   xcrun devicectl device copy to --device $UDID --domain-type appDataContainer --domain-identifier $BID.launchcheck \
     --source $BOARD --destination Documents/perfboard/perf.bestwishes.json >/dev/null 2>&1 || echo "board copy failed"

@@ -7,7 +7,7 @@ set -u
 UDID=$1; BUILD=$2; OUT=$3; ROUNDS=${4:-6}; TEMPLATE=${5:-Time Profiler}; SECS=${6:-24}
 BID=com.davidgeorgehope.hopesvoice.launchcheck
 HERE=${0:A:h}; APP=$BUILD/dd/Build/Products/Release-iphoneos/BestWishes.app
-BOARD=~/workspace/aac-tools/perfboard
+BOARD=${PERF_BOARD_DIR:-~/workspace/aac-tools/perfboard}
 [[ -d $APP ]] || { echo "no build at $APP"; exit 2; }
 plutil -extract CFBundleIdentifier raw $APP/Info.plist | grep -q launchcheck$ || { echo "refusing: not the launchcheck copy"; exit 2; }
 xcrun devicectl device install app --device $UDID $APP >/dev/null 2>&1 || { echo "install failed"; exit 2; }

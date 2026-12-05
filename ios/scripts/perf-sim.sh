@@ -15,8 +15,9 @@ xcrun simctl boot $SIM 2>/dev/null; xcrun simctl bootstatus $SIM -b >/dev/null
 APP=$DD/Build/Products/Release-iphonesimulator/BestWishes.app
 xcrun simctl uninstall $SIM $BID 2>/dev/null; xcrun simctl install $SIM $APP
 if [[ $SCEN == large ]]; then
-  [[ -d ~/workspace/aac-tools/perfboard ]] || swift $HERE/make-perf-board.swift ~/workspace/aac-tools/perfboard >/dev/null
-  C=$(xcrun simctl get_app_container $SIM $BID data); rm -rf $C/Documents/perfboard; cp -R ~/workspace/aac-tools/perfboard $C/Documents/perfboard
+  BOARDDIR=${PERF_BOARD_DIR:-~/workspace/aac-tools/perfboard}
+  [[ -d $BOARDDIR ]] || swift $HERE/make-perf-board.swift $BOARDDIR >/dev/null
+  C=$(xcrun simctl get_app_container $SIM $BID data); rm -rf $C/Documents/perfboard; cp -R $BOARDDIR $C/Documents/perfboard
 fi
 TEST_RUNNER_HV_PERF_DRIVE=1 TEST_RUNNER_HV_PERF_ROUNDS=$ROUNDS TEST_RUNNER_HV_PERF_SCENARIO=$SCEN \
   xcodebuild test-without-building -parallel-testing-enabled NO -project $PROJ/BestWishes.xcodeproj -scheme BestWishes -configuration Release \
