@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """trace-top.py tp.xml [t0 t1] [thread-substring] : top inclusive and self frames of a Time Profiler export
 (xctrace export --xpath '/trace-toc/run[1]/data/table[@schema="time-profile"]'). Times in seconds from trace start."""
-import sys, collections
+import re, sys, collections
 import xml.etree.ElementTree as ET
 path = sys.argv[1]
 t0 = float(sys.argv[2]) if len(sys.argv) > 2 else 0
@@ -35,6 +35,8 @@ for row in tree.getroot().iter("row"):
     for n in set(names): incl[n] += ms
 print(f"samples window {t0}-{t1}s thread~{want}: total {total:.0f} ms")
 print("--- inclusive")
-for n, v in incl.most_common(45): print(f"{v:8.0f}  {n[:140]}")
+import os
+needle = os.environ.get("TOP_FILTER")
+for n, v in [kv for kv in incl.most_common() if not needle or re.search(needle, kv[0])][:int(os.environ.get("TOP_N", "45"))]: print(f"{v:8.0f}  {n[:140]}")
 print("--- self")
 for n, v in selfc.most_common(20): print(f"{v:8.0f}  {n[:140]}")

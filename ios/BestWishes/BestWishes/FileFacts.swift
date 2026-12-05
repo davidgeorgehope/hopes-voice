@@ -14,6 +14,9 @@ nonisolated final class FileFacts: @unchecked Sendable {
     private var present: [String: Bool] = [:]
     private var stamps: [String: String?] = [:]
     private static let limit = 20_000
+    private var diskLookups = 0
+    private var invalidations = 0
+    var counters: String { lock.withLock { "disk=\(diskLookups) invalidations=\(invalidations)" } }
 
     init(observeActivation: Bool = true) {
         guard observeActivation else { return }
@@ -27,6 +30,7 @@ nonisolated final class FileFacts: @unchecked Sendable {
         if let known = lock.withLock({ present[path] }) { return known }
         let answer = fileManager.fileExists(atPath: path)
         lock.withLock {
+            diskLookups += 1
             if present.count >= Self.limit { present.removeAll() }
             present[path] = answer
         }
@@ -39,6 +43,7 @@ nonisolated final class FileFacts: @unchecked Sendable {
         if let known = lock.withLock({ stamps[path] }) { return known }
         let answer = compute(url)
         lock.withLock {
+            diskLookups += 1
             if stamps.count >= Self.limit { stamps.removeAll() }
             stamps[path] = .some(answer)
         }
@@ -47,6 +52,6 @@ nonisolated final class FileFacts: @unchecked Sendable {
 
     /// Something under the cache may have changed: ask the disk again from now on.
     func invalidate() {
-        lock.withLock { present.removeAll(keepingCapacity: true); stamps.removeAll(keepingCapacity: true) }
+        lock.withLock { invalidations += 1; present.removeAll(keepingCapacity: true); stamps.removeAll(keepingCapacity: true) }
     }
 }

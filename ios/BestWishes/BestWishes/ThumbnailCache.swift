@@ -118,7 +118,7 @@ final class ThumbnailCache: @unchecked Sendable {
 
     /// Disk thumbnail if it is at least as new as the picture, else build from the original.
     private func build(source: URL) -> UIImage? {
-        let thumbURL = source.deletingLastPathComponent().appendingPathComponent(Self.thumbnailFileName)
+        let thumbURL = source.deletingLastPathComponent().appendingPathComponent(Self.thumbnailFileName, isDirectory: false)
         if Self.isFresh(thumb: thumbURL, source: source), let image = Self.decode(url: thumbURL) {
             counters.addDiskHit()
             return image

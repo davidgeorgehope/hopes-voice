@@ -716,7 +716,7 @@ nonisolated enum SpeakTrace {
             print(line)
             fflush(stdout)
             guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-            append(line, to: dir.appendingPathComponent("speak.log"), maxBytes: maxLogBytes)
+            append(line, to: dir.appendingPathComponent("speak.log", isDirectory: false), maxBytes: maxLogBytes)
         }
     }
 

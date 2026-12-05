@@ -52,11 +52,11 @@ final class AssetCache: Sendable {
     init(root: URL? = nil) {
         let resolved = root ?? Self.defaultRootURL
         self.root = resolved
-        cardsIndexURL = resolved.appendingPathComponent("cards.json")
-        groupingURL = resolved.appendingPathComponent("grouping.json")
-        addedFolderShareURL = resolved.appendingPathComponent("added-folder-shares.json")
-        hiddenURL = resolved.appendingPathComponent("hidden.json")
-        boardsURL = resolved.appendingPathComponent("boards.json")
+        cardsIndexURL = resolved.appendingPathComponent("cards.json", isDirectory: false)
+        groupingURL = resolved.appendingPathComponent("grouping.json", isDirectory: false)
+        addedFolderShareURL = resolved.appendingPathComponent("added-folder-shares.json", isDirectory: false)
+        hiddenURL = resolved.appendingPathComponent("hidden.json", isDirectory: false)
+        boardsURL = resolved.appendingPathComponent("boards.json", isDirectory: false)
         try? fileManager.createDirectory(at: resolved, withIntermediateDirectories: true)
     }
 
@@ -85,11 +85,11 @@ final class AssetCache: Sendable {
     }
 
     nonisolated func imageURL(for slug: String) -> URL {
-        directory(for: slug).appendingPathComponent("image.png")
+        directory(for: slug).appendingPathComponent("image.png", isDirectory: false)
     }
 
     nonisolated func audioURL(for slug: String) -> URL {
-        directory(for: slug).appendingPathComponent("audio.mp3")
+        directory(for: slug).appendingPathComponent("audio.mp3", isDirectory: false)
     }
 
     func hasImage(_ slug: String) -> Bool {
@@ -111,7 +111,7 @@ final class AssetCache: Sendable {
     }
 
     nonisolated func localImageMarkerURL(for slug: String) -> URL {
-        directory(for: slug).appendingPathComponent("image.local")
+        directory(for: slug).appendingPathComponent("image.local", isDirectory: false)
     }
 
     /// True when the caregiver chose an on-device photo. Remote fetches must not overwrite it.
@@ -147,11 +147,11 @@ final class AssetCache: Sendable {
     }
 
     nonisolated func recordedVoiceURL(for slug: String) -> URL {
-        directory(for: slug).appendingPathComponent("voice.m4a")
+        directory(for: slug).appendingPathComponent("voice.m4a", isDirectory: false)
     }
 
     nonisolated func recordedVoiceMarkerURL(for slug: String) -> URL {
-        directory(for: slug).appendingPathComponent("voice.local")
+        directory(for: slug).appendingPathComponent("voice.local", isDirectory: false)
     }
 
     nonisolated func hasRecordedVoice(_ slug: String) -> Bool {
@@ -349,7 +349,7 @@ final class AssetCache: Sendable {
         }
     }
 
-    private var boardETagsURL: URL { root.appendingPathComponent("board-etags.json") }
+    private var boardETagsURL: URL { root.appendingPathComponent("board-etags.json", isDirectory: false) }
 
     private func loadETagFile() -> [String: String] {
         return decodeOrSetAside([String: String].self, at: boardETagsURL) ?? [:]
@@ -406,11 +406,11 @@ final class AssetCache: Sendable {
     }
 
     func recentSearchesFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("recent-searches-\(profile.fileKey).json")
+        root.appendingPathComponent("recent-searches-\(profile.fileKey).json", isDirectory: false)
     }
 
 func hiddenFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("hidden-\(profile.fileKey).json")
+        root.appendingPathComponent("hidden-\(profile.fileKey).json", isDirectory: false)
     }
 
     func saveComingSoonSlugs(_ slugs: Set<String>, for profile: KidProfile) {
@@ -428,11 +428,11 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func comingSoonFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("coming-soon-\(profile.fileKey).json")
+        root.appendingPathComponent("coming-soon-\(profile.fileKey).json", isDirectory: false)
     }
 
     func folderPathFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("folder-path-\(profile.fileKey).json")
+        root.appendingPathComponent("folder-path-\(profile.fileKey).json", isDirectory: false)
     }
 
     /// Local cell order overlay per folder (empty key is root). Not a server order API.
@@ -466,11 +466,11 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func orderFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("order-\(profile.fileKey).json")
+        root.appendingPathComponent("order-\(profile.fileKey).json", isDirectory: false)
     }
 
     func labelsFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("labels-\(profile.fileKey).json")
+        root.appendingPathComponent("labels-\(profile.fileKey).json", isDirectory: false)
     }
 
     func savePositionOverlays(_ overlays: [String: [String: GridCoord]], for profile: KidProfile) {
@@ -488,7 +488,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func positionsFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("positions-\(profile.fileKey).json")
+        root.appendingPathComponent("positions-\(profile.fileKey).json", isDirectory: false)
     }
 
     func saveSpeakOverlays(_ overlays: [String: String], for profile: KidProfile) {
@@ -506,7 +506,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func speakFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("speak-\(profile.fileKey).json")
+        root.appendingPathComponent("speak-\(profile.fileKey).json", isDirectory: false)
     }
 
     func saveStyleOverlays(_ overlays: [String: CellStyle], for profile: KidProfile) {
@@ -524,7 +524,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func stylesFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("styles-\(profile.fileKey).json")
+        root.appendingPathComponent("styles-\(profile.fileKey).json", isDirectory: false)
     }
 
     func saveFollowUps(_ overlays: [String: ButtonFollowUp], for profile: KidProfile) {
@@ -542,7 +542,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func followUpFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("follow-up-\(profile.fileKey).json")
+        root.appendingPathComponent("follow-up-\(profile.fileKey).json", isDirectory: false)
     }
 
     func saveMessageBarSettings(_ settings: MessageBarSettings, for profile: KidProfile) {
@@ -562,7 +562,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func messageBarFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("message-bar-\(profile.fileKey).json")
+        root.appendingPathComponent("message-bar-\(profile.fileKey).json", isDirectory: false)
     }
 
     /// Last spoken slugs, most-recent-first, unique, no core words, capped at `CardStore.recentsLimit`. Per profile.
@@ -594,7 +594,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func keyboardHistoryFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("keyboard-\(profile.fileKey).json")
+        root.appendingPathComponent("keyboard-\(profile.fileKey).json", isDirectory: false)
     }
 
     func saveHomeLayout(_ layout: HomeLayout, for profile: KidProfile) {
@@ -608,7 +608,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func homeLayoutFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("home-layout-\(profile.fileKey).txt")
+        root.appendingPathComponent("home-layout-\(profile.fileKey).txt", isDirectory: false)
     }
 
     func saveQuickPhrases(_ phrases: QuickPhrases, for profile: KidProfile) {
@@ -626,7 +626,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func quickPhrasesFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("phrases-\(profile.fileKey).json")
+        root.appendingPathComponent("phrases-\(profile.fileKey).json", isDirectory: false)
     }
 
     /// Words made while offline that still need their picture and voice from the server.
@@ -643,10 +643,10 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
         try? JSONEncoder().encode(pending).write(to: pendingPicturesFileURL, options: .atomic)
     }
 
-    var pendingPicturesFileURL: URL { root.appendingPathComponent("pending-pictures.json") }
+    var pendingPicturesFileURL: URL { root.appendingPathComponent("pending-pictures.json", isDirectory: false) }
 
     func recentsFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("recents-\(profile.fileKey).json")
+        root.appendingPathComponent("recents-\(profile.fileKey).json", isDirectory: false)
     }
 
     func saveMessageHistory(_ items: [MessageHistoryItem], for profile: KidProfile) {
@@ -663,7 +663,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func messageHistoryFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("history-\(profile.fileKey).json")
+        root.appendingPathComponent("history-\(profile.fileKey).json", isDirectory: false)
     }
 
     private func decodeStringSet(at url: URL) -> Set<String>? {
@@ -774,7 +774,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func importedBoardFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("import-\(profile.fileKey).json")
+        root.appendingPathComponent("import-\(profile.fileKey).json", isDirectory: false)
     }
 
     func importedImagesDirectory(for profile: KidProfile) -> URL {
@@ -842,7 +842,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func profileSettingsFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("settings-\(profile.fileKey).json")
+        root.appendingPathComponent("settings-\(profile.fileKey).json", isDirectory: false)
     }
 
     /// Every on-disk file and folder that belongs only to this profile.
@@ -880,7 +880,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func profilePhotoFileURL(for profile: KidProfile) -> URL {
-        root.appendingPathComponent("photo-\(profile.fileKey).jpg")
+        root.appendingPathComponent("photo-\(profile.fileKey).jpg", isDirectory: false)
     }
 
     func loadProfilePhoto(for profile: KidProfile) -> Data? {

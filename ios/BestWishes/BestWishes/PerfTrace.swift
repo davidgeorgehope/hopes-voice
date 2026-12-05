@@ -196,6 +196,7 @@ enum BurstDriver {
         let strip = store.strip.chips.map { store.chipLabel($0) }.joined(separator: "|")
         let frameSummary = frames.stop()
         SpeakTrace.log("perf burst-frames \(frameSummary)")
+        SpeakTrace.log("perf burst-filefacts \(FileFacts.shared.counters)")
         SpeakTrace.log("perf burst-done rounds=\(rounds) path=\(store.folderPath.count) strip=\(strip)")
     }
 }
