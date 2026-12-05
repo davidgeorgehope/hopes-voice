@@ -69,6 +69,32 @@ struct BoardPageButtons: View {
     }
 }
 
+/// How many pages the board on screen has. A class so that a change redraws only `BoardPageControls`,
+/// not the whole board (the count changes on most folder opens, and the board has just been redrawn for the folder).
+@Observable
+final class BoardPageCountModel {
+    var count = 1
+}
+
+/// The page switches under the board, and the rule that keeps the current page inside the page count.
+struct BoardPageControls: View {
+    let model: BoardPageCountModel
+    let store: CardStore
+    @Binding var page: Int
+    let isCompact: Bool
+
+    var body: some View {
+        Group {
+            if store.settings.showsPageButtons, model.count > 1 {
+                BoardPageButtons(page: $page, count: model.count, isCompact: isCompact)
+            }
+        }
+        .onChange(of: model.count) { _, count in
+            page = BoardPaging.clamp(page, count: count)
+        }
+    }
+}
+
 struct BoardPageCountKey: PreferenceKey {
     static var defaultValue = 1
     static func reduce(value: inout Int, nextValue: () -> Int) {

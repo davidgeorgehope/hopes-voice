@@ -42,7 +42,7 @@ struct ContentView: View {
     @State private var help = CaregiverHelp()
     @State private var scanner = SwitchScanner()
     @State private var boardPage = 0
-    @State private var boardPageCount = 1
+    @State private var boardPageCount = BoardPageCountModel()
     @State private var forceRowsPerPage: Int?
     @FocusState private var fieldFocused: Bool
     @FocusState private var searchFieldFocused: Bool
@@ -1463,14 +1463,9 @@ struct ContentView: View {
             }
         }
         .refreshable { await store.refresh() }
-        .onPreferenceChange(BoardPageCountKey.self) { boardPageCount = max($0, 1) }
-        .onChange(of: boardPageCount) { _, count in
-            boardPage = BoardPaging.clamp(boardPage, count: count)
-        }
+        .onPreferenceChange(BoardPageCountKey.self) { boardPageCount.count = max($0, 1) }
         .overlay(alignment: .bottom) {
-            if store.settings.showsPageButtons, boardPageCount > 1 {
-                BoardPageButtons(page: $boardPage, count: boardPageCount, isCompact: chrome.isCompact)
-            }
+            BoardPageControls(model: boardPageCount, store: store, page: $boardPage, isCompact: chrome.isCompact)
         }
     }
 
@@ -2389,7 +2384,7 @@ struct ContentView: View {
     private var boardPageBinding: Binding<Int?> {
         Binding(
             get: { boardPage },
-            set: { boardPage = BoardPaging.clamp($0 ?? 0, count: boardPageCount) }
+            set: { boardPage = BoardPaging.clamp($0 ?? 0, count: boardPageCount.count) }
         )
     }
 
