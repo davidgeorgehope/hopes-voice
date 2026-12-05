@@ -19,7 +19,7 @@ import UniformTypeIdentifiers
 /// Entries are keyed by path, modification time, and size, so replacing a picture invalidates it
 /// without any explicit bookkeeping.
 final class ThumbnailCache: @unchecked Sendable {
-    static let shared = ThumbnailCache()
+    static let shared = ThumbnailCache(stampFacts: .shared)
 
     /// Longest side of a stored thumbnail, in pixels. About 3× a phone cell, 2× an iPad cell.
     static let side = 320
@@ -38,7 +38,10 @@ final class ThumbnailCache: @unchecked Sendable {
     /// Number of background loads served from the on-disk thumbnail.
     var diskHitCount: Int { counters.diskHits }
 
-    init(memoryLimitBytes: Int = 96 * 1024 * 1024, concurrency: Int = 3) {
+    private let stampFacts: FileFacts?
+
+    init(memoryLimitBytes: Int = 96 * 1024 * 1024, concurrency: Int = 3, stampFacts: FileFacts? = nil) {
+        self.stampFacts = stampFacts
         memory.totalCostLimit = memoryLimitBytes
         queue = OperationQueue()
         queue.name = "com.davidgeorgehope.hopesvoice.thumbnails"
@@ -51,7 +54,7 @@ final class ThumbnailCache: @unchecked Sendable {
     /// Decoded thumbnail if it is already in memory. Otherwise `nil`, and a background load is
     /// started; `onLoaded` runs on the main queue once it lands.
     func thumbnail(for source: URL, onLoaded: @escaping @Sendable () -> Void = {}) -> UIImage? {
-        guard let key = Self.key(for: source) else { return nil }
+        guard let key = stamp(of: source) else { return nil }
         if let hit = memory.object(forKey: key as NSString) { return hit }
         schedule(source: source, key: key, onLoaded: onLoaded)
         return nil
@@ -59,21 +62,21 @@ final class ThumbnailCache: @unchecked Sendable {
 
     /// In memory right now, without scheduling anything.
     func cachedThumbnail(for source: URL) -> UIImage? {
-        guard let key = Self.key(for: source) else { return nil }
+        guard let key = stamp(of: source) else { return nil }
         return memory.object(forKey: key as NSString)
     }
 
     /// Warm the cache for pictures that are about to be shown.
     func prefetch(_ sources: [URL]) {
         for source in sources {
-            guard let key = Self.key(for: source), memory.object(forKey: key as NSString) == nil else { continue }
+            guard let key = stamp(of: source), memory.object(forKey: key as NSString) == nil else { continue }
             schedule(source: source, key: key, onLoaded: {})
         }
     }
 
     /// Blocking variant for tests and tools. Never call from the UI.
     func loadSynchronously(_ source: URL) -> UIImage? {
-        guard let key = Self.key(for: source) else { return nil }
+        guard let key = stamp(of: source) else { return nil }
         if let hit = memory.object(forKey: key as NSString) { return hit }
         let image = build(source: source)
         if let image { store(image, key: key) }
@@ -139,6 +142,13 @@ final class ThumbnailCache: @unchecked Sendable {
     }
 
     // MARK: - Keys and files
+
+    /// The board's cache remembers stamps between asking (see `FileFacts`); a cache made without one asks the disk
+    /// every time, so a picture replaced behind its back is still noticed.
+    func stamp(of url: URL) -> String? {
+        guard let facts = stampFacts else { return Self.key(for: url) }
+        return facts.stamp(for: url, compute: Self.key(for:))
+    }
 
     /// `path|mtime|size`, from one `stat`. `nil` when the picture does not exist.
     static func key(for url: URL) -> String? {

@@ -24,13 +24,14 @@ enum StarterPack {
         guard let dir = directory(in: bundle) else { return [] }
         let fm = FileManager.default
         var ready: [String] = []
+        defer { FileFacts.shared.invalidate() }
         for item in board.items where item.kind == .word {
             let image = dir.appendingPathComponent("\(item.slug).png")
             let audio = dir.appendingPathComponent("\(item.slug).mp3")
             guard fm.fileExists(atPath: image.path), fm.fileExists(atPath: audio.path) else { continue }
             try? fm.createDirectory(at: cache.directory(for: item.slug), withIntermediateDirectories: true)
-            if !cache.hasImage(item.slug) { try? fm.copyItem(at: image, to: cache.imageURL(for: item.slug)) }
-            if !cache.hasAudio(item.slug) { try? fm.copyItem(at: audio, to: cache.audioURL(for: item.slug)) }
+            if !cache.hasImage(item.slug) { try? fm.copyItem(at: image, to: cache.imageURL(for: item.slug)); FileFacts.shared.invalidate() }
+            if !cache.hasAudio(item.slug) { try? fm.copyItem(at: audio, to: cache.audioURL(for: item.slug)); FileFacts.shared.invalidate() }
             if cache.hasImage(item.slug), cache.hasAudio(item.slug) { ready.append(item.slug) }
         }
         return ready

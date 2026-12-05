@@ -125,15 +125,19 @@ struct TouchSelectTarget: ViewModifier {
                     .accessibilityIdentifier("holdProgress-\(id)")
                 }
             }
-            .background(
-                GeometryReader { geo in
-                    Color.clear
-                        .preference(
-                            key: TouchFramePreferenceKey.self,
-                            value: [id: geo.frame(in: .named("boardTouch"))]
-                        )
+            .background {
+                // Frames only matter to the hold-to-select gesture, which exists only while the session does.
+                // Without it every button still measured itself and merged its frame on every board redraw.
+                if session != nil {
+                    GeometryReader { geo in
+                        Color.clear
+                            .preference(
+                                key: TouchFramePreferenceKey.self,
+                                value: [id: geo.frame(in: .named("boardTouch"))]
+                            )
+                    }
                 }
-            )
+            }
     }
 }
 

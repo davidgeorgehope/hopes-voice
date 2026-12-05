@@ -37,6 +37,7 @@ final class AssetCache: Sendable {
     }
 
     private func noteChange(_ profile: KidProfile?) {
+        FileFacts.shared.invalidate()
         let observer = changeState.withLock { $0.mutedDepth == 0 ? $0.observer : nil }
         observer?(profile)
     }
@@ -64,6 +65,7 @@ final class AssetCache: Sendable {
     /// a default. Otherwise the next save would silently replace the only copy of a family's
     /// changes. The first unreadable copy is kept; later ones don't overwrite it.
     nonisolated func decodeOrSetAside<T: Decodable>(_ type: T.Type, at url: URL) -> T? {
+        DeferredWrites.flush() // a read sees every save made before it
         guard let data = try? Data(contentsOf: url) else { return nil }
         do {
             return try JSONDecoder().decode(T.self, from: data)
@@ -91,15 +93,16 @@ final class AssetCache: Sendable {
     }
 
     func hasImage(_ slug: String) -> Bool {
-        fileManager.fileExists(atPath: imageURL(for: slug).path)
+        FileFacts.shared.fileExists(atPath: imageURL(for: slug).path, using: fileManager)
     }
 
     nonisolated func hasAudio(_ slug: String) -> Bool {
-        fileManager.fileExists(atPath: audioURL(for: slug).path)
+        FileFacts.shared.fileExists(atPath: audioURL(for: slug).path, using: fileManager)
     }
 
     /// Drop a cached server or starter MP3. Recorded caregiver voices are a different file.
     nonisolated func removeAudio(_ slug: String) {
+        defer { FileFacts.shared.invalidate() }
         try? fileManager.removeItem(at: audioURL(for: slug))
     }
 
@@ -113,7 +116,7 @@ final class AssetCache: Sendable {
 
     /// True when the caregiver chose an on-device photo. Remote fetches must not overwrite it.
     func isLocalImage(_ slug: String) -> Bool {
-        fileManager.fileExists(atPath: localImageMarkerURL(for: slug).path)
+        FileFacts.shared.fileExists(atPath: localImageMarkerURL(for: slug).path, using: fileManager)
     }
 
     /// Write a caregiver photo (or a trimmed generated replacement) and mark it on-device only.
@@ -152,8 +155,8 @@ final class AssetCache: Sendable {
     }
 
     nonisolated func hasRecordedVoice(_ slug: String) -> Bool {
-        fileManager.fileExists(atPath: recordedVoiceURL(for: slug).path)
-            && fileManager.fileExists(atPath: recordedVoiceMarkerURL(for: slug).path)
+        FileFacts.shared.fileExists(atPath: recordedVoiceURL(for: slug).path, using: fileManager)
+            && FileFacts.shared.fileExists(atPath: recordedVoiceMarkerURL(for: slug).path, using: fileManager)
     }
 
     /// Caregiver recording, kept next to the button and never sent to the public repo.
@@ -236,6 +239,7 @@ final class AssetCache: Sendable {
 
     /// Wipe one slug's on-device picture and MP3. Used after a server Delete, not Hide.
     func removeAssets(for slug: String) {
+        defer { FileFacts.shared.invalidate() }
         let dir = directory(for: slug)
         guard fileManager.fileExists(atPath: dir.path) else { return }
         try? fileManager.removeItem(at: dir)
@@ -377,7 +381,7 @@ final class AssetCache: Sendable {
     func saveFolderPath(_ path: [String], for profile: KidProfile) {
         do {
             let data = try JSONEncoder().encode(path)
-            try data.write(to: folderPathFileURL(for: profile), options: .atomic)
+            DeferredWrites.write(data, to: folderPathFileURL(for: profile))
         } catch {
             print("BestWishes: failed to persist folder path: \(error)")
         }
@@ -565,7 +569,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     func saveRecents(_ slugs: [String], for profile: KidProfile) {
         do {
             let data = try JSONEncoder().encode(CardStore.sanitizedRecents(slugs))
-            try data.write(to: recentsFileURL(for: profile), options: .atomic)
+            DeferredWrites.write(data, to: recentsFileURL(for: profile))
         } catch {
             print("BestWishes: failed to persist recents: \(error)")
         }
@@ -648,7 +652,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     func saveMessageHistory(_ items: [MessageHistoryItem], for profile: KidProfile) {
         do {
             let data = try JSONEncoder().encode(MessageHistory.sanitized(items))
-            try data.write(to: messageHistoryFileURL(for: profile), options: .atomic)
+            DeferredWrites.write(data, to: messageHistoryFileURL(for: profile))
         } catch {
             print("BestWishes: failed to persist message history: \(error)")
         }
@@ -736,6 +740,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
             case .notModified:
                 return false
             case .downloaded(let newTag):
+                defer { FileFacts.shared.invalidate() }
                 if let stillWanted {
                     guard stillWanted() else {
                         try? fileManager.removeItem(at: target)
@@ -792,6 +797,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     }
 
     func clearImportedBoard(for profile: KidProfile) {
+        defer { FileFacts.shared.invalidate() }
         try? FileManager.default.removeItem(at: importedBoardFileURL(for: profile))
         try? FileManager.default.removeItem(at: importedImagesDirectory(for: profile))
     }
@@ -898,6 +904,7 @@ func hiddenFileURL(for profile: KidProfile) -> URL {
     /// A PNG is copied byte for byte; JPEG, HEIC, and WebP are decoded and stored as PNG.
     /// Does not notify sync; call `noteImportedImages()` once the batch is done.
     nonisolated func importLocalImageFile(from source: URL, for slug: String) -> Bool {
+        defer { FileFacts.shared.invalidate() }
         guard let reader = CGImageSourceCreateWithURL(source as CFURL, nil),
               CGImageSourceGetCount(reader) > 0,
               CGImageSourceGetStatus(reader) == .statusComplete else { return false }

@@ -135,6 +135,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     }
 
     func speak(card: Card, spokenText: String? = nil, cache: AssetCache, api: APIClient) {
+        PerfTrace.begin("audio")
         prepareSession()
         stop()
         lastSpeakSequence = [card.slug]
@@ -174,6 +175,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     /// Play each card's cached MP3 one after another. Does not concatenate a single phrase.
     /// When `spokenTexts` differs from the card word, that item uses AVSpeech instead of the MP3.
     func speakSequence(_ cards: [Card], spokenTexts: [String]? = nil, cache: AssetCache, api: APIClient) {
+        PerfTrace.begin("audio")
         prepareSession()
         stop()
         let token = playbackToken
@@ -220,6 +222,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     func speakText(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        PerfTrace.begin("audio")
         prepareSession()
         stop()
         lastSpeakSequence = []
@@ -270,11 +273,17 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
             let slug = card.slug
             // Creating and starting the player can wait on the audio system (hundreds of ms
             // right after launch). Do it off the main thread; the visual tap feedback is instant.
+            let queuedAt = CACurrentMediaTime()
             audioQueue.async { [self] in
                 do {
-                    let player = try AVAudioPlayer(contentsOf: local)
+                    let c0 = CACurrentMediaTime()
+                    let ready = takePrepared(local)
+                    let player = try ready ?? AVAudioPlayer(contentsOf: local)
+                    let c1 = CACurrentMediaTime()
                     player.delegate = self
-                    player.prepareToPlay()
+                    if ready == nil { player.prepareToPlay() } else { player.currentTime = 0 }
+                    let c2 = CACurrentMediaTime()
+                    SpeakTrace.log(String(format: "perf stage audio.create init=%.1f prepare=%.1f queueWait=%.1f", (c1 - c0) * 1000, (c2 - c1) * 1000, (c0 - queuedAt) * 1000))
                     guard playbackToken == token else { return } // a newer tap or Stop replaced this one
                     audioPlayer = player
                     startPlayer(player)
@@ -375,9 +384,10 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         let token = playbackToken
         audioQueue.async { [self] in
             do {
-                let player = try AVAudioPlayer(contentsOf: url)
+                let ready = takePrepared(url)
+                let player = try ready ?? AVAudioPlayer(contentsOf: url)
                 player.delegate = self
-                player.prepareToPlay()
+                if ready == nil { player.prepareToPlay() } else { player.currentTime = 0 }
                 guard playbackToken == token else { return }
                 audioPlayer = player
                 startPlayer(player)
@@ -481,9 +491,13 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     }
 
     private func startPlayer(_ player: AVAudioPlayer) {
+        let t0 = CACurrentMediaTime()
         ensurePlaybackSession()
+        let t1 = CACurrentMediaTime()
         player.volume = MessageVolumeLevel.clamped(playbackVolume)
         player.play()
+        let t2 = CACurrentMediaTime()
+        PerfTrace.end("audio", String(format: "route=%@ session=%.1f play=%.1f", String(describing: lastSpeechRoute), (t1 - t0) * 1000, (t2 - t1) * 1000))
     }
 
     /// Playback ignores the hardware mute / Silent switch. That is essential for an AAC app.
@@ -504,6 +518,139 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             activateSession()
         }
+    }
+
+    // MARK: - Ready before the finger lifts
+
+    private var _prepared: [(url: URL, player: AVAudioPlayer)] = []
+    private static let preparedLimit = 4
+
+    /// Called when a finger lands on a word: build and prepare its player now, off the main
+    /// thread, so the tap that follows only has to press play (a player costs 10-30 ms to make).
+    /// Only the cached-MP3 route; anything else is left for the tap to decide.
+    func prepare(card: Card, cache: AssetCache) {
+        let url: URL
+        if cache.hasRecordedVoice(card.slug) {
+            url = cache.recordedVoiceURL(for: card.slug)
+        } else if cache.hasAudio(card.slug), !Self.isLonePronounI(card.word), !voiceSettings.speaksButtonsWithDevice {
+            url = cache.audioURL(for: card.slug)
+        } else {
+            return
+        }
+        if stateLock.withLock({ _prepared.contains { $0.url == url } }) { return }
+        audioQueue.async { [self] in
+            guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
+            player.delegate = self
+            player.prepareToPlay()
+            stateLock.withLock {
+                _prepared.removeAll { $0.url == url }
+                _prepared.append((url, player))
+                if _prepared.count > Self.preparedLimit { _prepared.removeFirst() }
+            }
+        }
+    }
+
+    /// A player made by `prepare`, if one is waiting for this file. Each is used once.
+    private func takePrepared(_ url: URL) -> AVAudioPlayer? {
+        stateLock.withLock {
+            guard let index = _prepared.firstIndex(where: { $0.url == url }) else { return nil }
+            return _prepared.remove(at: index).player
+        }
+    }
+
+    /// How many players are waiting. Tests read it.
+    var preparedCount: Int { stateLock.withLock { _prepared.count } }
+
+    // MARK: - Launch warm-up (issue #146)
+
+    /// What the launch warm-up has finished. Tests read it.
+    enum WarmStep: String, CaseIterable, Sendable { case session, player, voice }
+
+    /// Silent in every way: zero volume and zero samples. It can never be heard, whatever else plays.
+    static let warmUpVolume: Float = 0
+    /// 0.1 s of 8 kHz mono silence. AVAudioPlayer sniffs the content, so it also stands in for an MP3 name.
+    static let silentWarmUpWAV: Data = {
+        let rate = 8000, samples = rate / 10
+        var data = Data()
+        func le32(_ v: Int) { var x = UInt32(v).littleEndian; data.append(Data(bytes: &x, count: 4)) }
+        func le16(_ v: Int) { var x = UInt16(v).littleEndian; data.append(Data(bytes: &x, count: 2)) }
+        data.append(Data("RIFF".utf8)); le32(36 + samples * 2)
+        data.append(Data("WAVEfmt ".utf8)); le32(16); le16(1); le16(1)
+        le32(rate); le32(rate * 2); le16(2); le16(16)
+        data.append(Data("data".utf8)); le32(samples * 2)
+        data.append(Data(count: samples * 2))
+        return data
+    }()
+
+    private var _warmStarted = false
+    private var _warmRuns = 0
+    private var _warmed: Set<WarmStep> = []
+    private var _warmHolds: [AnyObject] = []
+    private let warmQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.warm", qos: .userInitiated)
+
+    var warmedSteps: Set<WarmStep> { stateLock.withLock { _warmed } }
+    var launchWarmUpRuns: Int { stateLock.withLock { _warmRuns } }
+
+    private func markWarm(_ step: WarmStep) { stateLock.withLock { _ = _warmed.insert(step) } }
+    private func hold(_ object: AnyObject) { stateLock.withLock { _warmHolds.append(object) } }
+    private func release(_ object: AnyObject) { stateLock.withLock { _warmHolds.removeAll { $0 === object } } }
+
+    /// Pay the one-time audio costs now, off the main thread, so the first tap is as quick as the
+    /// second: the audio session, the first AVAudioPlayer (it loads the audio codecs and the
+    /// render path; 200-1000 ms on an iPad), and the first device-voice render. Everything is
+    /// silent (zero volume, or rendered to a buffer nobody plays), uses private players that
+    /// `stop()` never touches, and shares no state with a tap. Runs once per player.
+    /// `sampleAudio` should be a real cached clip, so its codec is the one that gets loaded.
+    func launchWarmUp(sampleAudio: URL? = nil, completion: (() -> Void)? = nil) {
+        let first = stateLock.withLock { () -> Bool in
+            defer { _warmStarted = true }
+            if !_warmStarted { _warmRuns += 1 }
+            return !_warmStarted
+        }
+        guard first else {
+            warmQueue.async { completion?() }
+            return
+        }
+        let settings = voiceSettings
+        warmQueue.async { [self] in
+            activateSession()
+            if sessionReady { markWarm(.session) }
+            warmPlayer(sample: sampleAudio)
+            warmVoice(settings: settings)
+            completion?()
+        }
+    }
+
+    private func warmPlayer(sample: URL?) {
+        let player = sample.flatMap { try? AVAudioPlayer(contentsOf: $0) }
+            ?? (try? AVAudioPlayer(data: Self.silentWarmUpWAV, fileTypeHint: AVFileType.wav.rawValue))
+        guard let player else { return }
+        player.volume = Self.warmUpVolume
+        player.prepareToPlay()
+        player.play()
+        hold(player)
+        markWarm(.player)
+        warmQueue.asyncAfter(deadline: .now() + 0.3) { [self] in
+            player.stop()
+            release(player)
+        }
+    }
+
+    /// Render a word with the device voice into a buffer that is thrown away: the voice loads
+    /// without any sound and without touching the audio session.
+    private func warmVoice(settings: BoardImportVoice) {
+        let synth = AVSpeechSynthesizer()
+        let utterance = Self.makeUtterance("ready", settings: settings, volume: Self.warmUpVolume)
+        hold(synth)
+        let finished = DispatchSemaphore(value: 0)
+        let once = NSLock()
+        var signalled = false
+        synth.write(utterance) { buffer in
+            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength == 0 else { return }
+            once.withLock { if !signalled { signalled = true; finished.signal() } }
+        }
+        if finished.wait(timeout: .now() + 4) == .success { markWarm(.voice) }
+        release(synth)
     }
 
     /// Never blocks. If the session is ready this is a no-op; otherwise setup continues in the
@@ -623,6 +770,10 @@ nonisolated private final class UtteranceWaits: NSObject, AVSpeechSynthesizerDel
             return Array(waits.values)
         }
         all.forEach { $0.resume() }
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        PerfTrace.end("audio", "route=utterance")
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

@@ -364,10 +364,18 @@ final class CardStore {
         }
         applyProbeHides()
         prefetchThumbnails()
-        player.warmUp()
+        // After the first frame: pay the one-time audio costs now, silently, so the first tap is quick.
+        player.launchWarmUp(sampleAudio: warmUpSampleAudio())
+        if KokoroRuntime.isSelected(settings.voice) { KokoroRuntime.warmUp() }
         if hasImportedBoard { return }
         await refresh()
         await ensureCoreVocabulary()
+    }
+
+    /// A real cached clip for the warm-up to load, so the codec the taps use is the one warmed.
+    private func warmUpSampleAudio() -> URL? {
+        for card in cards.prefix(40) where cache.hasAudio(card.slug) { return cache.audioURL(for: card.slug) }
+        return nil
     }
 
     /// A brand-new install shows the bundled starter words (pictures and voices) right away,
@@ -530,13 +538,25 @@ final class CardStore {
         }
     }
 
+    /// A finger just landed on this word. Get its voice ready so the lift plays at once.
+    func touchDown(on card: Card) {
+        guard messageBar.speakOnTap else { return }
+        player.prepare(card: card, cache: cache)
+    }
+
     func tap(_ card: Card) {
+        PerfTrace.settle("tap")
+        let t0 = CACurrentMediaTime()
         onInteraction?()
         strip.append(card)
+        let t1 = CACurrentMediaTime()
         if messageBar.speakOnTap {
             preview(card)
         }
+        let t2 = CACurrentMediaTime()
         recordSpoken(slugs: [card.slug])
+        let t3 = CACurrentMediaTime()
+        SpeakTrace.log(String(format: "perf stage tap.sync strip=%.1f preview=%.1f recents=%.1f", (t1 - t0) * 1000, (t2 - t1) * 1000, (t3 - t2) * 1000))
     }
 
     /// Long-press word forms: put this form of the word on the message bar and say it.
@@ -894,6 +914,7 @@ final class CardStore {
             return
         }
         if folderPath.last == resolved { return }
+        PerfTrace.settle("nav-open")
         folderPath.append(resolved)
         persistFolderPath()
         prerenderNeuralVoice()
@@ -902,12 +923,14 @@ final class CardStore {
     func goBack() {
         onInteraction?()
         guard !folderPath.isEmpty else { return }
+        PerfTrace.settle("nav-back")
         folderPath.removeLast()
         persistFolderPath()
         prerenderNeuralVoice()
     }
 
     func goHome() {
+        PerfTrace.settle("nav-home")
         onInteraction?()
         folderPath.removeAll()
         persistFolderPath()
@@ -1019,6 +1042,7 @@ final class CardStore {
     }
 
     func speakStrip() {
+        PerfTrace.settle("speak-button")
         onInteraction?()
         guard !strip.isEmpty else { return }
         lastSpokenSlug = strip.cards.first?.slug

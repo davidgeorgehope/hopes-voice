@@ -405,8 +405,10 @@ struct ContentView: View {
         .task {
             await store.bootstrap()
             applyStarterLaunchHookIfNeeded()
+            await BurstDriver.runIfRequested(store)
         }
         .onAppear {
+            PerfTrace.launchAppeared()
             consumeLaunchArguments()
             scanner.onActivate = { target in activateScanTarget(target) }
             scanner.onCue = { name in store.speakTypingCue(name) }
@@ -586,26 +588,34 @@ struct ContentView: View {
                 MessageVolumePicker(level: $store.pendingMessageVolume, isCompact: chrome.isCompact)
                     .padding(.horizontal, chrome.stripPadding)
             }
-            sentenceStrip
-            if !store.coreCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
-                coreRow
+            // Each part below reads the store in its own observation scope (`Isolated`), so a tap
+            // redraws the message bar, the tapped tile and the Recents row, not the whole screen.
+            Isolated { sentenceStrip }
+            Isolated {
+                if !store.coreCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
+                    coreRow
+                }
             }
-            if !store.recentCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
-                recentsRow
+            Isolated {
+                if !store.recentCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
+                    recentsRow
+                }
             }
-            if mode.showsHiddenList && showingHidden {
-                hiddenList
-            } else if let guide = store.searchGuide, !guide.isFinished {
-                board
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutPriority(1)
-                    .overlay(alignment: .top) {
-                        SearchGuideBanner(guide: guide, onCancel: { store.cancelGuide() })
-                    }
-            } else {
-                board
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutPriority(1)
+            Isolated {
+                if mode.showsHiddenList && showingHidden {
+                    hiddenList
+                } else if let guide = store.searchGuide, !guide.isFinished {
+                    board
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .layoutPriority(1)
+                        .overlay(alignment: .top) {
+                            SearchGuideBanner(guide: guide, onCancel: { store.cancelGuide() })
+                        }
+                } else {
+                    board
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .layoutPriority(1)
+                }
             }
         }
     }
@@ -2162,25 +2172,34 @@ struct ContentView: View {
         let border = Color(hex: style.borderHex) ?? Theme.cardStroke
         switch item {
         case .word(let card):
-            ZStack(alignment: .topTrailing) {
-                CardCell(
-                    card: card,
-                    label: label,
-                    image: store.image(for: card),
-                    remoteURL: store.remoteImageURL(for: card),
-                    revision: store.imageRevision[card.slug, default: 0],
-                    highlighted: store.lastSpokenSlug == card.slug || store.isGuideHighlighted(item.id),
-                    backgroundColor: background,
-                    borderColor: border,
-                    fillHex: style.backgroundHex,
-                    hasRecordedVoice: store.hasRecordedVoice(card.slug),
-                    contentMode: style.contentMode
-                )
+            PressTracking(
+                enabled: mode.isEditing || !store.settings.usesCustomTouch,
+                onPress: { store.touchDown(on: card) },
+                onHold: { handleWordHold(card) }
+            ) {
+                ZStack(alignment: .topTrailing) {
+                    // Its own observation scope: a tap changes `lastSpokenSlug`, and only the tiles
+                    // that read it redraw, not the whole board.
+                    Isolated {
+                        CardCell(
+                            card: card,
+                            label: label,
+                            image: store.image(for: card),
+                            remoteURL: store.remoteImageURL(for: card),
+                            revision: store.imageRevision[card.slug, default: 0],
+                            highlighted: store.lastSpokenSlug == card.slug || store.isGuideHighlighted(item.id),
+                            backgroundColor: background,
+                            borderColor: border,
+                            fillHex: style.backgroundHex,
+                            hasRecordedVoice: store.hasRecordedVoice(card.slug),
+                            contentMode: style.contentMode
+                        )
+                    }
+                }
             }
             .opacity((dimmed || store.isGuideDimmed(item.id)) ? 0.45 : 1)
             .allowsHitTesting(!store.isGuideDimmed(item.id))
             .touchSelectTarget(item.id)
-            .optionalLongPress(enabled: mode.isEditing || !store.settings.usesCustomTouch) { handleWordHold(card) }
             .overlay(alignment: .topTrailing) {
                 if comingSoon { comingSoonBadge }
                 else if dimmed { hiddenBadge }
@@ -2892,8 +2911,13 @@ struct ContentView: View {
         }
         if let idx = args.firstIndex(of: "-ImportFolder"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
+            // A relative path is inside the app's Documents folder, so a device run can push a
+            // board there (devicectl) without knowing the container's absolute path.
+            let boardURL = path.hasPrefix("/")
+                ? URL(fileURLWithPath: path)
+                : (FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSTemporaryDirectory())).appendingPathComponent(path)
             Task { @MainActor in
-                await importBoard(from: URL(fileURLWithPath: path), showBanner: false)
+                await importBoard(from: boardURL, showBanner: false)
             }
         }
         if args.contains("-OpenHistory") { showingHistory = true }
@@ -2927,8 +2951,13 @@ struct ContentView: View {
         if args.contains("-ButtonWordAbove") { store.setButtonWordAbove(true) }
         if let idx = args.firstIndex(of: "-ImportBoard"), args.indices.contains(idx + 1) {
             let path = args[idx + 1]
+            // A relative path is inside the app's Documents folder, so a device run can push a
+            // board there (devicectl) without knowing the container's absolute path.
+            let boardURL = path.hasPrefix("/")
+                ? URL(fileURLWithPath: path)
+                : (FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSTemporaryDirectory())).appendingPathComponent(path)
             Task { @MainActor in
-                await importBoard(from: URL(fileURLWithPath: path), showBanner: false)
+                await importBoard(from: boardURL, showBanner: false)
                 // Let folder-name onChange reset the page before we apply launch hooks.
                 try? await Task.sleep(for: .milliseconds(400))
                 if let folderIdx = args.firstIndex(of: "-OpenFolder"), args.indices.contains(folderIdx + 1) {
@@ -3849,5 +3878,34 @@ struct ImportProgressBanner: View {
         .background(Theme.slate.opacity(0.92))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("importProgress")
+    }
+}
+
+/// Runs `content` inside this view's own body, so every store property it reads is tracked here
+/// and a change redraws only this part. Without it the read belongs to the enclosing body, and a
+/// tap redraws the entire screen (issue #147).
+struct Isolated<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View { content() }
+}
+
+/// Runs `onPress` the instant a finger lands, before it lifts (to get the voice ready, so the
+/// lift only has to press play); holding still runs `onHold`, as the plain hold gesture did.
+/// Draws nothing itself.
+struct PressTracking<Content: View>: View {
+    let enabled: Bool
+    let onPress: () -> Void
+    let onHold: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if enabled {
+            content()
+                .onLongPressGesture(minimumDuration: 0.45, perform: onHold, onPressingChanged: { down in
+                    if down { onPress() }
+                })
+        } else {
+            content()
+        }
     }
 }

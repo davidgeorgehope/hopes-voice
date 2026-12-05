@@ -187,10 +187,18 @@ enum VocabularyBackupIO {
         }
     }
 
-    static func fileName(for date: Date = Date()) -> String {
+    /// Built once: `ContentView.body` asks for the file name every time it runs, and making a `DateFormatter`
+    /// is slow enough to show up when the board redraws on every tap.
+    private static let fileNameFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HHmm"
-        return "HopesVoice-backup-\(formatter.string(from: date)).json"
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.locale = .autoupdatingCurrent
+        return formatter
+    }()
+
+    static func fileName(for date: Date = Date()) -> String {
+        "HopesVoice-backup-\(fileNameFormatter.string(from: date)).json"
     }
 }
 
