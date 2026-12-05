@@ -15,8 +15,9 @@ BW_ID_BestWishes = $BID
 BW_ID_BestWishesTests = $BID.tests
 BW_ID_BestWishesUITests = $BID.uitests
 PRODUCT_BUNDLE_IDENTIFIER = \$(BW_ID_\$(TARGET_NAME))
+INFOPLIST_KEY_CFBundleDisplayName = HV FAST
 CFG
-if [[ ! -d $DD/Build/Products/Release-iphoneos/BestWishes.app ]]; then
+if [[ "$(plutil -extract CFBundleDisplayName raw $DD/Build/Products/Release-iphoneos/BestWishes.app/Info.plist 2>/dev/null)" != "HV FAST" ]]; then
   (cd $PROJ && xcodebuild build-for-testing -project BestWishes.xcodeproj -scheme BestWishes -configuration Release \
     ENABLE_TESTABILITY=YES DEVELOPMENT_TEAM=$TEAM -xcconfig $OUT/runner.xcconfig -destination generic/platform=iOS \
     -allowProvisioningUpdates -derivedDataPath $DD > $OUT/build.log 2>&1) || { echo "BUILD FAILED (see $OUT/build.log)"; exit 2; }
@@ -29,6 +30,8 @@ def strip(t):
     app = t["UITargetAppPath"].replace("__TESTROOT__", os.path.dirname(sys.argv[1]))
     bid = plistlib.load(open(app + "/Info.plist", "rb"))["CFBundleIdentifier"]
     assert bid.endswith(".launchcheck"), f"target app is {bid}, refusing"
+    nm = plistlib.load(open(app + "/Info.plist", "rb")).get("CFBundleDisplayName")
+    assert nm == "HV FAST", f"test copy display name is {nm!r}, must be HV FAST (rebuild without the stale DerivedData)"
     env = t.setdefault("EnvironmentVariables", {})
     env["HV_BEHAVIOR_GATE"] = "1"; env["HV_GATE_BOARD"] = "perfboard-gate/perf.bestwishes.json"; env["HV_GATE_IMPORT_WAIT"] = "8"
     t["OnlyTestIdentifiers"] = [os.environ["GATE_ONLY"]]

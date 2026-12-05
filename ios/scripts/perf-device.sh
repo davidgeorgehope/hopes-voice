@@ -15,6 +15,7 @@ BW_ID_BestWishes = $BID.launchcheck
 BW_ID_BestWishesTests = $BID.launchcheck.tests
 BW_ID_BestWishesUITests = $BID.launchcheck.uitests
 PRODUCT_BUNDLE_IDENTIFIER = \$(BW_ID_\$(TARGET_NAME))
+INFOPLIST_KEY_CFBundleDisplayName = HV FAST
 CFG
 (cd $PROJ && xcodebuild build-for-testing -project BestWishes.xcodeproj -scheme BestWishes \
   -configuration Release ENABLE_TESTABILITY=YES DEVELOPMENT_TEAM=$TEAM -xcconfig $OUT/runner.xcconfig \
@@ -29,6 +30,8 @@ def strip(t):
     app = t["UITargetAppPath"].replace("__TESTROOT__", os.path.dirname(sys.argv[1]))
     bid = plistlib.load(open(app + "/Info.plist", "rb"))["CFBundleIdentifier"]
     assert bid.endswith(".launchcheck"), f"target app is {bid}, refusing"
+    nm = plistlib.load(open(app + "/Info.plist", "rb")).get("CFBundleDisplayName")
+    assert nm == "HV FAST", f"test copy display name is {nm!r}, must be HV FAST (rebuild without the stale DerivedData)"
     env = t.setdefault("EnvironmentVariables", {})
     env["HV_PERF_DRIVE"] = "1"; env["HV_PERF_ROUNDS"] = sys.argv[3]; env["HV_PERF_SCENARIO"] = sys.argv[4]
     t["OnlyTestIdentifiers"] = [os.environ.get("PERF_TESTID", "PerfDriveUITests/testFirstTapsAndNavigation")]
