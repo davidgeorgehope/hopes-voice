@@ -421,9 +421,6 @@ struct ContentView: View {
             scanner.apply(store.settings.resolvedSwitchScan)
             refreshScanTargets()
         }
-        .onChange(of: store.strip.chips.count) { _, _ in
-            refreshScanTargets()
-        }
         .onChange(of: store.folderPath) { _, _ in
             refreshScanTargets()
         }
@@ -590,7 +587,12 @@ struct ContentView: View {
             }
             // Each part below reads the store in its own observation scope (`Isolated`), so a tap
             // redraws the message bar, the tapped tile and the Recents row, not the whole screen.
-            Isolated { sentenceStrip }
+            Isolated {
+                sentenceStrip
+                    .onChange(of: store.strip.chips.count) { _, _ in
+                        refreshScanTargets()
+                    }
+            }
             Isolated {
                 if !store.coreCards.isEmpty, !isShowingSearchResults, !store.isGuidingSearch {
                     coreRow
