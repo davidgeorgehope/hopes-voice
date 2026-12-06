@@ -146,6 +146,8 @@ fun SettingsSheet(
     onColorMode: (ColorMode) -> Unit = {},
     onWordTypeColor: (com.davidgeorgehope.hopesvoice.data.WordClass, String) -> Unit = { _, _ -> },
     onVoice: (com.davidgeorgehope.hopesvoice.data.VoiceSettings) -> Unit = {},
+    autoLockMinutes: () -> Int = { 0 },
+    onAutoLockMinutes: (Int) -> Unit = {},
     onTryVoice: () -> Unit = {},
     voiceChoices: () -> List<com.davidgeorgehope.hopesvoice.data.VoiceOption> = { emptyList() },
     onStandardWordTypeColors: () -> Unit = {},
@@ -231,6 +233,15 @@ fun SettingsSheet(
                     Text("Clear history", color = ClearRed, fontWeight = FontWeight.SemiBold)
                 }
             }
+            Text("Return to kid mode", fontWeight = FontWeight.SemiBold, color = Ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsAutoLock")) {
+                val current = autoLockMinutes()
+                for (m in com.davidgeorgehope.hopesvoice.caregiver.CaregiverMode.AUTO_LOCK_MINUTE_CHOICES) {
+                    val label = when (m) { 0 -> "Off"; 1 -> "After 1 minute"; else -> "After $m minutes" }
+                    ModeChip(label, current == m, "autoLock-$m") { onAutoLockMinutes(m) }
+                }
+            }
+            Text("After this long with no touches, the board goes back to kid mode.", color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
             VoiceRows(state.voice, voiceChoices, onVoice, onTryVoice)
             Text("Button colors", fontWeight = FontWeight.SemiBold, color = Ink)
             Text(

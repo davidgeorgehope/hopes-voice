@@ -9,9 +9,37 @@ import java.io.File
 class CaregiverMode(
     private val pinStore: PINStore,
     private val attemptsFile: File? = null,
+    /** Device-wide auto-lock setting, as iOS keeps it in app defaults (#166). */
+    private val autoLockFile: File? = null,
 ) {
     var isCaregiver: Boolean = false
         private set
+
+    /** Idle time before caregiver mode returns to kid mode; 0 is off (the default). */
+    var autoLockMs: Long = loadAutoLock()
+        set(value) {
+            field = maxOf(0L, value)
+            autoLockFile?.let { f -> f.parentFile?.mkdirs(); f.writeText(field.toString()) }
+        }
+
+    var autoLockMinutes: Int
+        get() = if (autoLockMs <= 0) 0 else Math.round(autoLockMs / 60_000.0).toInt()
+        set(value) { autoLockMs = maxOf(0, value) * 60_000L }
+
+    private var lastInteractionMs: Long = System.currentTimeMillis()
+
+    fun noteInteraction(atMs: Long = System.currentTimeMillis()) {
+        lastInteractionMs = atMs
+    }
+
+    fun shouldAutoLock(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isCaregiver && autoLockMs > 0 && nowMs - lastInteractionMs >= autoLockMs
+
+    private fun loadAutoLock(): Long = autoLockFile?.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+
+    companion object {
+        val AUTO_LOCK_MINUTE_CHOICES = listOf(0, 1, 2, 5, 10, 15)
+    }
 
     var awaitingPIN: Boolean = false
         private set
@@ -45,6 +73,7 @@ class CaregiverMode(
         }
         if (!hasPIN) {
             isCaregiver = true
+            noteInteraction()
             awaitingPIN = false
             lastPINResult = null
             return CaregiverUnlockResult.UNLOCKED
@@ -72,6 +101,7 @@ class CaregiverMode(
             failedAttempts = 0
             persistAttempts()
             isCaregiver = true
+            noteInteraction()
             awaitingPIN = false
             lastPINResult = CaregiverPINResult.ACCEPTED
             return lastPINResult!!

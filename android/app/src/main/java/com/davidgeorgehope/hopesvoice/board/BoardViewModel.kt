@@ -127,6 +127,7 @@ class BoardViewModel(
         viewModelScope.launch {
             while (true) {
                 delay(2_000)
+                if (caregiver.shouldAutoLock()) lock()
                 maybeIdleSync()
             }
         }
@@ -147,7 +148,21 @@ class BoardViewModel(
 
     private fun noteInteraction() {
         lastInteractionMs = System.currentTimeMillis()
+        caregiver.noteInteraction(lastInteractionMs)
     }
+
+    /** Settings: Return to kid mode after this many idle minutes (0 = off) (#166). */
+    fun setAutoLockMinutes(minutes: Int) {
+        if (!caregiver.isCaregiver) return
+        caregiver.autoLockMinutes = minutes
+        noteInteraction()
+        publish()
+    }
+
+    fun autoLockMinutes(): Int = caregiver.autoLockMinutes
+
+    /** Called for every touch on the screen; only moves the caregiver idle clock. */
+    fun noteTouch() = caregiver.noteInteraction()
 
     private fun safeToApply(): Boolean {
         return session.state.strip.isEmpty && !isEditing && !session.state.showVoiceConfirm && !session.state.showEditor
@@ -1128,6 +1143,7 @@ class BoardViewModel(
             val caregiver = CaregiverMode(
                 pinStore = FilePINStore(File(root, "caregiver-pin")),
                 attemptsFile = File(root, "caregiver-pin-attempts"),
+                autoLockFile = File(root, "caregiver-autolock"),
             )
             val client = ApiBoardRepository.defaultClient().newBuilder()
                 .addInterceptor(InstallHeadersInterceptor(identity, baseUrl))

@@ -141,6 +141,8 @@ class MainActivity : ComponentActivity() {
                     onColorMode = viewModel::setColorMode,
                     onWordTypeColor = viewModel::setWordTypeColor,
                     onVoice = viewModel::setVoice,
+                    autoLockMinutes = viewModel::autoLockMinutes,
+                    onAutoLockMinutes = viewModel::setAutoLockMinutes,
                     onTryVoice = viewModel::tryVoice,
                     voiceChoices = viewModel::voiceChoices,
                     onStandardWordTypeColors = viewModel::useStandardWordTypeColors,
@@ -223,6 +225,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Any touch counts as caregiver activity for auto-lock (#166). */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        viewModel.noteTouch()
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

@@ -58,7 +58,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Feature | iOS | Android | Note |
 | --- | --- | --- | --- |
 | Kid / caregiver mode, PIN | yes | yes | Unlock differs: iOS holds the Hold to edit button; Android long-presses the title. |
-| Caregiver mode locks itself after idle minutes | yes | no ([#166](https://github.com/davidgeorgehope/hopes-voice/issues/166)) |  |
+| Caregiver mode locks itself after idle minutes | yes | yes |  |
 | Add, hide, show, reorder, rename, delete buttons and folders | yes | yes |  |
 | Button editor: picture from photos or camera (crop), picture search, new picture, color, folder link | yes | no ([#167](https://github.com/davidgeorgehope/hopes-voice/issues/167)) | Android's editor has label, spoken text, after-word and recorded voice only. |
 | Select several buttons and edit them at once | yes | no ([#168](https://github.com/davidgeorgehope/hopes-voice/issues/168)) |  |
@@ -99,7 +99,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Feature | iOS | Android | Note |
 | --- | --- | --- | --- |
 | #156 unreadable saved board never shows an empty board offline | yes | yes |  |
-| #155 locking closes caregiver sheets | yes | yes | Android lock() closes Settings, Profiles, History and the editor; Android has no auto-lock (see auto-lock). |
+| #155 locking closes caregiver sheets | yes | yes | Android lock() (manual or auto-lock) closes Settings, Profiles, History and the editor. |
 | #153 a failed refresh never undoes local edits | yes | yes | Android keeps edits as overlays applied over whatever board loads, so a failed fetch cannot roll them back. |
 | #152 saved folder path survives only with an imported board | yes | yes | Android keeps a saved folder path only while its board still exists, imported or default. |
 
