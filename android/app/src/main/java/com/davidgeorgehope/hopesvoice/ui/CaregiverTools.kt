@@ -158,6 +158,7 @@ fun SettingsSheet(
     onTextSize: (ButtonTextSize) -> Unit = {},
     onChildCanSearch: (Boolean) -> Unit = {},
     onImportBoard: () -> Unit = {},
+    onImportBoardFolder: () -> Unit = {},
     onExportBoard: () -> Unit = {},
     onImportFolder: () -> Unit = {},
     onExportFolder: () -> Unit = {},
@@ -452,12 +453,13 @@ fun SettingsSheet(
             }
             Text("Move a board or folder", fontWeight = FontWeight.SemiBold, color = Ink)
             Text(
-                "Share a board or a single folder as a JSON file families can open on an iPad or another Android tablet. Pictures already saved on this device go with a folder share. Importing a full board is only for this profile and can be removed.",
+                "Share a board or a single folder as a JSON file families can open on an iPad or another Android tablet. Pictures already saved on this device go with a folder share. Importing a full board is only for this profile and can be removed. Pick a board folder to bring its pictures too.",
                 color = Ink.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 Button(onClick = onImportBoard, modifier = Modifier.testTag("importBoardButton")) { Text("Import board") }
+                Button(onClick = onImportBoardFolder, modifier = Modifier.testTag("importBoardFolderButton")) { Text("Import board folder") }
                 Button(onClick = onExportBoard, modifier = Modifier.testTag("exportBoardButton")) { Text("Export board") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {

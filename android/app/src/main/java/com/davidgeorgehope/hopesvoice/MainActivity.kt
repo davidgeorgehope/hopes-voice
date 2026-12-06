@@ -49,6 +49,21 @@ class MainActivity : ComponentActivity() {
         viewModel.importBoardJson(text)
     }
 
+    private val openBoardFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val dir = File(cacheDir, "board-folder-import")
+            val board = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.davidgeorgehope.hopesvoice.data.BoardFolderImport.copyTree(contentResolver, uri, dir) }.getOrNull()
+            }
+            if (board == null) {
+                android.widget.Toast.makeText(this@MainActivity, "No board file (.json) in that folder", android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            viewModel.importBoardJson(board.readText(Charsets.UTF_8), dir)
+        }
+    }
+
     private val openFolder = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
         val text = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.readText() ?: return@registerForActivityResult
@@ -154,6 +169,7 @@ class MainActivity : ComponentActivity() {
                     onTextSize = viewModel::setTextSize,
                     onChildCanSearch = viewModel::setChildCanSearch,
                     onImportBoard = { openBoard.launch(arrayOf("application/json", "text/*", "*/*")) },
+                    onImportBoardFolder = { openBoardFolder.launch(null) },
                     onExportBoard = {
                         pendingWrite = viewModel.exportBoardJson()
                         createFile.launch(viewModel.exportBoardFileName())
@@ -272,8 +288,7 @@ class MainActivity : ComponentActivity() {
         if (!fresh) return
         if (hooks.clearImportedBoard) viewModel.clearImportFromLaunch()
         hooks.boardFile(base)?.takeIf { it.isFile }?.let { file ->
-            val sidecar = File(file.parentFile, "generated").takeIf { it.isDirectory }
-            viewModel.importBoardFromLaunch(file.readText(Charsets.UTF_8), sidecar)
+            viewModel.importBoardFromLaunch(file.readText(Charsets.UTF_8), file.parentFile)
         }
         if (hooks.burstRounds > 0) {
             @Suppress("DEPRECATION")

@@ -183,6 +183,40 @@ class BoardPortabilityTest {
     }
 
     @Test
+    fun picturesNextToTheImportFileComeInLikeOnIos() {
+        // A board folder: board.json, images/<photo> for file cells, generated/<cell id>.png for generate cells.
+        val dir = Files.createTempDirectory("hv-bundle-").toFile()
+        dir.resolve("images").mkdirs(); dir.resolve("generated").mkdirs()
+        dir.resolve("images/photo-1.jpg").writeBytes(byteArrayOf(1, 2, 3))
+        dir.resolve("generated/want.png").writeBytes(byteArrayOf(4, 5, 6))
+        dir.resolve("generated/folder-snacks.png").writeBytes(byteArrayOf(7, 8, 9))
+        val json = """
+            {"format":"$BOARD_IMPORT_FORMAT","profile":{"homeBoard":"home","grid":{"rows":1,"cols":4}},
+             "boards":[{"id":"home","title":"Home","cells":[
+                {"id":"dog","row":0,"col":0,"type":"word","label":"dog","image":{"source":"file","path":"images/photo-1.jpg"}},
+                {"id":"want","row":0,"col":1,"type":"word","label":"want","image":{"source":"generate","prompt":"want"}},
+                {"id":"folder-snacks","row":0,"col":2,"type":"folder","label":"snacks","target":"snacks","image":{"source":"generate","prompt":"snacks"}},
+                {"id":"more","row":0,"col":3,"type":"word","label":"more","image":{"source":"generate","prompt":"more"}}
+             ]},{"id":"snacks","title":"Snacks","cells":[]}]}
+        """.trimIndent()
+        val document = BoardImport.decodeAndValidate(json)
+        val store = AssetStore(dir.resolve("cache"))
+        assertEquals(3, ImportedBoard.copySidecarImages(document, dir, store))
+        assertTrue(store.hasImage("dog"))
+        assertTrue(store.hasImage("want"))
+        assertTrue(store.hasImage("folder-snacks"))
+        assertFalse(store.hasImage("more"))
+    }
+
+    @Test
+    fun aBoardFolderPicksItsBoardFile() {
+        assertEquals("b.bestwishes.json", com.davidgeorgehope.hopesvoice.data.BoardFolderImport.pickBoardFile(listOf("a.json", "b.bestwishes.json", "x.png")))
+        assertEquals("a.json", com.davidgeorgehope.hopesvoice.data.BoardFolderImport.pickBoardFile(listOf("a.json", "x.png")))
+        assertNull(com.davidgeorgehope.hopesvoice.data.BoardFolderImport.pickBoardFile(listOf("a.json", "c.json")))
+        assertNull(com.davidgeorgehope.hopesvoice.data.BoardFolderImport.pickBoardFile(listOf("x.png")))
+    }
+
+    @Test
     fun guidedSearchHighlightsThePathToAWord() = runTest {
         val session = session()
         session.importBoard(BoardImport.decodeAndValidate(sample()))

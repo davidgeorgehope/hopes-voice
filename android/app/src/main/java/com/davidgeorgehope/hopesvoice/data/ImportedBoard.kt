@@ -189,22 +189,52 @@ object ImportedBoard {
      * asset store. `image.source=generate` is ignored here so we never call
      * the paid picture API.
      */
+    /**
+     * Copy each cell's picture from the board folder (the import file's folder), keyed by cell id, as iOS
+     * BoardImportFiles.plan: `file` cells by their path (also images/<name> and any subfolder), `generate` cells from
+     * generated/<cell id>.png|jpg|jpeg|webp when it is there.
+     */
     fun copySidecarImages(document: BoardImportDocument, baseDir: File, store: AssetStore): Int {
+        val subdirectories = baseDir.listFiles()?.filter { it.isDirectory }.orEmpty()
+        val seen = HashSet<String>()
         var copied = 0
         for (board in document.boards) {
             for (cell in board.cells) {
                 val image = cell.image ?: continue
-                if (image.source != "file") continue
-                val path = image.path?.trim().orEmpty()
-                if (path.isEmpty()) continue
-                val file = if (File(path).isAbsolute) File(path) else File(baseDir, path)
-                if (!file.isFile) continue
+                val file = when (image.source) {
+                    "file" -> resolveImportImage(image.path.orEmpty(), baseDir, subdirectories)
+                    "generate" -> resolveGeneratedImage(cell.id, baseDir, subdirectories)
+                    else -> null
+                } ?: continue
+                if (!seen.add(cell.id)) continue
                 val bytes = file.readBytes()
                 if (bytes.isEmpty()) continue
                 if (store.writeImage(cell.id, bytes)) copied += 1
             }
         }
         return copied
+    }
+
+    internal fun resolveImportImage(path: String, baseDir: File, subdirectories: List<File>): File? {
+        val trimmed = path.trim()
+        if (trimmed.isEmpty()) return null
+        if (File(trimmed).isAbsolute) return File(trimmed).takeIf { it.isFile }
+        val relative = trimmed.removePrefix("./")
+        val name = File(relative).name
+        val candidates = mutableListOf(File(baseDir, relative), File(baseDir, name), File(File(baseDir, "images"), name))
+        for (dir in subdirectories) {
+            candidates += File(dir, name)
+            candidates += File(dir, relative)
+        }
+        baseDir.parentFile?.let { candidates += File(it, name) }
+        return candidates.firstOrNull { it.isFile }
+    }
+
+    internal fun resolveGeneratedImage(cellId: String, baseDir: File, subdirectories: List<File>): File? {
+        val names = listOf("png", "jpg", "jpeg", "webp").map { "$cellId.$it" }
+        val dirs = listOf(File(baseDir, "generated"), File(baseDir, "images"), baseDir) + subdirectories
+        for (dir in dirs) for (name in names) File(dir, name).takeIf { it.isFile }?.let { return it }
+        return null
     }
 }
 
