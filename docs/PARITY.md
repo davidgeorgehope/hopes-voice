@@ -26,7 +26,8 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Folders open, Back, Home; sentence kept | yes | yes |  |
 | Open folder restored after relaunch | yes | yes |  |
 | 36 core words home grid | yes | yes |  |
-| Fresh-install starter board (presets, bundled pictures and voices, offline) | yes | no ([#162](https://github.com/davidgeorgehope/hopes-voice/issues/162)) | Android opens the 36 core words with letter placeholders; its first screen does not show all/big/can (shared spec cold-launch). |
+| Fresh-install starter board (bundled starter words and pictures, offline) | yes | yes |  |
+| Starter presets (A few words / Core words / Core words and folders) and bundled starter voices | yes | no ([#172](https://github.com/davidgeorgehope/hopes-voice/issues/172)) | Android speaks starter words with the on-device voice. |
 | Paged boards, page buttons | yes | yes |  |
 | Grid columns/rows per profile | yes | yes |  |
 | Grid size per folder | yes | no ([#163](https://github.com/davidgeorgehope/hopes-voice/issues/163)) |  |

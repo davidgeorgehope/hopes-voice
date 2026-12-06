@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -711,6 +712,14 @@ private fun BoardGrid(
         } else {
             allSlots
         }
+        // Core-word home on a wide, short screen (landscape tablet): square tiles sized so all six core rows fit on the
+        // first screen, as on iPad (#162). Elsewhere tiles stay as wide as their column.
+        val coreRows = (CoreWords.WORDS.size + columns - 1) / columns
+        val cellWidth = (maxWidth - 8.dp * (columns - 1)) / columns
+        val fitHeight = (maxHeight - 8.dp * (coreRows - 1)) / coreRows
+        val fitCore = if (state.isHome && state.slots.isEmpty() && !state.paging.showButtons && fitHeight < cellWidth) {
+            maxOf(fitHeight, 88.dp)
+        } else null
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize().testTag("boardGrid"),
@@ -723,10 +732,11 @@ private fun BoardGrid(
             ) { _, slot ->
                 val item = slot.item
                 if (item == null) {
-                    Spacer(Modifier.aspectRatio(1f))
+                    Spacer(fitCore?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier.aspectRatio(1f))
                 } else {
                     key(item.slug) {
                         PecsBoardTile(
+                            modifier = fitCore?.let { Modifier.fillMaxWidth().height(it).wrapContentWidth().width(it) } ?: Modifier,
                             item = item,
                             imagePath = state.imagePaths[item.slug],
                             onClick = { onTapItem(item) },

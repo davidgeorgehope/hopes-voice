@@ -37,6 +37,9 @@ class MainActivity : ComponentActivity() {
             baseUrl = baseUrl(),
             speaker = voice,
             filesDir = filesDir,
+            openStarterFile = { name ->
+                try { assets.open("${com.davidgeorgehope.hopesvoice.data.StarterPack.DIR}/$name") } catch (_: java.io.IOException) { null }
+            },
         )
     }
 

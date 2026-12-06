@@ -1067,6 +1067,8 @@ class BoardViewModel(
         private val baseUrl: String,
         private val speaker: Speaker,
         private val filesDir: File,
+        /** Opens a file of the bundled starter pack (assets/starter); null in tests. */
+        private val openStarterFile: (String) -> java.io.InputStream? = { null },
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1106,6 +1108,10 @@ class BoardViewModel(
                 val history = FileMessageHistoryStore(File(dir, "history.json"))
                 val imported = FileImportedBoardStore(File(dir, "import.json"))
                 val voices = FileVoiceStore(File(dir, "assets"))
+                // A brand-new install opens on the bundled starter words and pictures, offline too (#162).
+                if (profile.id == profiles.active.id) {
+                    com.davidgeorgehope.hopesvoice.data.StarterPack.seedIfNew(identity, store, imported, openStarterFile)
+                }
                 val syncStore = FileSyncStore(
                     dir = dir,
                     overlays = overlays,

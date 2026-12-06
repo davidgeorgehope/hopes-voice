@@ -1,33 +1,4 @@
 {
  "about": "Spec checks a platform is known to fail, each with its GitHub issue. tests/shared/check.py treats a listed failure as expected and fails when a listed check starts passing, so fixed gaps get removed here. An optional \"form\" (phone or tablet) limits a gap to that screen size, as the Android runner reports it. \"intermittent\": true marks a timing bug that sometimes passes, so a pass is not STALE.",
- "gaps": [
-  {
-   "platform": "android",
-   "scenario": "starter-words",
-   "check": "cold-launch.visible:all",
-   "issue": 162,
-   "form": "tablet"
-  },
-  {
-   "platform": "android",
-   "scenario": "starter-words",
-   "check": "cold-launch.visible:big",
-   "issue": 162,
-   "form": "tablet"
-  },
-  {
-   "platform": "android",
-   "scenario": "starter-words",
-   "check": "relaunch.visible:all",
-   "issue": 162,
-   "form": "tablet"
-  },
-  {
-   "platform": "android",
-   "scenario": "starter-words",
-   "check": "relaunch.visible:big",
-   "issue": 162,
-   "form": "tablet"
-  }
- ]
+ "gaps": []
 }
