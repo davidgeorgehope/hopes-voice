@@ -13,6 +13,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
+/** One level of the open folder path, saved so a relaunch reopens it (#161). */
+data class SavedFolder(val id: String, val name: String)
+
 /** Per-profile settings that the caregiver can change. */
 data class ProfilePreferences(
     val messageBar: MessageBarSettings = MessageBarSettings.DEFAULT,
@@ -32,6 +35,8 @@ data class ProfilePreferences(
     val showRecents: Boolean = true,
     val switchScan: SwitchScanSettings = SwitchScanSettings.DEFAULT,
     val syncsMessageHistory: Boolean = false,
+    /** Folders open when the app last showed a board, outermost first; empty means Home. */
+    val openFolderPath: List<SavedFolder> = emptyList(),
 ) {
     companion object {
         val DEFAULT = ProfilePreferences()
@@ -109,6 +114,9 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "switchScanNextKey" to JsonPrimitive(value.switchScan.nextKey),
                     "switchScanPattern" to JsonPrimitive(value.switchScan.pattern.encode()),
                     "syncsMessageHistory" to JsonPrimitive(value.syncsMessageHistory),
+                    "openFolderPath" to JsonArray(
+                        value.openFolderPath.map { JsonObject(mapOf("id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name))) },
+                    ),
                 ),
             )
             return obj.toString()
@@ -185,6 +193,11 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     pattern = obj["switchScanPattern"]?.jsonPrimitive?.contentOrNull,
                 ),
                 syncsMessageHistory = obj["syncsMessageHistory"]?.jsonPrimitive?.booleanOrNull ?: false,
+                openFolderPath = (obj["openFolderPath"] as? JsonArray)?.mapNotNull { level ->
+                    val o = level as? JsonObject ?: return@mapNotNull null
+                    val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    SavedFolder(id, o["name"]?.jsonPrimitive?.contentOrNull ?: id)
+                }.orEmpty(),
             )
         }
     }

@@ -24,7 +24,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Feature | iOS | Android | Note |
 | --- | --- | --- | --- |
 | Folders open, Back, Home; sentence kept | yes | yes |  |
-| Open folder restored after relaunch | yes | no ([#161](https://github.com/davidgeorgehope/hopes-voice/issues/161)) | Android relaunches on Home (shared spec relaunch-in-folder). |
+| Open folder restored after relaunch | yes | yes |  |
 | 36 core words home grid | yes | yes |  |
 | Fresh-install starter board (presets, bundled pictures and voices, offline) | yes | no ([#162](https://github.com/davidgeorgehope/hopes-voice/issues/162)) | Android opens the 36 core words with letter placeholders; its first screen does not show all/big/can (shared spec cold-launch). |
 | Paged boards, page buttons | yes | yes |  |
@@ -98,7 +98,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | #156 unreadable saved board never shows an empty board offline | yes | yes |  |
 | #155 locking closes caregiver sheets | yes | yes | Android lock() closes Settings, Profiles, History and the editor; Android has no auto-lock (see auto-lock). |
 | #153 a failed refresh never undoes local edits | yes | yes | Android keeps edits as overlays applied over whatever board loads, so a failed fetch cannot roll them back. |
-| #152 saved folder path survives only with an imported board | yes | no ([#161](https://github.com/davidgeorgehope/hopes-voice/issues/161)) | Not applicable until Android restores the open folder (remember-folder). |
+| #152 saved folder path survives only with an imported board | yes | yes | Android keeps a saved folder path only while its board still exists, imported or default. |
 
 ## Speed
 

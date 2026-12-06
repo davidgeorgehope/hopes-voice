@@ -123,7 +123,7 @@ class BoardViewModel(
         scanner.onActivate = { target -> activateScan(target.id) }
         scanner.onCue = { name -> session.speakCue(name) }
         // Factory sets syncStore after construction via attachSync; tests leave it unset.
-        refreshHome()
+        loadThenWarm { session.restoreLastBoard() }
         viewModelScope.launch {
             while (true) {
                 delay(2_000)
@@ -967,7 +967,7 @@ class BoardViewModel(
         session = runtime.session
         imageCache = runtime.images
         attachSync(runtime.syncStore)
-        loadThenWarm { session.loadHome() }
+        loadThenWarm { session.restoreLastBoard() }
     }
 
     private fun publish() {

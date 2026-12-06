@@ -29,6 +29,7 @@ import com.davidgeorgehope.hopesvoice.data.ColorSettings
 import com.davidgeorgehope.hopesvoice.data.FallbackBoardRepository
 import com.davidgeorgehope.hopesvoice.data.FixtureBoardRepository
 import com.davidgeorgehope.hopesvoice.data.FolderCard
+import com.davidgeorgehope.hopesvoice.data.SavedFolder
 import com.davidgeorgehope.hopesvoice.data.FolderShare
 import com.davidgeorgehope.hopesvoice.data.FolderShareException
 import com.davidgeorgehope.hopesvoice.data.FolderShareIO
@@ -363,6 +364,43 @@ class BoardSession(
         }
     }
 
+    /**
+     * Launch: show Home, then reopen the folders that were open last time (#161). A level whose board no longer
+     * exists ends the path there and the shorter path is saved (#152). Stops if a newer load takes over.
+     */
+    suspend fun restoreLastBoard() {
+        val saved = preferences.read().openFolderPath
+        loadHome()
+        if (saved.isEmpty() || state.error != null) return
+        val document = imported.read()
+        for (level in saved) {
+            val generation = loadGeneration.get()
+            val folder = if (document != null) {
+                if (document.boards.none { it.id == level.id } || level.id == document.profile.homeBoard) break
+                FolderCard(slug = level.id, name = level.name, targetId = level.id)
+            } else {
+                findFolder(level.id) ?: break
+            }
+            if (generation != loadGeneration.get()) return
+            folderStack.add(resolvedFolder(folder))
+            loadOpenFolder()
+            if (state.error != null) {
+                folderStack.removeAt(folderStack.lastIndex)
+                break
+            }
+        }
+        if (folderStack.size < saved.size) {
+            if (folderStack.isEmpty()) loadHome() else loadOpenFolder()
+        }
+        saveFolderPath()
+    }
+
+    private fun saveFolderPath() {
+        val path = folderStack.map { SavedFolder(it.slug, it.name) }
+        val current = preferences.read()
+        if (current.openFolderPath != path) preferences.write(current.copy(openFolderPath = path))
+    }
+
     suspend fun openFolder(folder: FolderCard) {
         val openId = folder.targetId ?: folder.slug
         val opening = if (openId == folder.slug) folder else folder.copy(slug = openId, targetId = openId)
@@ -612,6 +650,7 @@ class BoardSession(
     }
 
     private fun publishPrefs() {
+        saveFolderPath()
         val prefs = preferences.read()
         state = state.copy(
             keepMessageHistory = prefs.keepMessageHistory,
@@ -1010,6 +1049,7 @@ class BoardSession(
                 messageBar = ImportedBoard.messageBar(document.profile),
                 touch = current.touch.copy(afterWord = ImportedBoard.afterWord(document.profile)),
                 showRecents = false,
+                openFolderPath = emptyList(),
             ),
         )
         if (sidecarDir != null && assetStore != null) {

@@ -3,24 +3,6 @@
  "gaps": [
   {
    "platform": "android",
-   "scenario": "folders",
-   "check": "relaunch-in-folder.visible:word 1-1",
-   "issue": 161
-  },
-  {
-   "platform": "android",
-   "scenario": "folders",
-   "check": "relaunch-in-folder.absent:Topic 2",
-   "issue": 161
-  },
-  {
-   "platform": "android",
-   "scenario": "folders",
-   "check": "home-button.action",
-   "issue": 161
-  },
-  {
-   "platform": "android",
    "scenario": "starter-words",
    "check": "cold-launch.visible:all",
    "issue": 162,
