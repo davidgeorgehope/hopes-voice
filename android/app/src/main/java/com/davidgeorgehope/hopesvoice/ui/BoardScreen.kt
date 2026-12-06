@@ -2,6 +2,9 @@ package com.davidgeorgehope.hopesvoice.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -117,6 +120,7 @@ fun BoardScreen(
     onRenameProfile: (String, String) -> Unit = { _, _ -> },
     onGoBack: () -> Unit = {},
     onToggleEditing: () -> Unit = {},
+    onMultiEdit: (com.davidgeorgehope.hopesvoice.board.MultiEditAction) -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenPhrases: () -> Unit = {},
     folderGridSize: () -> com.davidgeorgehope.hopesvoice.data.FolderGridSize? = { null },
@@ -445,7 +449,14 @@ fun BoardScreen(
                     onClick = { adding = "folder" },
                     modifier = Modifier.heightIn(min = 52.dp).testTag("addFolderButton"),
                 ) { Text("Add folder") }
+                if (!state.selecting) {
+                    Button(
+                        onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Start) },
+                        modifier = Modifier.heightIn(min = 52.dp).testTag("multiSelectStart"),
+                    ) { Text("Select") }
+                }
             }
+            if (state.selecting) MultiEditBar(state, onMultiEdit)
         }
         state.error?.let { message ->
             Text(
@@ -808,8 +819,9 @@ private fun BoardGrid(
                     Spacer(fitCore?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier.aspectRatio(1f))
                 } else {
                     key(item.slug) {
+                        val sized = fitCore?.let { Modifier.fillMaxWidth().height(it).wrapContentWidth().width(it) } ?: Modifier
                         PecsBoardTile(
-                            modifier = fitCore?.let { Modifier.fillMaxWidth().height(it).wrapContentWidth().width(it) } ?: Modifier,
+                            modifier = if (state.isEditing) sized.multiEditMarks(item.slug in state.selected, item.slug in state.hiddenIds) else sized,
                             item = item,
                             imagePath = state.imagePaths[item.slug],
                             onClick = { onTapItem(item) },
@@ -829,6 +841,62 @@ private fun BoardGrid(
                             comingSoon = item.slug in state.comingSoon || "folder:${item.slug}" in state.comingSoon,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+private val SelectBlue = androidx.compose.ui.graphics.Color(0xFF1A5FB4)
+
+/** Edit only: chosen buttons get a thick blue ring, hidden ones are dimmed (#168). */
+private fun Modifier.multiEditMarks(selected: Boolean, hidden: Boolean): Modifier {
+    var m = this
+    if (hidden) m = m.alpha(0.45f)
+    if (selected) {
+        m = m.border(6.dp, SelectBlue, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .semantics { stateDescription = "Selected" }
+    }
+    return m
+}
+
+@Composable
+private fun MultiEditBar(
+    state: com.davidgeorgehope.hopesvoice.board.BoardUiState,
+    onMultiEdit: (com.davidgeorgehope.hopesvoice.board.MultiEditAction) -> Unit,
+) {
+    var coloring by remember { mutableStateOf(false) }
+    val chosen = state.selected.isNotEmpty()
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("multiEditBar")) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            Text("${state.selected.size} selected", fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("multiSelectedCount"))
+            TextButton(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.SelectAll) }, modifier = Modifier.testTag("multiSelectAll")) { Text("Select all") }
+            Button(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Hide) }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiHide")) { Text("Hide") }
+            Button(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Show) }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiShow")) { Text("Show") }
+            Button(onClick = { coloring = !coloring }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiColor")) { Text("Color") }
+            TextButton(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Undo) }, enabled = state.canUndoMultiEdit, modifier = Modifier.testTag("multiUndo")) { Text("Undo") }
+            TextButton(onClick = { coloring = false; onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Done) }, modifier = Modifier.testTag("multiSelectDone")) { Text("Done") }
+        }
+        if (coloring && chosen) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+            ) {
+                com.davidgeorgehope.hopesvoice.data.WordTypeColors.PALETTE.forEach { hex ->
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")))
+                            .border(1.dp, Ink, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .clickable { coloring = false; onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Color(hex)) }
+                            .semantics { contentDescription = "Color $hex" }
+                            .testTag("multiColor-$hex"),
+                    )
                 }
             }
         }

@@ -309,6 +309,11 @@ class BoardViewModel(
 
     fun onTap(item: BoardItem) {
         noteInteraction()
+        if (isEditing && caregiver.isCaregiver && session.state.selecting) {
+            session.toggleSelected(item.slug)
+            publish()
+            return
+        }
         if (isEditing && caregiver.isCaregiver) {
             editorItem = item
             showHistory = false
@@ -507,6 +512,21 @@ class BoardViewModel(
         publish()
     }
 
+
+    fun multiEdit(action: MultiEditAction) {
+        if (!caregiver.isCaregiver || !isEditing) return
+        val chosen = session.state.selected
+        when (action) {
+            MultiEditAction.Start -> session.setSelecting(true)
+            MultiEditAction.Done -> session.setSelecting(false)
+            MultiEditAction.SelectAll -> session.selectAll()
+            MultiEditAction.Hide -> loadThenWarm { session.hideItems(chosen) }
+            MultiEditAction.Show -> loadThenWarm { session.showItems(chosen) }
+            is MultiEditAction.Color -> loadThenWarm { session.recolorItems(chosen, action.hex) }
+            MultiEditAction.Undo -> loadThenWarm { session.undoMultiEdit() }
+        }
+        publish()
+    }
 
     fun toggleEditing() {
         if (!caregiver.isCaregiver) return

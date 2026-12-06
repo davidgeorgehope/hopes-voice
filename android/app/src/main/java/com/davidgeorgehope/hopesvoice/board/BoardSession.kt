@@ -105,6 +105,12 @@ data class BoardUiState(
     val activeProfileName: String = "Child 1",
     val showProfiles: Boolean = false,
     val isEditing: Boolean = false,
+    /** Multi-edit (#168): choosing buttons in Edit, the chosen ones, and whether Undo has something to undo. */
+    val selecting: Boolean = false,
+    val selected: Set<String> = emptySet(),
+    val canUndoMultiEdit: Boolean = false,
+    /** Hidden buttons, shown dimmed while editing. */
+    val hiddenIds: Set<String> = emptySet(),
     val canGoBack: Boolean = false,
     val keepMessageHistory: Boolean = true,
     val history: List<MessageHistoryItem> = emptyList(),
@@ -236,7 +242,74 @@ class BoardSession(
     private fun messageBar(): MessageBarSettings = preferences.read().messageBar
 
     fun setEditing(editing: Boolean) {
-        state = state.copy(isEditing = editing)
+        state = state.copy(
+            isEditing = editing,
+            hiddenIds = if (editing) overlays.read().hidden else emptySet(),
+            selecting = state.selecting && editing,
+            selected = if (editing) state.selected else emptySet(),
+        )
+    }
+
+    private data class MultiEditSnapshot(val hidden: Set<String>, val styles: Map<String, CellStyle>)
+    private val multiEditUndo = ArrayDeque<MultiEditSnapshot>()
+
+    fun setSelecting(on: Boolean) {
+        state = state.copy(selecting = on, selected = emptySet())
+    }
+
+    fun toggleSelected(slug: String) {
+        state = state.copy(selected = if (slug in state.selected) state.selected - slug else state.selected + slug)
+    }
+
+    fun selectAll() {
+        state = state.copy(selected = state.items.map { it.slug }.toSet())
+    }
+
+    private fun rememberForUndo() {
+        multiEditUndo.addLast(MultiEditSnapshot(overlays.read().hidden, preferences.read().colors.styles))
+        while (multiEditUndo.size > 20) multiEditUndo.removeFirst()
+        state = state.copy(canUndoMultiEdit = true)
+    }
+
+    private suspend fun applyMultiEdit(hidden: Set<String>, styles: Map<String, CellStyle>) {
+        val current = overlays.read()
+        if (current.hidden != hidden) overlays.write(current.copy(hidden = hidden))
+        val prefs = preferences.read()
+        if (prefs.colors.styles != styles) preferences.write(prefs.copy(colors = prefs.colors.copy(styles = styles)))
+        state = state.copy(styles = state.styles.filterKeys { it !in prefs.colors.styles } + styles)
+        reloadVisibleBoard()
+        state = state.copy(canUndoMultiEdit = multiEditUndo.isNotEmpty())
+    }
+
+    suspend fun hideItems(slugs: Collection<String>) {
+        if (slugs.isEmpty()) return
+        rememberForUndo()
+        applyMultiEdit(overlays.read().hidden + slugs, preferences.read().colors.styles)
+    }
+
+    suspend fun showItems(slugs: Collection<String>) {
+        if (slugs.isEmpty()) return
+        rememberForUndo()
+        applyMultiEdit(overlays.read().hidden - slugs.toSet(), preferences.read().colors.styles)
+    }
+
+    /** New fill for every chosen button; each keeps its own border. */
+    suspend fun recolorItems(slugs: Collection<String>, backgroundHex: String) {
+        val hex = WordClass.stripHash(backgroundHex) ?: return
+        if (slugs.isEmpty()) return
+        rememberForUndo()
+        val styles = preferences.read().colors.styles.toMutableMap()
+        for (slug in slugs) {
+            val border = styles[slug]?.borderHex ?: state.styles[slug]?.borderHex ?: CellStyle.DEFAULT.borderHex
+            styles[slug] = CellStyle(hex, border)
+        }
+        applyMultiEdit(overlays.read().hidden, styles)
+    }
+
+    suspend fun undoMultiEdit(): Boolean {
+        val last = multiEditUndo.removeLastOrNull() ?: return false
+        applyMultiEdit(last.hidden, last.styles)
+        return true
     }
 
     fun preferences(): ProfilePreferences = preferences.read()
@@ -653,6 +726,7 @@ class BoardSession(
 
     suspend fun reloadVisibleBoard() {
         if (folderStack.isEmpty()) loadHome() else loadOpenFolder()
+        if (state.isEditing) state = state.copy(hiddenIds = overlays.read().hidden)
     }
 
     fun draftFor(item: BoardItem): EditorDraft {

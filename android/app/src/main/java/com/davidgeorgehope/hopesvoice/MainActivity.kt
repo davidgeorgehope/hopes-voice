@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
                     onRenameProfile = viewModel::renameProfile,
                     onGoBack = viewModel::goBack,
                     onToggleEditing = viewModel::toggleEditing,
+                    onMultiEdit = viewModel::multiEdit,
                     onOpenHistory = viewModel::openHistory,
                     onOpenPhrases = viewModel::openPhrases,
                     folderGridSize = viewModel::folderGridSize,

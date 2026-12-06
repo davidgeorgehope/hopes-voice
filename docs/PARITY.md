@@ -62,7 +62,8 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Add, hide, show, reorder, rename, delete buttons and folders | yes | yes |  |
 | Button editor: picture from photos or camera (square framing), picture search, button color | yes | yes | Search and framing cases are shared data in tests/shared/cases/editor-pictures.json. New picture and folder link: #174. |
 | Button editor: make a new picture for a button; a new folder button can open an existing folder | yes | no ([#174](https://github.com/davidgeorgehope/hopes-voice/issues/174)) | New pictures call the paid picture service, so Android waits for the owner's go-ahead. Folder link has no iOS automated test yet. |
-| Select several buttons and edit them at once | yes | no ([#168](https://github.com/davidgeorgehope/hopes-voice/issues/168)) |  |
+| Select several buttons and hide, show or recolor them at once, with undo | yes | yes | Move, copy and paste: #175. |
+| Move, copy and paste several buttons between folders and profiles | yes | no ([#175](https://github.com/davidgeorgehope/hopes-voice/issues/175)) |  |
 | Voice-add a word | yes | yes |  |
 | Guided folder search | yes | yes |  |
 | Several profiles on one device | yes | yes |  |
