@@ -82,6 +82,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | --- | --- | --- | --- |
 | Hold to select, ignore repeats, after-word | yes | yes |  |
 | Word-type (Fitzgerald) colors | yes | yes |  |
+| Caregiver picks each word type's color; Use standard colors | yes | yes | Shared cases: tests/shared/cases/word-type-colors.json. iOS uses the system color picker; Android offers the standard key plus six extra colors per word type. |
 | Picture/word display modes, label position and size | yes | yes |  |
 | Board background color and the compact message bar style | yes | no ([#169](https://github.com/davidgeorgehope/hopes-voice/issues/169)) |  |
 | Keep the child in the app: guidance and a start control (Android Screen pinning) | no ([#170](https://github.com/davidgeorgehope/hopes-voice/issues/170)) | yes | iOS has no Guided Access guidance in Settings. |

@@ -127,6 +127,8 @@ class MainActivity : ComponentActivity() {
                     onPickSearchHit = viewModel::pickSearchHit,
                     onCancelGuide = viewModel::cancelGuide,
                     onColorMode = viewModel::setColorMode,
+                    onWordTypeColor = viewModel::setWordTypeColor,
+                    onStandardWordTypeColors = viewModel::useStandardWordTypeColors,
                     onContentMode = viewModel::setContentMode,
                     onWordAbovePicture = viewModel::setWordAbovePicture,
                     onTextSize = viewModel::setTextSize,

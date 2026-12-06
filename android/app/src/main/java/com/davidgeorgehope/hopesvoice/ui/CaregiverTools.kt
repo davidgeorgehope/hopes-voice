@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -143,6 +144,8 @@ fun SettingsSheet(
     onKeepHistory: (Boolean) -> Unit,
     onClearHistory: () -> Unit,
     onColorMode: (ColorMode) -> Unit = {},
+    onWordTypeColor: (com.davidgeorgehope.hopesvoice.data.WordClass, String) -> Unit = { _, _ -> },
+    onStandardWordTypeColors: () -> Unit = {},
     onContentMode: (ButtonContentMode) -> Unit = {},
     onWordAbovePicture: (Boolean) -> Unit = {},
     onTextSize: (ButtonTextSize) -> Unit = {},
@@ -241,6 +244,9 @@ fun SettingsSheet(
                 ModeChip("Off", !state.colors.usesFitzgerald || state.colors.mode == ColorMode.CUSTOM, "colorMode-off") {
                     onColorMode(ColorMode.CUSTOM)
                 }
+            }
+            if (state.colors.usesFitzgerald && state.colors.mode != ColorMode.CUSTOM) {
+                WordTypeColorRows(state.colors.colors, onWordTypeColor, onStandardWordTypeColors)
             }
             Text("Button look", fontWeight = FontWeight.SemiBold, color = Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -459,6 +465,48 @@ fun SettingsSheet(
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeSettingsButton")) {
                 Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
             }
+        }
+    }
+}
+
+/** Settings: one row of color choices per word type (#1), shown while word-type colors are on. */
+@Composable
+private fun WordTypeColorRows(
+    colors: Map<String, String>,
+    onPick: (com.davidgeorgehope.hopesvoice.data.WordClass, String) -> Unit,
+    onStandard: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }, modifier = Modifier.testTag("settingsWordTypeColorsGroup")) {
+        Text(if (open) "Word type colors ▲" else "Word type colors ▼", color = Ink, fontWeight = FontWeight.SemiBold)
+    }
+    if (!open) return
+    for (wordClass in com.davidgeorgehope.hopesvoice.data.WordClass.entries) {
+        val current = com.davidgeorgehope.hopesvoice.data.WordTypeColors.hex(wordClass, colors)
+        Text(wordClass.title, color = Ink, fontSize = 15.sp)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsWordTypeColor-${wordClass.importName}"),
+        ) {
+            val choices = (listOf(current) + com.davidgeorgehope.hopesvoice.data.WordTypeColors.PALETTE).distinct()
+            for (hex in choices) {
+                val chosen = hex == current
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(androidx.compose.ui.graphics.Color(("FF" + hex).toLong(16)))
+                        .border(if (chosen) 4.dp else 1.dp, if (chosen) Ink else Ink.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .clickable { onPick(wordClass, hex) }
+                        .testTag("wordTypeColor-${wordClass.importName}-$hex")
+                        .semantics { contentDescription = "${wordClass.title} color $hex" + if (chosen) ", chosen" else "" },
+                )
+            }
+        }
+    }
+    if (com.davidgeorgehope.hopesvoice.data.WordTypeColors.hasCustomColors(colors)) {
+        TextButton(onClick = onStandard, modifier = Modifier.testTag("settingsWordTypeColorsReset")) {
+            Text("Use standard colors", color = Ink, fontWeight = FontWeight.SemiBold)
         }
     }
 }

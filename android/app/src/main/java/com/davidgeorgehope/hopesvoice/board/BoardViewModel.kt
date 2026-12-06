@@ -574,6 +574,22 @@ class BoardViewModel(
         loadThenWarm { session.reloadVisibleBoard() }
     }
 
+    /** Settings: a caregiver's color for one word type (#1). */
+    fun setWordTypeColor(wordClass: WordClass, hex: String) {
+        val prefs = session.preferences()
+        val colors = com.davidgeorgehope.hopesvoice.data.WordTypeColors.setting(hex, wordClass, prefs.colors.colors)
+        if (colors == prefs.colors.colors) return
+        updatePreferences(prefs.copy(colors = prefs.colors.copy(colors = colors)))
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    /** Settings: Use standard colors (#1). */
+    fun useStandardWordTypeColors() {
+        val prefs = session.preferences()
+        updatePreferences(prefs.copy(colors = prefs.colors.copy(colors = com.davidgeorgehope.hopesvoice.data.WordTypeColors.standard(prefs.colors.colors))))
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
     fun setContentMode(mode: ButtonContentMode) {
         val prefs = session.preferences()
         updatePreferences(prefs.copy(display = prefs.display.copy(content = mode)))

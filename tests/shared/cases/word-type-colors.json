@@ -1,0 +1,15 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Caregiver word-type colors (#1), as data both apps check. Colors live in the profile's colors map under the word type's name (pronoun, verb, adjective, noun, social, question, preposition, negation, misc). set: a picked color is saved as 6 upper-case hex digits; picking the standard color removes the entry; text that is not a color changes nothing. standard: removes only word-type entries. hex: the caregiver's color, or the standard one. Taken from iOS SettingsPersistenceTests (testWordTypeColorSurvivesRelaunchPerProfileAndColorsTheBoard, testStandardWordTypeColorsClearOnlyWordTypeEntries). Android: test/WordTypeColorsTest.",
+ "standard": {"pronoun": "FFE599", "verb": "93C47D", "adjective": "6FA8DC", "noun": "FFD966", "social": "F4CCCC", "question": "B4A7D6", "preposition": "D9D2E9", "negation": "EA9999", "misc": "FFFFFF"},
+ "cases": [
+  {"id": "pick-saves-hex", "colors": {}, "op": "set", "type": "verb", "value": "#12ab34", "expect": {"verb": "12AB34"}},
+  {"id": "pick-standard-drops", "colors": {"verb": "112233", "noun": "445566", "special": "ABCDEF"}, "op": "set", "type": "verb", "value": "93C47D", "expect": {"noun": "445566", "special": "ABCDEF"}},
+  {"id": "typo-changes-nothing", "colors": {"verb": "112233", "noun": "445566", "special": "ABCDEF"}, "op": "set", "type": "verb", "value": "not a color", "expect": {"verb": "112233", "noun": "445566", "special": "ABCDEF"}},
+  {"id": "standard-keeps-others", "colors": {"verb": "112233", "noun": "445566", "special": "ABCDEF"}, "op": "standard", "expect": {"special": "ABCDEF"}},
+  {"id": "has-custom", "colors": {"verb": "112233"}, "op": "has_custom", "expect_bool": true},
+  {"id": "no-custom", "colors": {"special": "ABCDEF"}, "op": "has_custom", "expect_bool": false},
+  {"id": "hex-picked", "colors": {"verb": "12AB34"}, "op": "hex", "type": "verb", "expect_hex": "12AB34"},
+  {"id": "hex-standard", "colors": {"verb": "12AB34"}, "op": "hex", "type": "noun", "expect_hex": "FFD966"}
+ ]
+}

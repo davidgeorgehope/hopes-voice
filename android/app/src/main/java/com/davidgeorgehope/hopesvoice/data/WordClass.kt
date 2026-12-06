@@ -213,3 +213,30 @@ data class ButtonDisplay(
         val DEFAULT = ButtonDisplay()
     }
 }
+
+/**
+ * A caregiver's own colors for each word type (#1), kept in [ColorSettings.colors] under the word type's name.
+ * A word type without an entry uses its standard color. Same rules as iOS `WordTypeColors`; shared cases in
+ * tests/shared/cases/word-type-colors.json.
+ */
+object WordTypeColors {
+    /** The color a word type shows: the caregiver's pick, or the standard one. */
+    fun hex(wordClass: WordClass, colors: Map<String, String>): String =
+        WordClass.stripHash(colors[wordClass.importName]) ?: wordClass.defaultHex
+
+    /** Colors with one word type changed. Picking the standard color drops the entry; text that is not a color changes nothing. */
+    fun setting(raw: String, wordClass: WordClass, colors: Map<String, String>): Map<String, String> {
+        val hex = WordClass.stripHash(raw) ?: return colors
+        return if (hex == wordClass.defaultHex) colors - wordClass.importName else colors + (wordClass.importName to hex)
+    }
+
+    fun hasCustomColors(colors: Map<String, String>): Boolean = WordClass.entries.any { colors.containsKey(it.importName) }
+
+    /** Back to the standard word type colors. Other entries are left alone. */
+    fun standard(colors: Map<String, String>): Map<String, String> =
+        colors.filterKeys { key -> WordClass.entries.none { it.importName == key } }
+
+    /** Colors offered for each word type in Settings: the standard key, then a few clear extras. */
+    val PALETTE: List<String> = WordClass.entries.map { it.defaultHex }.distinct() +
+        listOf("E06666", "F6B26B", "76A5AF", "8E7CC3", "C27BA0", "B7B7B7")
+}
