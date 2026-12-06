@@ -12,7 +12,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Test
 
 /**
@@ -29,7 +28,6 @@ class LoadRaceTest {
         }
     }
 
-    @Ignore("#171: fails today; remove with the fix")
     @Test
     fun aSlowLoadStartedBeforeAnImportDoesNotReplaceTheImportedBoard() = runTest {
         val repo = SlowRepository()

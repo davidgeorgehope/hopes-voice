@@ -46,13 +46,6 @@
    "check": "relaunch.visible:big",
    "issue": 162,
    "form": "tablet"
-  },
-  {
-   "platform": "android",
-   "scenario": "folders",
-   "check": "import.action",
-   "issue": 171,
-   "intermittent": true
   }
  ]
 }

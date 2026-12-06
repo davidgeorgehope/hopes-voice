@@ -309,7 +309,11 @@ class BoardSession(
         return result
     }
 
+    /** Bumped by every load and import; a load whose fetch answers after a newer one started drops its result (#171). */
+    private val loadGeneration = java.util.concurrent.atomic.AtomicLong()
+
     suspend fun loadHome() {
+        val generation = loadGeneration.incrementAndGet()
         folderStack.clear()
         state = state.copy(loading = true, error = null)
         val document = imported.read()
@@ -320,6 +324,7 @@ class BoardSession(
         }
         try {
             val board = repository.fetchBoard(null)
+            if (generation != loadGeneration.get()) return
             val folders = board.items.filter { it.kind == BoardItemKind.FOLDER }.map { it.asFolder() }
             val words = board.items.filter { it.kind == BoardItemKind.WORD }.map { it.asWord() }
             val existing: (String) -> WordCard? = { label ->
@@ -353,6 +358,7 @@ class BoardSession(
             publishPrefs()
             advanceGuideIfNeeded("folderHome")
         } catch (error: Exception) {
+            if (generation != loadGeneration.get()) return
             state = state.copy(loading = false, error = error.message ?: "Could not load the board.")
         }
     }
@@ -539,6 +545,7 @@ class BoardSession(
     }
 
     private suspend fun loadOpenFolder() {
+        val generation = loadGeneration.incrementAndGet()
         val folder = folderStack.last()
         state = state.copy(loading = true, error = null)
         val document = imported.read()
@@ -552,6 +559,7 @@ class BoardSession(
             } catch (_: Exception) {
                 null
             }
+            if (generation != loadGeneration.get()) return
             val fetched = board?.items?.map { item ->
                 if (item.kind == BoardItemKind.FOLDER) BoardItem.Folder(item.asFolder())
                 else BoardItem.Word(item.asWord())
@@ -579,6 +587,7 @@ class BoardSession(
             )
             publishPrefs()
         } catch (error: Exception) {
+            if (generation != loadGeneration.get()) return
             state = state.copy(loading = false, error = error.message ?: "Could not open that folder.")
         }
     }
@@ -990,6 +999,7 @@ class BoardSession(
             throw com.davidgeorgehope.hopesvoice.data.BoardImportException(report.errors)
         }
         imported.write(document)
+        loadGeneration.incrementAndGet()
         val current = preferences.read()
         preferences.write(
             current.copy(
