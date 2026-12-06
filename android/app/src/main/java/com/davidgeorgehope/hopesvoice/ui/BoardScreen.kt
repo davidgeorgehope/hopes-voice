@@ -193,6 +193,10 @@ fun BoardScreen(
     onGridRows: (Int) -> Unit = {},
     onShowMessageVolume: (Boolean) -> Unit = {},
     onSaveRecording: (ByteArray) -> Unit = {},
+    onSavePicture: (ByteArray) -> Unit = {},
+    searchPictures: (String) -> List<Pair<com.davidgeorgehope.hopesvoice.data.WordCard, String?>> = { emptyList() },
+    onUsePicture: (com.davidgeorgehope.hopesvoice.data.WordCard) -> Unit = {},
+    onButtonColor: (String?) -> Unit = {},
     onClearRecording: () -> Unit = {},
     onPlayRecording: () -> Unit = {},
     onTapRecent: (BoardItem) -> Unit = {},
@@ -572,6 +576,12 @@ fun BoardScreen(
             onSaveRecording = onSaveRecording,
             onClearRecording = onClearRecording,
             onPlayRecording = onPlayRecording,
+            picturePath = state.imagePaths[state.editor!!.slug],
+            onSavePicture = onSavePicture,
+            searchPictures = searchPictures,
+            onUsePicture = onUsePicture,
+            buttonColorHex = state.styles[state.editor!!.slug]?.backgroundHex,
+            onButtonColor = onButtonColor,
             onClose = onCloseEditor,
         )
     } else if (adding != null) {

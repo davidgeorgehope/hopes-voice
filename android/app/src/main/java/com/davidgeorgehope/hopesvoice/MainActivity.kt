@@ -190,6 +190,16 @@ class MainActivity : ComponentActivity() {
                     onSaveRecording = { bytes ->
                         viewModel.state.value.editor?.let { viewModel.saveRecordedVoice(it.slug, bytes) }
                     },
+                    onSavePicture = { bytes ->
+                        viewModel.state.value.editor?.let { viewModel.saveButtonPicture(it.slug, bytes) }
+                    },
+                    searchPictures = viewModel::pictureSearch,
+                    onUsePicture = { card ->
+                        viewModel.state.value.editor?.let { viewModel.useButtonPictureFrom(it.slug, card) }
+                    },
+                    onButtonColor = { hex ->
+                        viewModel.state.value.editor?.let { viewModel.setButtonColor(it.slug, hex) }
+                    },
                     onClearRecording = {
                         viewModel.state.value.editor?.let { viewModel.clearRecordedVoice(it.slug) }
                     },

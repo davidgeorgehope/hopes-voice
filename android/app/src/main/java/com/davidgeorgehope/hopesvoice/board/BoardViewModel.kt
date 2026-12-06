@@ -107,6 +107,8 @@ class BoardViewModel(
     private var showProfiles: Boolean = false
     private var settingPIN: Boolean = false
     private var isEditing: Boolean = false
+    /** Buttons whose picture was replaced this run; their image path gets a "#r<n>" suffix so the bitmap cache reloads (#167). */
+    private val pictureRevisions = HashMap<String, Int>()
     private var showHistory: Boolean = false
     private var showSettings: Boolean = false
     private var editorItem: BoardItem? = null
@@ -858,6 +860,39 @@ class BoardViewModel(
         publish()
     }
 
+    /** Button editor: this button's own color, or null for the board's colors (#167). */
+    fun setButtonColor(slug: String, hex: String?) {
+        if (!caregiver.isCaregiver) return
+        if (!session.setButtonColor(slug, hex)) return
+        loadThenWarm { session.reloadVisibleBoard() }
+    }
+
+    /** Saves a framed photo as the button's picture (#167). */
+    fun saveButtonPicture(slug: String, bytes: ByteArray) {
+        if (!caregiver.isCaregiver) return
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { session.setButtonPicture(slug, bytes) }
+            if (saved) pictureRevisions[slug] = (pictureRevisions[slug] ?: 0) + 1
+            publish()
+        }
+    }
+
+    /** Copies another board picture onto the button, fetching it first if it is not saved yet. */
+    fun useButtonPictureFrom(slug: String, from: com.davidgeorgehope.hopesvoice.data.WordCard) {
+        if (!caregiver.isCaregiver) return
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                if (from.imageUrl.isNotEmpty()) imageCache?.fetch(from.slug, from.imageUrl)
+                session.usePictureFrom(slug, from.slug)
+            }
+            if (saved) pictureRevisions[slug] = (pictureRevisions[slug] ?: 0) + 1
+            publish()
+        }
+    }
+
+    fun pictureSearch(query: String): List<Pair<com.davidgeorgehope.hopesvoice.data.WordCard, String?>> =
+        session.pictureSearch(query).map { it to imageCache?.cachedPath(it.slug) }
+
     fun clearRecordedVoice(slug: String) {
         if (!caregiver.isCaregiver) return
         session.clearRecordedVoice(slug)
@@ -1092,7 +1127,9 @@ class BoardViewModel(
         val slugs = session.state.items.map { it.slug } +
             session.state.strip.chips.map { it.card.slug } +
             session.state.recentItems.map { it.slug }
-        return cache.pathsFor(slugs)
+        val paths = cache.pathsFor(slugs)
+        if (pictureRevisions.isEmpty()) return paths
+        return paths.mapValues { (slug, path) -> pictureRevisions[slug]?.let { "$path#r$it" } ?: path }
     }
 
     private fun loadThenWarm(block: suspend () -> Unit) {

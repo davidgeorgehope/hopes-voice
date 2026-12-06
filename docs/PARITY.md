@@ -60,7 +60,8 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Kid / caregiver mode, PIN | yes | yes | Unlock differs: iOS holds the Hold to edit button; Android long-presses the title. |
 | Caregiver mode locks itself after idle minutes | yes | yes |  |
 | Add, hide, show, reorder, rename, delete buttons and folders | yes | yes |  |
-| Button editor: picture from photos or camera (crop), picture search, new picture, color, folder link | yes | no ([#167](https://github.com/davidgeorgehope/hopes-voice/issues/167)) | Android's editor has label, spoken text, after-word and recorded voice only. |
+| Button editor: picture from photos or camera (square framing), picture search, button color | yes | yes | Search and framing cases are shared data in tests/shared/cases/editor-pictures.json. New picture and folder link: #174. |
+| Button editor: make a new picture for a button; a new folder button can open an existing folder | yes | no ([#174](https://github.com/davidgeorgehope/hopes-voice/issues/174)) | New pictures call the paid picture service, so Android waits for the owner's go-ahead. Folder link has no iOS automated test yet. |
 | Select several buttons and edit them at once | yes | no ([#168](https://github.com/davidgeorgehope/hopes-voice/issues/168)) |  |
 | Voice-add a word | yes | yes |  |
 | Guided folder search | yes | yes |  |

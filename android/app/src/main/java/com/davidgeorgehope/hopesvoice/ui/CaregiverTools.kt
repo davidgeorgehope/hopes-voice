@@ -691,6 +691,12 @@ fun ButtonEditorSheet(
     onSaveRecording: (ByteArray) -> Unit = {},
     onClearRecording: () -> Unit = {},
     onPlayRecording: () -> Unit = {},
+    picturePath: String? = null,
+    onSavePicture: (ByteArray) -> Unit = {},
+    searchPictures: (String) -> List<Pair<com.davidgeorgehope.hopesvoice.data.WordCard, String?>> = { emptyList() },
+    onUsePicture: (com.davidgeorgehope.hopesvoice.data.WordCard) -> Unit = {},
+    buttonColorHex: String? = null,
+    onButtonColor: (String?) -> Unit = {},
     onClose: () -> Unit,
 ) {
     var label by remember(draft.slug) { mutableStateOf(draft.label) }
@@ -739,6 +745,37 @@ fun ButtonEditorSheet(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("editorLabel"),
         )
+        EditorPictureSection(
+            slug = draft.slug,
+            label = label,
+            currentPath = picturePath,
+            onSavePicture = onSavePicture,
+            searchPictures = searchPictures,
+            onUsePicture = onUsePicture,
+        )
+        Text("Button color", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 12.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+        ) {
+            TextButton(onClick = { onButtonColor(null) }, modifier = Modifier.testTag("editorColorStandard")) {
+                Text("Board colors", color = Ink, fontWeight = FontWeight.SemiBold)
+            }
+            com.davidgeorgehope.hopesvoice.data.WordTypeColors.PALETTE.forEach { hex ->
+                val picked = buttonColorHex.equals(hex, ignoreCase = true)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")))
+                        .border(if (picked) 4.dp else 1.dp, Ink, RoundedCornerShape(10.dp))
+                        .clickable { onButtonColor(hex) }
+                        .semantics { contentDescription = if (picked) "Color $hex, chosen" else "Color $hex" }
+                        .testTag("editorColor-$hex"),
+                )
+            }
+        }
         if (!draft.isFolder) {
             OutlinedTextField(
                 value = spoken,

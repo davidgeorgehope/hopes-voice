@@ -1,0 +1,18 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Button editor pictures (#167), as data both apps check. search: board words that have a picture, ranked exact, then starts-with, then a word inside that starts with the query, then contains; shorter first, then alphabetical; an empty query lists all alphabetically; words without a picture and repeated slugs are left out. crop: the square framed from a photo (zoom 1-4, offset in units of the square's side, clamped so no empty edge shows), as x, y, side in photo pixels. Taken from iOS PictureSearchTests and PhotoPrepTests. Android: test/EditorPicturesTest.",
+ "max_zoom": 4,
+ "side": 512,
+ "search": [
+  {"id": "rank-order", "words": ["ice cream", "cream", "creamy", "scream", "car"], "query": " Cream ", "expect": ["cream", "creamy", "ice cream", "scream"]},
+  {"id": "empty-is-alphabetical", "words": ["dog", "apple", "cat"], "query": "", "expect": ["apple", "cat", "dog"]},
+  {"id": "no-picture-no-repeat", "words": ["dog", "dog"], "no_picture": ["dot"], "query": "do", "expect": ["dog"]}
+ ],
+ "crop": [
+  {"id": "centred-square", "photo": [1200, 900], "zoom": 1, "offset": [0, 0], "expect": [150, 0, 900]},
+  {"id": "zoom-keeps-centre", "photo": [1200, 900], "zoom": 2, "offset": [0, 0], "expect": [375, 225, 450]},
+  {"id": "drag-stops-at-edge", "photo": [1200, 900], "zoom": 1, "offset": [5, 5], "expect": [0, 0, 900]},
+  {"id": "zoom-capped", "photo": [1200, 900], "zoom": 40, "offset": [0, 0], "expect": [487.5, 337.5, 225]},
+  {"id": "zoom-floor", "photo": [1200, 900], "zoom": 0.2, "offset": [0, 0], "expect": [150, 0, 900]}
+ ]
+}

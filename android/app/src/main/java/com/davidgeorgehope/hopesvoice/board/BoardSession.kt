@@ -588,6 +588,43 @@ class BoardSession(
         state = state.copy(quickPhrases = next.phrases)
     }
 
+    /** One button's own color (#167); null goes back to the board's colors. Text that is not a color changes nothing. */
+    fun setButtonColor(slug: String, backgroundHex: String?): Boolean {
+        val hex = if (backgroundHex == null) null else WordClass.stripHash(backgroundHex) ?: return false
+        val prefs = preferences.read()
+        val styles = prefs.colors.styles.toMutableMap()
+        if (hex == null) styles.remove(slug) else styles[slug] = CellStyle(hex, styles[slug]?.borderHex ?: CellStyle.DEFAULT.borderHex)
+        if (styles == prefs.colors.styles) return false
+        preferences.write(prefs.copy(colors = prefs.colors.copy(styles = styles)))
+        val shown = styles[slug]
+        state = state.copy(styles = if (shown != null) state.styles + (slug to shown) else state.styles - slug)
+        publishPrefs()
+        return true
+    }
+
+    /** Saves a framed photo as this button's picture (#167). */
+    fun setButtonPicture(slug: String, bytes: ByteArray): Boolean {
+        val store = assetStore ?: return false
+        if (bytes.isEmpty()) return false
+        return store.writeImage(slug, bytes)
+    }
+
+    /** Copies another button's saved picture onto this one. */
+    fun usePictureFrom(slug: String, fromSlug: String): Boolean {
+        val bytes = assetStore?.readImage(fromSlug) ?: return false
+        return setButtonPicture(slug, bytes)
+    }
+
+    /** Board pictures that match [query], for reuse in the button editor. */
+    fun pictureSearch(query: String): List<WordCard> {
+        val cards = state.items.filterIsInstance<BoardItem.Word>().map { it.card } +
+            knownWords.values.map { wordCardFor(it.slug, it.word) } +
+            overlays.read().addedWords.map { it.asCard() }
+        return com.davidgeorgehope.hopesvoice.data.PictureSearch.matches(cards, query) { card ->
+            card.imageUrl.isNotEmpty() || assetStore?.hasImage(card.slug) == true
+        }
+    }
+
     /** The board's own buttons that picture a phrase's words. */
     fun pictureCards(phrase: String): List<WordCard> = com.davidgeorgehope.hopesvoice.data.QuickPhrases.pictureCards(phrase) { word ->
         findBoardWord(word)

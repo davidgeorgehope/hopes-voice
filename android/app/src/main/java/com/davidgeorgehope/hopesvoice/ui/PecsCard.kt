@@ -73,6 +73,8 @@ object DecodedBitmapCache {
     fun decode(path: String, maxEdge: Int = BoundedCache.DEFAULT_MAX_EDGE): android.graphics.Bitmap? {
         val key = BoundedCache.cacheKey(path, maxEdge)
         memory.get(key)?.let { if (!it.isRecycled) return it }
+        // A "#r<n>" suffix marks a replaced picture so the cache key changes; the file is the same.
+        val path = path.substringBefore('#')
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         val sample = BoundedCache.sampleSize(bounds.outWidth, bounds.outHeight, maxEdge)

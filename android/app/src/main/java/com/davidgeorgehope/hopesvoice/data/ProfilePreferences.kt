@@ -89,6 +89,11 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "colorScheme" to JsonPrimitive(value.colors.scheme),
                     "colorMode" to JsonPrimitive(value.colors.mode.encode()),
                     "colors" to colors,
+                    "buttonStyles" to JsonObject(
+                        value.colors.styles.mapValues { (_, style) ->
+                            JsonObject(mapOf("backgroundHex" to JsonPrimitive(style.backgroundHex), "borderHex" to JsonPrimitive(style.borderHex)))
+                        },
+                    ),
                     "contentMode" to JsonPrimitive(value.display.content.encode()),
                     "wordAbovePicture" to JsonPrimitive(value.display.wordAbovePicture),
                     "textSize" to JsonPrimitive(value.display.textSize.encode()),
@@ -163,6 +168,11 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     scheme = obj["colorScheme"]?.jsonPrimitive?.contentOrNull ?: ColorSettings.DEFAULT.scheme,
                     mode = obj["colorMode"]?.jsonPrimitive?.contentOrNull?.let { ColorMode.decode(it) } ?: ColorSettings.DEFAULT.mode,
                     colors = colorMap,
+                    styles = (obj["buttonStyles"] as? JsonObject)?.mapNotNull { (id, raw) ->
+                        val o = raw as? JsonObject ?: return@mapNotNull null
+                        val bg = o["backgroundHex"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                        id to CellStyle(bg, o["borderHex"]?.jsonPrimitive?.contentOrNull ?: CellStyle.DEFAULT.borderHex)
+                    }?.toMap().orEmpty(),
                 ),
                 display = ButtonDisplay(
                     content = ButtonContentMode.decode(obj["contentMode"]?.jsonPrimitive?.contentOrNull),

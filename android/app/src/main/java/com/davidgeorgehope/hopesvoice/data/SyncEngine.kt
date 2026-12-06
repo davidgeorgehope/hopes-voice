@@ -549,6 +549,19 @@ class FileSyncStore(
 ) : SyncStore {
     private var extras: SyncExtras = if (extrasFile.isFile) SyncExtrasCodec.decode(extrasFile.readText()) else SyncExtras()
 
+    init {
+        // Button colors used to live only in sync extras; move them into the profile once, where the editor writes them.
+        val marker = File(dir, "button-styles-in-preferences")
+        if (!marker.exists()) {
+            val prefs = preferences.read()
+            if (extras.styles.isNotEmpty() && prefs.colors.styles.isEmpty()) {
+                preferences.write(prefs.copy(colors = prefs.colors.copy(styles = extras.styles)))
+            }
+            dir.mkdirs()
+            marker.writeText("1")
+        }
+    }
+
     override fun loadState(): SyncState =
         if (stateFile.isFile) SyncStateCodec.decode(stateFile.readText()) else SyncState()
 
@@ -590,7 +603,7 @@ class FileSyncStore(
                 labels = current.labels,
                 positions = extras.positions,
                 speak = current.speak,
-                styles = extras.styles,
+                styles = preferences.read().colors.styles,
                 followUps = current.followUps,
                 recordings = recordingHashes,
             ),
