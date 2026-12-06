@@ -32,7 +32,8 @@ def validate():
             if st["id"] in steps: problems.append(f"{s['id']}: duplicate step {st['id']}")
             steps.add(st["id"])
     for g in GAPS:
-        if g.get("platform") not in ("ios", "android") or not str(g.get("issue", "")).isdigit() or not g.get("check"):
+        if g.get("platform") not in ("ios", "android") or not str(g.get("issue", "")).isdigit() or not g.get("check") \
+                or g.get("form") not in (None, "phone", "tablet"):
             problems.append(f"bad known gap {g}")
     r = subprocess.run([sys.executable, os.path.join(HERE, "make-fixture.py"), "--check"], capture_output=True, text=True)
     if r.returncode: problems.append(r.stdout.strip())
@@ -111,12 +112,15 @@ def speak_lines(d, sid):
 
 def judge(platform, d):
     rows = []  # (scenario, check, ok, detail)
+    forms = {}  # scenario -> the form factor the runner reported (phone/tablet), if any
     for s in SPEC["scenarios"]:
         sid = s["id"]
         path = os.path.join(d, f"{sid}.json")
         if not os.path.exists(path):
             rows.append((sid, "ran", False, f"no {sid}.json (runner did not finish)")); continue
-        seen = {st["id"]: st for st in json.load(open(path))["steps"]}
+        run = json.load(open(path))
+        forms[sid] = run.get("form")
+        seen = {st["id"]: st for st in run["steps"]}
         for st in s["steps"]:
             o = seen.get(st["id"])
             if o is None: rows.append((sid, f"{st['id']}.ran", False, "step missing")); continue
@@ -132,12 +136,14 @@ def judge(platform, d):
         lines = speak_lines(d, sid)
         got = None if lines is None else (spoken_ios if platform == "ios" else spoken_android)(lines)
         rows.append((sid, "spoken", got == s["spoken"], f"heard {got} want {s['spoken']}"))
-    known = {(g["scenario"], g["check"]): g["issue"] for g in GAPS if g["platform"] == platform}
+    gaps = [g for g in GAPS if g["platform"] == platform and g.get("form") in (None, forms.get(g["scenario"]))]
+    known = {(g["scenario"], g["check"]): g["issue"] for g in gaps}
+    sometimes = {(g["scenario"], g["check"]) for g in gaps if g.get("intermittent")}
     report, bad = [f"# Shared behavior spec: {platform}", "", "| scenario | check | result | detail |", "| --- | --- | --- | --- |"], 0
     counts = {}
     for sid, check, ok, detail in rows:
         issue = known.get((sid, check))
-        status = ("STALE" if issue else "PASS") if ok else ("XFAIL" if issue else "FAIL")
+        status = ("STALE" if issue and (sid, check) not in sometimes else "PASS") if ok else ("XFAIL" if issue else "FAIL")
         counts[status] = counts.get(status, 0) + 1
         if status in ("FAIL", "STALE"): bad += 1
         note = (f"#{issue} " if issue else "") + ("" if ok else detail) + (" (fixed? remove from known-gaps.json)" if status == "STALE" else "")

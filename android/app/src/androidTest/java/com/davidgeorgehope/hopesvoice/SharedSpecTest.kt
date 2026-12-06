@@ -79,7 +79,9 @@ class SharedSpecTest {
         }
         scenario?.close()
         scenario = null
-        return JSONObject().put("platform", "android").put("scenario", id).put("steps", steps)
+        // Layout differs by screen size, so a known gap can be limited to one form (known-gaps.json "form").
+        val form = if (target.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
+        return JSONObject().put("platform", "android").put("form", form).put("scenario", id).put("steps", steps)
     }
 
     /** A brand-new install: no saved boards, profiles, settings or pictures. */
