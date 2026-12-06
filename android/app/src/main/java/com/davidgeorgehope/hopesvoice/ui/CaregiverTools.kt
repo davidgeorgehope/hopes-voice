@@ -145,6 +145,9 @@ fun SettingsSheet(
     onClearHistory: () -> Unit,
     onColorMode: (ColorMode) -> Unit = {},
     onWordTypeColor: (com.davidgeorgehope.hopesvoice.data.WordClass, String) -> Unit = { _, _ -> },
+    onVoice: (com.davidgeorgehope.hopesvoice.data.VoiceSettings) -> Unit = {},
+    onTryVoice: () -> Unit = {},
+    voiceChoices: () -> List<com.davidgeorgehope.hopesvoice.data.VoiceOption> = { emptyList() },
     onStandardWordTypeColors: () -> Unit = {},
     onContentMode: (ButtonContentMode) -> Unit = {},
     onWordAbovePicture: (Boolean) -> Unit = {},
@@ -228,6 +231,7 @@ fun SettingsSheet(
                     Text("Clear history", color = ClearRed, fontWeight = FontWeight.SemiBold)
                 }
             }
+            VoiceRows(state.voice, voiceChoices, onVoice, onTryVoice)
             Text("Button colors", fontWeight = FontWeight.SemiBold, color = Ink)
             Text(
                 "Part-of-speech colors on the rim (PECS look) or as a fill. Turn off to use a plain ink rim.",
@@ -466,6 +470,39 @@ fun SettingsSheet(
                 Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
             }
         }
+    }
+}
+
+/** Settings › Voice (#165): device voice, rate and pitch (iOS ranges and steps), and Try it. */
+@Composable
+private fun VoiceRows(
+    voice: com.davidgeorgehope.hopesvoice.data.VoiceSettings,
+    choices: () -> List<com.davidgeorgehope.hopesvoice.data.VoiceOption>,
+    onVoice: (com.davidgeorgehope.hopesvoice.data.VoiceSettings) -> Unit,
+    onTry: () -> Unit,
+) {
+    Text("Voice", fontWeight = FontWeight.SemiBold, color = Ink)
+    val options = remember { choices() }
+    if (options.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsVoicePicker")) {
+            ModeChip("Device default", voice.voiceId.isEmpty(), "voice-default") { onVoice(voice.copy(voiceId = "")) }
+            for (o in options) ModeChip(o.label, voice.voiceId == o.id, "voice-${o.id}") { onVoice(voice.copy(voiceId = o.id)) }
+        }
+    }
+    StepRow("Rate", voice.rate, "settingsVoiceRate", { onVoice(voice.stepRate(-1)) }, { onVoice(voice.stepRate(+1)) })
+    StepRow("Pitch", voice.pitch, "settingsVoicePitch", { onVoice(voice.stepPitch(-1)) }, { onVoice(voice.stepPitch(+1)) })
+    TextButton(onClick = onTry, modifier = Modifier.testTag("settingsVoiceTry")) {
+        Text("Try it: “${com.davidgeorgehope.hopesvoice.data.VoiceSettings.SAMPLE}”", color = Ink, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun StepRow(label: String, value: Double, tag: String, onLess: () -> Unit, onMore: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag(tag)) {
+        Text("$label ${"%.2f".format(value)}×", modifier = Modifier.weight(1f), color = Ink)
+        ModeChip("−", false, "$tag-less", onLess)
+        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        ModeChip("+", false, "$tag-more", onMore)
     }
 }
 

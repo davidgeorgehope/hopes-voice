@@ -22,4 +22,6 @@ class TracingSpeaker(private val inner: Speaker) : Speaker {
     }
 
     override fun stop() = inner.stop()
+    override fun configure(voice: com.davidgeorgehope.hopesvoice.data.VoiceSettings) = inner.configure(voice)
+    override fun voices() = inner.voices()
 }

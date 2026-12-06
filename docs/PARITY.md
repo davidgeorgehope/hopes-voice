@@ -50,7 +50,8 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Speak on tap and speak the strip with the on-device voice, offline | yes | yes |  |
 | Recorded voice on a button | yes | yes |  |
 | Per-message volume | yes | yes |  |
-| Choose the voice, rate and pitch (and the neural offline voices) | yes | no ([#165](https://github.com/davidgeorgehope/hopes-voice/issues/165)) | Android always uses the system default voice at the default rate. |
+| Choose the device voice, rate and pitch | yes | yes | Same ranges and steps (rate 0.5-1.5, pitch 0.7-1.3, 0.05). Voice lists differ: each platform lists its own installed voices. |
+| Offline neural voices | yes | no ([#173](https://github.com/davidgeorgehope/hopes-voice/issues/173)) |  |
 
 ### Edit mode and caregivers
 

@@ -37,6 +37,8 @@ data class ProfilePreferences(
     val syncsMessageHistory: Boolean = false,
     /** Folders open when the app last showed a board, outermost first; empty means Home. */
     val openFolderPath: List<SavedFolder> = emptyList(),
+    /** Device voice, rate and pitch (#165). */
+    val voice: VoiceSettings = VoiceSettings.DEFAULT,
 ) {
     companion object {
         val DEFAULT = ProfilePreferences()
@@ -114,6 +116,9 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "switchScanNextKey" to JsonPrimitive(value.switchScan.nextKey),
                     "switchScanPattern" to JsonPrimitive(value.switchScan.pattern.encode()),
                     "syncsMessageHistory" to JsonPrimitive(value.syncsMessageHistory),
+                    "voiceId" to JsonPrimitive(value.voice.voiceId),
+                    "voiceRate" to JsonPrimitive(value.voice.rate),
+                    "voicePitch" to JsonPrimitive(value.voice.pitch),
                     "openFolderPath" to JsonArray(
                         value.openFolderPath.map { JsonObject(mapOf("id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name))) },
                     ),
@@ -193,6 +198,11 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     pattern = obj["switchScanPattern"]?.jsonPrimitive?.contentOrNull,
                 ),
                 syncsMessageHistory = obj["syncsMessageHistory"]?.jsonPrimitive?.booleanOrNull ?: false,
+                voice = VoiceSettings(
+                    voiceId = obj["voiceId"]?.jsonPrimitive?.contentOrNull ?: "",
+                    rate = obj["voiceRate"]?.jsonPrimitive?.doubleOrNull ?: 1.0,
+                    pitch = obj["voicePitch"]?.jsonPrimitive?.doubleOrNull ?: 1.0,
+                ).clamped(),
                 openFolderPath = (obj["openFolderPath"] as? JsonArray)?.mapNotNull { level ->
                     val o = level as? JsonObject ?: return@mapNotNull null
                     val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null

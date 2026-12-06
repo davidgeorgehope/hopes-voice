@@ -21,6 +21,7 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
     private var player: MediaPlayer? = null
     private val queue = ArrayDeque<Queued>()
     private var playing = false
+    @Volatile private var voiceSettings = com.davidgeorgehope.hopesvoice.data.VoiceSettings.DEFAULT
 
     private sealed class Queued {
         data class Text(val value: String, val volume: Float) : Queued()
@@ -48,11 +49,38 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
             }
         })
         ready.set(true)
+        applyVoice(voiceSettings)
         synchronized(pending) {
             pending.forEach { (utterance, volume) -> enqueue(Queued.Text(utterance, volume), flush = false) }
             pending.clear()
         }
         playNext()
+    }
+
+    override fun configure(voice: com.davidgeorgehope.hopesvoice.data.VoiceSettings) {
+        if (voice == voiceSettings) return
+        voiceSettings = voice
+        if (ready.get()) applyVoice(voice)
+    }
+
+    /** Rate and pitch 1.0 are the engine's normal speed and pitch; an unknown voice id keeps the default voice. */
+    private fun applyVoice(voice: com.davidgeorgehope.hopesvoice.data.VoiceSettings) {
+        tts.setSpeechRate(voice.rate.toFloat())
+        tts.setPitch(voice.pitch.toFloat())
+        val chosen = if (voice.voiceId.isEmpty()) null else try {
+            tts.voices?.firstOrNull { it.name == voice.voiceId }
+        } catch (_: Exception) { null }
+        if (chosen != null) tts.voice = chosen else tts.defaultVoice?.let { tts.voice = it }
+    }
+
+    override fun voices(): List<com.davidgeorgehope.hopesvoice.data.VoiceOption> {
+        if (!ready.get()) return emptyList()
+        val all = try { tts.voices.orEmpty() } catch (_: Exception) { emptySet() }
+        val lang = Locale.getDefault().language
+        return all
+            .filter { !it.isNetworkConnectionRequired && it.locale.language == lang && it.features?.contains("notInstalled") != true }
+            .sortedWith(compareBy({ it.locale.toLanguageTag() }, { it.name }))
+            .map { v -> com.davidgeorgehope.hopesvoice.data.VoiceOption(v.name, "${v.locale.displayName} · ${v.name.substringAfterLast('-').ifEmpty { v.name }}") }
     }
 
     override fun speak(text: String, volume: Float, flush: Boolean) {

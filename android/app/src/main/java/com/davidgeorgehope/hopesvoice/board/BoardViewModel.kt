@@ -574,6 +574,17 @@ class BoardViewModel(
         loadThenWarm { session.reloadVisibleBoard() }
     }
 
+    /** Settings: device voice, rate and pitch (#165). */
+    fun setVoice(voice: com.davidgeorgehope.hopesvoice.data.VoiceSettings) {
+        if (!caregiver.isCaregiver) return
+        session.setVoice(voice)
+        publish()
+    }
+
+    fun tryVoice() = session.tryVoice()
+
+    fun voiceChoices(): List<com.davidgeorgehope.hopesvoice.data.VoiceOption> = session.voiceChoices()
+
     /** Settings: a caregiver's color for one word type (#1). */
     fun setWordTypeColor(wordClass: WordClass, hex: String) {
         val prefs = session.preferences()

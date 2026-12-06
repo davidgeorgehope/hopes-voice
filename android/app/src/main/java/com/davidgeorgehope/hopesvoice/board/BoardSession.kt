@@ -30,6 +30,7 @@ import com.davidgeorgehope.hopesvoice.data.FallbackBoardRepository
 import com.davidgeorgehope.hopesvoice.data.FixtureBoardRepository
 import com.davidgeorgehope.hopesvoice.data.FolderCard
 import com.davidgeorgehope.hopesvoice.data.SavedFolder
+import com.davidgeorgehope.hopesvoice.data.VoiceSettings
 import com.davidgeorgehope.hopesvoice.data.FolderShare
 import com.davidgeorgehope.hopesvoice.data.FolderShareException
 import com.davidgeorgehope.hopesvoice.data.FolderShareIO
@@ -141,6 +142,7 @@ data class BoardUiState(
     val typingSpeak: TypingSpeakSettings = TypingSpeakSettings.DEFAULT,
     val paging: BoardPaging = BoardPaging.DEFAULT,
     val page: Int = 0,
+    val voice: VoiceSettings = VoiceSettings.DEFAULT,
     val pageCount: Int = 1,
     val pageLabel: String = BoardPaging.label(0, 1),
     val gridColumnsSetting: Int = 0,
@@ -649,9 +651,23 @@ class BoardSession(
         return WordCard(word = fallback, slug = slug, imageUrl = "", audioUrl = "")
     }
 
+    /** Settings: device voice, rate and pitch for this profile (#165). */
+    fun setVoice(voice: VoiceSettings) {
+        val current = preferences.read()
+        preferences.write(current.copy(voice = voice.clamped()))
+        publishPrefs()
+    }
+
+    fun voiceChoices(): List<com.davidgeorgehope.hopesvoice.data.VoiceOption> = speaker.voices()
+
+    fun tryVoice() {
+        speaker.speak(VoiceSettings.SAMPLE, 1f, flush = true)
+    }
+
     private fun publishPrefs() {
         saveFolderPath()
         val prefs = preferences.read()
+        speaker.configure(prefs.voice)
         state = state.copy(
             keepMessageHistory = prefs.keepMessageHistory,
             history = history.read(),
@@ -680,6 +696,7 @@ class BoardSession(
             switchScan = prefs.switchScan,
             comingSoon = syncStore?.comingSoon()?.toSet().orEmpty(),
             syncsMessageHistory = prefs.syncsMessageHistory,
+            voice = prefs.voice,
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))
@@ -1050,6 +1067,7 @@ class BoardSession(
                 touch = current.touch.copy(afterWord = ImportedBoard.afterWord(document.profile)),
                 showRecents = false,
                 openFolderPath = emptyList(),
+                voice = current.voice.copy(rate = document.profile.voice.rate, pitch = document.profile.voice.pitch).clamped(),
             ),
         )
         if (sidecarDir != null && assetStore != null) {
