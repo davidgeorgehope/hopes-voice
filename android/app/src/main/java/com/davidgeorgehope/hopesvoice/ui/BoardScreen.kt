@@ -2,6 +2,8 @@ package com.davidgeorgehope.hopesvoice.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.alpha
@@ -164,6 +166,8 @@ fun BoardScreen(
     onTryVoice: () -> Unit = {},
     voiceChoices: () -> List<com.davidgeorgehope.hopesvoice.data.VoiceOption> = { emptyList() },
     onStandardWordTypeColors: () -> Unit = {},
+    onBoardBackground: (String) -> Boolean = { false },
+    onMessageBarStyle: (com.davidgeorgehope.hopesvoice.data.MessageBarStyle) -> Unit = {},
     onContentMode: (ButtonContentMode) -> Unit = {},
     onWordAbovePicture: (Boolean) -> Unit = {},
     onTextSize: (ButtonTextSize) -> Unit = {},
@@ -231,7 +235,10 @@ fun BoardScreen(
     onSyncsMessageHistory: (Boolean) -> Unit = {},
 ) {
     var adding by remember { mutableStateOf<String?>(null) }
-    Box(modifier = Modifier.fillMaxSize().background(Cream)) {
+    val canvas = state.boardBackgroundHex?.let { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$it")) } ?: Cream
+    val onCanvas = if (canvas.luminance() < 0.4f) androidx.compose.ui.graphics.Color.White else Ink
+    Box(modifier = Modifier.fillMaxSize().background(canvas)) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides onCanvas) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -516,6 +523,8 @@ fun BoardScreen(
             onTryVoice = onTryVoice,
             voiceChoices = voiceChoices,
             onStandardWordTypeColors = onStandardWordTypeColors,
+            onBoardBackground = onBoardBackground,
+            onMessageBarStyle = onMessageBarStyle,
             onContentMode = onContentMode,
             onWordAbovePicture = onWordAbovePicture,
             onTextSize = onTextSize,
@@ -607,6 +616,7 @@ fun BoardScreen(
         )
     }
     }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -621,6 +631,10 @@ private fun MessageBarRow(
     onSetPendingVolume: (MessageVolume) -> Unit,
     scanHighlightId: String? = null,
 ) {
+    if (state.messageBarStyle == com.davidgeorgehope.hopesvoice.data.MessageBarStyle.COMPACT_BLUE) {
+        CompactMessageBar(state, onTapBar, onBackspace, onLongPressChip)
+        return
+    }
     // On a phone the three bar buttons leave the sentence almost no room, so
     // narrow screens put the sentence on its own full-width line.
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -899,6 +913,74 @@ private fun MultiEditBar(
                     )
                 }
             }
+        }
+    }
+}
+
+/** The thin solid blue message bar (#169), as iOS compactMessageBar: tap the bar to speak, X deletes the last word. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactMessageBar(
+    state: BoardUiState,
+    onTapBar: () -> Unit,
+    onBackspace: () -> Unit,
+    onLongPressChip: (MessageChip) -> Unit,
+) {
+    val bar = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#${com.davidgeorgehope.hopesvoice.data.MessageBarStyle.COMPACT_BAR_HEX}"))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(57.dp).background(bar),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clickable(onClick = onTapBar)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp)
+                .testTag("messageBar")
+                .semantics { contentDescription = state.spokenSentence.ifBlank { "Message bar" } },
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            state.strip.chips.forEach { chip ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .combinedClickable(onClick = onTapBar, onLongClick = { onLongPressChip(chip) })
+                        .padding(bottom = 4.dp)
+                        .testTag("chip-${chip.id}"),
+                ) {
+                    Text(
+                        chip.spokenText,
+                        color = androidx.compose.ui.graphics.Color(0xFFD1D1D1),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                        maxLines = 1,
+                    )
+                    val chipPath = state.imagePaths[chip.card.slug]
+                    if (chipPath != null) {
+                        CachedPecsImage(path = chipPath, label = chip.spokenText, modifier = Modifier.width(36.dp).height(28.dp))
+                    } else {
+                        Box(Modifier.width(36.dp).height(28.dp).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.15f)))
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .size(48.dp)
+                .clickable(enabled = !state.strip.isEmpty, onClick = onBackspace)
+                .semantics { contentDescription = "Delete last" }
+                .testTag("backspaceButton"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color.Black),
+                contentAlignment = Alignment.Center,
+            ) { Text("✕", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }

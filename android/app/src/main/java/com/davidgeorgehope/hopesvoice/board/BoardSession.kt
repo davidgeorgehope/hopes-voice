@@ -152,6 +152,9 @@ data class BoardUiState(
     val quickPhrases: List<String> = com.davidgeorgehope.hopesvoice.data.QuickPhrases.STARTERS.phrases,
     val showPhrases: Boolean = false,
     val folderGridSize: com.davidgeorgehope.hopesvoice.data.FolderGridSize? = null,
+    /** Board background (null = the app's cream) and message bar style (#169). */
+    val boardBackgroundHex: String? = null,
+    val messageBarStyle: com.davidgeorgehope.hopesvoice.data.MessageBarStyle = com.davidgeorgehope.hopesvoice.data.MessageBarStyle.STANDARD,
     val pageCount: Int = 1,
     val pageLabel: String = BoardPaging.label(0, 1),
     val gridColumnsSetting: Int = 0,
@@ -661,6 +664,22 @@ class BoardSession(
         state = state.copy(quickPhrases = next.phrases)
     }
 
+    /** Settings: board background from a swatch or typed color; text that is not a color keeps the old one (#169). */
+    fun setBoardBackground(raw: String): Boolean {
+        val hex = com.davidgeorgehope.hopesvoice.data.BoardLook.normalized(raw) ?: return false
+        val prefs = preferences.read()
+        preferences.write(prefs.copy(look = prefs.look.copy(backgroundHex = hex)))
+        publishPrefs()
+        return true
+    }
+
+    fun setMessageBarStyle(style: com.davidgeorgehope.hopesvoice.data.MessageBarStyle) {
+        val prefs = preferences.read()
+        if (prefs.look.barStyle == style) return
+        preferences.write(prefs.copy(look = prefs.look.copy(barStyle = style)))
+        publishPrefs()
+    }
+
     /** One button's own color (#167); null goes back to the board's colors. Text that is not a color changes nothing. */
     fun setButtonColor(slug: String, backgroundHex: String?): Boolean {
         val hex = if (backgroundHex == null) null else WordClass.stripHash(backgroundHex) ?: return false
@@ -897,6 +916,8 @@ class BoardSession(
             voice = prefs.voice,
             quickPhrases = phrases.read().phrases,
             folderGridSize = if (state.usesImportedBoard) null else state.folderId?.let { prefs.folderGridSizes[it] },
+            boardBackgroundHex = prefs.look.backgroundHex,
+            messageBarStyle = prefs.look.barStyle,
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))

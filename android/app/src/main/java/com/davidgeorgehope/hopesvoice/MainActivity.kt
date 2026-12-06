@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
                     onTryVoice = viewModel::tryVoice,
                     voiceChoices = viewModel::voiceChoices,
                     onStandardWordTypeColors = viewModel::useStandardWordTypeColors,
+                    onBoardBackground = viewModel::setBoardBackground,
+                    onMessageBarStyle = viewModel::setMessageBarStyle,
                     onContentMode = viewModel::setContentMode,
                     onWordAbovePicture = viewModel::setWordAbovePicture,
                     onTextSize = viewModel::setTextSize,

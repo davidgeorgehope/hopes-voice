@@ -41,6 +41,8 @@ data class ProfilePreferences(
     val voice: VoiceSettings = VoiceSettings.DEFAULT,
     /** Folders on the default board with their own columns and rows, by folder id (#163). */
     val folderGridSizes: Map<String, FolderGridSize> = emptyMap(),
+    /** Board background and message bar style (#169). */
+    val look: BoardLook = BoardLook(),
 ) {
     companion object {
         val DEFAULT = ProfilePreferences()
@@ -126,6 +128,8 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "folderGridSizes" to JsonObject(
                         value.folderGridSizes.mapValues { (_, s) -> JsonObject(mapOf("columns" to JsonPrimitive(s.columns), "rows" to JsonPrimitive(s.rows))) },
                     ),
+                    "backgroundHex" to (value.look.backgroundHex?.let { JsonPrimitive(it) } ?: JsonPrimitive("")),
+                    "messageBarStyle" to JsonPrimitive(value.look.barStyle.encode()),
                     "voiceId" to JsonPrimitive(value.voice.voiceId),
                     "voiceRate" to JsonPrimitive(value.voice.rate),
                     "voicePitch" to JsonPrimitive(value.voice.pitch),
@@ -219,6 +223,10 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     val r = o["rows"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
                     id to FolderGridSize(c.coerceIn(GridSize.COLUMN_RANGE), r.coerceIn(GridSize.ROW_RANGE))
                 }?.toMap().orEmpty(),
+                look = BoardLook(
+                    backgroundHex = obj["backgroundHex"]?.jsonPrimitive?.contentOrNull?.let { BoardLook.normalized(it) },
+                    barStyle = MessageBarStyle.decode(obj["messageBarStyle"]?.jsonPrimitive?.contentOrNull),
+                ),
                 voice = VoiceSettings(
                     voiceId = obj["voiceId"]?.jsonPrimitive?.contentOrNull ?: "",
                     rate = obj["voiceRate"]?.jsonPrimitive?.doubleOrNull ?: 1.0,

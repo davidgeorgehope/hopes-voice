@@ -1,0 +1,22 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Board look settings (#169), as data both apps check. swatches: the board background choices, in order (iOS BoardBackgroundPalette). normalize: what a typed background becomes (6 upper-case hex digits) or null when it is not a color; a null keeps the previous background. bar_styles: the message bar style values saved per profile. Taken from iOS SettingsPersistenceTests (testBackgroundPaletteHexesAreValidAndDistinct, testTypoInBackgroundKeepsThePreviousColor). Android: test/BoardLookTest.",
+ "swatches": [
+  {"hex": "000000", "name": "Black"},
+  {"hex": "2B2B2B", "name": "Charcoal"},
+  {"hex": "FFFFFF", "name": "White"},
+  {"hex": "F2F2F2", "name": "Light gray"},
+  {"hex": "FCFCF7", "name": "Cream"},
+  {"hex": "E8F1FB", "name": "Light blue"},
+  {"hex": "FFF6D6", "name": "Light yellow"}
+ ],
+ "normalize": [
+  {"raw": " #e8f1fb ", "expect": "E8F1FB"},
+  {"raw": "blue", "expect": null},
+  {"raw": "12345", "expect": null},
+  {"raw": "", "expect": null},
+  {"raw": "F2F2", "expect": null}
+ ],
+ "bar_styles": ["standard", "compactBlue"],
+ "compact_bar_hex": "0000CB"
+}

@@ -151,6 +151,8 @@ fun SettingsSheet(
     onTryVoice: () -> Unit = {},
     voiceChoices: () -> List<com.davidgeorgehope.hopesvoice.data.VoiceOption> = { emptyList() },
     onStandardWordTypeColors: () -> Unit = {},
+    onBoardBackground: (String) -> Boolean = { false },
+    onMessageBarStyle: (com.davidgeorgehope.hopesvoice.data.MessageBarStyle) -> Unit = {},
     onContentMode: (ButtonContentMode) -> Unit = {},
     onWordAbovePicture: (Boolean) -> Unit = {},
     onTextSize: (ButtonTextSize) -> Unit = {},
@@ -263,6 +265,7 @@ fun SettingsSheet(
             if (state.colors.usesFitzgerald && state.colors.mode != ColorMode.CUSTOM) {
                 WordTypeColorRows(state.colors.colors, onWordTypeColor, onStandardWordTypeColors)
             }
+            BoardLookRows(state.boardBackgroundHex, state.messageBarStyle, onBoardBackground, onMessageBarStyle)
             Text("Button look", fontWeight = FontWeight.SemiBold, color = Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ModeChip("Picture and word", state.display.content == ButtonContentMode.PICTURE_AND_WORD, "content-both") {
@@ -991,5 +994,57 @@ private fun SyncSettingsSection(
             onClick = { onSyncsHistory(!state.syncsMessageHistory) },
             modifier = Modifier.testTag("syncHistoryToggle"),
         ) { Text(if (state.syncsMessageHistory) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
+    }
+}
+
+/** Settings: board background swatches or a typed color, and the message bar style (#169), as iOS Board settings. */
+@Composable
+private fun BoardLookRows(
+    backgroundHex: String?,
+    barStyle: com.davidgeorgehope.hopesvoice.data.MessageBarStyle,
+    onBackground: (String) -> Boolean,
+    onBarStyle: (com.davidgeorgehope.hopesvoice.data.MessageBarStyle) -> Unit,
+) {
+    var typed by remember(backgroundHex) { mutableStateOf(backgroundHex.orEmpty()) }
+    var typo by remember(backgroundHex) { mutableStateOf(false) }
+    Column(modifier = Modifier.testTag("settingsBoardLook")) {
+        Text("Board background", fontWeight = FontWeight.SemiBold, color = Ink)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp)) {
+            com.davidgeorgehope.hopesvoice.data.BoardLook.SWATCHES.forEach { (hex, name) ->
+                val picked = backgroundHex == hex
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")))
+                        .border(if (picked) 4.dp else 1.dp, if (picked) androidx.compose.ui.graphics.Color(0xFF1A5FB4) else Ink, RoundedCornerShape(10.dp))
+                        .clickable { onBackground(hex) }
+                        .semantics { contentDescription = if (picked) "$name, chosen" else name }
+                        .testTag("settingsBackground-$hex"),
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it.take(9); typo = false },
+                label = { Text("Color code") },
+                singleLine = true,
+                modifier = Modifier.widthIn(max = 200.dp).testTag("settingsBackground"),
+            )
+            TextButton(onClick = { typo = !onBackground(typed) }, modifier = Modifier.testTag("settingsBackgroundApply")) {
+                Text("Use", color = Ink, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (typo) Text("That is not a color code; the board keeps its color.", color = ClearRed, modifier = Modifier.testTag("settingsBackgroundTypo"))
+        Text("Message bar", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            ModeChip("Standard", barStyle == com.davidgeorgehope.hopesvoice.data.MessageBarStyle.STANDARD, "settingsMessageBarStyle-standard") {
+                onBarStyle(com.davidgeorgehope.hopesvoice.data.MessageBarStyle.STANDARD)
+            }
+            ModeChip("Solid blue", barStyle == com.davidgeorgehope.hopesvoice.data.MessageBarStyle.COMPACT_BLUE, "settingsMessageBarStyle-compactBlue") {
+                onBarStyle(com.davidgeorgehope.hopesvoice.data.MessageBarStyle.COMPACT_BLUE)
+            }
+        }
     }
 }

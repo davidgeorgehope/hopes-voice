@@ -648,6 +648,18 @@ class BoardViewModel(
         loadThenWarm { session.reloadVisibleBoard() }
     }
 
+    /** Settings: board background (#169); false when the text is not a color. */
+    fun setBoardBackground(raw: String): Boolean {
+        val ok = session.setBoardBackground(raw)
+        publish()
+        return ok
+    }
+
+    fun setMessageBarStyle(style: com.davidgeorgehope.hopesvoice.data.MessageBarStyle) {
+        session.setMessageBarStyle(style)
+        publish()
+    }
+
     /** Settings: Use standard colors (#1). */
     fun useStandardWordTypeColors() {
         val prefs = session.preferences()
