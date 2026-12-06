@@ -25,6 +25,8 @@ android {
         versionCode = 2
         versionName = "0.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Launch extras for UI tests and the speed gate (diag/LaunchHooks). Release builds ignore them.
+        buildConfigField("boolean", "TEST_HOOKS", "false")
     }
 
     signingConfigs {
@@ -41,6 +43,7 @@ android {
     buildTypes {
         debug {
             isDebuggable = true
+            buildConfigField("boolean", "TEST_HOOKS", "true")
         }
         release {
             if (keystorePropertiesFile.exists()) {
@@ -54,6 +57,22 @@ android {
         }
     }
 
+    buildTypes {
+        // Release code and settings, debug-signed, with the test hooks on: what android/scripts/perf-android.py times.
+        create("perf") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            buildConfigField("boolean", "TEST_HOOKS", "true")
+        }
+    }
+
+    // The platform-neutral behavior spec (tests/shared) ships inside the instrumentation APK.
+    sourceSets {
+        getByName("androidTest").assets.srcDir("../../tests/shared")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -65,6 +84,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -93,4 +113,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

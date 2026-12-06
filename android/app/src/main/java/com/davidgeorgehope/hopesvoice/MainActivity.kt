@@ -8,6 +8,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import com.davidgeorgehope.hopesvoice.diag.BurstDriver
+import com.davidgeorgehope.hopesvoice.diag.LaunchHooks
+import com.davidgeorgehope.hopesvoice.diag.PerfTrace
+import com.davidgeorgehope.hopesvoice.diag.SpeakTrace
+import com.davidgeorgehope.hopesvoice.diag.TracingSpeaker
+import com.davidgeorgehope.hopesvoice.speech.Speaker
+import android.view.ViewTreeObserver
+import kotlinx.coroutines.launch
+import java.io.File
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.davidgeorgehope.hopesvoice.board.BoardViewModel
 import com.davidgeorgehope.hopesvoice.data.ApiBoardRepository
@@ -19,11 +29,13 @@ import com.davidgeorgehope.hopesvoice.ui.theme.HopesVoiceTheme
 class MainActivity : ComponentActivity() {
     private lateinit var speaker: AndroidTtsSpeaker
     private var pendingWrite: String? = null
+    private val hooks: LaunchHooks by lazy { LaunchHooks.from(intent, BuildConfig.TEST_HOOKS) }
+    private val voice: Speaker by lazy { if (hooks.enabled) TracingSpeaker(speaker) else speaker }
 
     private val viewModel: BoardViewModel by viewModels {
         BoardViewModel.Factory(
             baseUrl = baseUrl(),
-            speaker = speaker,
+            speaker = voice,
             filesDir = filesDir,
         )
     }
@@ -52,10 +64,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         speaker = AndroidTtsSpeaker(this)
+        if (hooks.enabled) startTestHooks(fresh = savedInstanceState == null)
         enableEdgeToEdge()
         setContent {
             HopesVoiceTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                if (PerfTrace.enabled) {
+                    val chips = state.strip.chips.size
+                    val folder = state.folderId
+                    androidx.compose.runtime.LaunchedEffect(chips) { PerfTrace.shown("tap-shown") }
+                    androidx.compose.runtime.LaunchedEffect(folder) { PerfTrace.shown("nav-shown") }
+                }
                 BoardScreen(
                     state = state,
                     onTapItem = viewModel::onTap,
@@ -192,6 +211,34 @@ class MainActivity : ComponentActivity() {
             if (name != null && viewModel.handleScanKey(name)) return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Debug and perf builds only (see [LaunchHooks]): the speak log, the speed trace, and launch-time board setup. */
+    private fun startTestHooks(fresh: Boolean) {
+        val base = getExternalFilesDir(null) ?: filesDir
+        SpeakTrace.file = File(base, "speak.log")
+        if (hooks.perf) {
+            PerfTrace.enable(watchBlocks = hooks.hangWatch)
+            val decor = window.decorView
+            decor.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    decor.viewTreeObserver.removeOnPreDrawListener(this)
+                    PerfTrace.launchAppeared()
+                    return true
+                }
+            })
+        }
+        if (!fresh) return
+        if (hooks.clearImportedBoard) viewModel.clearImportFromLaunch()
+        hooks.boardFile(base)?.takeIf { it.isFile }?.let { file ->
+            val sidecar = File(file.parentFile, "generated").takeIf { it.isDirectory }
+            viewModel.importBoardFromLaunch(file.readText(Charsets.UTF_8), sidecar)
+        }
+        if (hooks.burstRounds > 0) {
+            @Suppress("DEPRECATION")
+            val hz = windowManager.defaultDisplay.refreshRate
+            lifecycleScope.launch { BurstDriver.run(viewModel, hooks.burstRounds, hz) }
+        }
     }
 
     private fun startPinning() {

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.davidgeorgehope.hopesvoice.data.MessageVolume
+import com.davidgeorgehope.hopesvoice.diag.PerfTrace
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -35,7 +36,7 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
             tts.setLanguage(Locale.US)
         }
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) = Unit
+            override fun onStart(utteranceId: String?) = PerfTrace.end("audio", "route=tts")
             override fun onDone(utteranceId: String?) {
                 playing = false
                 playNext()
@@ -149,6 +150,7 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
             media.prepare()
             player = media
             media.start()
+            PerfTrace.end("audio", "route=recording")
         } catch (_: Exception) {
             playing = false
             playNext()

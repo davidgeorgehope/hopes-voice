@@ -1,0 +1,15 @@
+# Shared tests
+
+One behavior script, run by both apps. Results, the feature matrix and speed numbers: [`docs/PARITY.md`](../../docs/PARITY.md).
+
+| File | What |
+| --- | --- |
+| `behavior-spec.json` | Scenarios: taps, expected sentence strip, tiles on screen, exact spoken words. Taken from the locked iOS behavior gate. |
+| `fixtures/` | Synthetic boards (`make-fixture.py` writes them; made-up words only). |
+| `known-gaps.json` | Checks a platform is known to fail, each with its issue. |
+| `parity.json` | Feature matrix as data, with the tests that prove each row. |
+| `run.sh` | Runs the spec on an iOS simulator (`SharedSpecUITests`) or an Android emulator (`SharedSpecTest`). |
+| `check.py` | Judges a run; `--validate` and `--parity` check the data files. |
+| `parity-doc.py` | Renders `docs/PARITY.md`. |
+
+To add a scenario: add it to `behavior-spec.json` using the existing actions, run `run.sh` on both platforms, and file an issue (plus a `known-gaps.json` entry) for any platform that fails.

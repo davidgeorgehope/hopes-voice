@@ -4,6 +4,8 @@ Track iOS features as they land in the Kotlin/Compose app. Update this file in t
 
 Legend: done, partial (v0 or a first cut), not started.
 
+The two-way matrix (what each app has that the other lacks), the shared behavior spec both apps run, and side-by-side speed numbers are in [`PARITY.md`](PARITY.md), generated from `tests/shared/parity.json`.
+
 ## v0 scaffold
 
 - [x] Native Kotlin / Jetpack Compose project in `android/` against [`CONTRACT.md`](CONTRACT.md)

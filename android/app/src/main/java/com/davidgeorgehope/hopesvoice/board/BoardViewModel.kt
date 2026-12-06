@@ -1,5 +1,6 @@
 package com.davidgeorgehope.hopesvoice.board
 
+import com.davidgeorgehope.hopesvoice.diag.PerfTrace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -299,6 +300,8 @@ class BoardViewModel(
             return
         }
         if (!session.acceptTouch()) return
+        PerfTrace.settle(if (item is BoardItem.Folder) "nav-open" else "tap")
+        PerfTrace.markTouch(if (item is BoardItem.Folder) "nav-shown" else "tap-shown")
         val action = session.actionFor(item.slug)
         session.tap(item)
         publish()
@@ -338,6 +341,7 @@ class BoardViewModel(
     }
 
     fun goBack() {
+        PerfTrace.settle("nav-back")
         loadThenWarm { session.goBack() }
     }
 
@@ -346,6 +350,7 @@ class BoardViewModel(
     }
 
     fun goHome() {
+        PerfTrace.settle("nav-home")
         refreshHome()
     }
 
@@ -832,6 +837,19 @@ class BoardViewModel(
 
     fun importBoardJson(text: String, sidecarDir: File? = null) {
         if (!caregiver.isCaregiver) return
+        importBoard(text, sidecarDir)
+    }
+
+    /** Launch-time import for UI tests and the speed gate (debug and perf builds only; see diag/LaunchHooks). */
+    internal fun importBoardFromLaunch(text: String, sidecarDir: File?) = importBoard(text, sidecarDir)
+
+    /** Launch-time "start from the default board" for UI tests (debug and perf builds only). */
+    internal fun clearImportFromLaunch() {
+        session.clearImport()
+        loadThenWarm { session.loadHome() }
+    }
+
+    private fun importBoard(text: String, sidecarDir: File?) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 try {
@@ -1019,9 +1037,14 @@ class BoardViewModel(
     }
 
     private fun loadThenWarm(block: suspend () -> Unit) {
+        val held = PerfTrace.hold()
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { block() }
-            publish()
+            try {
+                withContext(Dispatchers.IO) { block() }
+                publish()
+            } finally {
+                PerfTrace.release(held)
+            }
             warmImages()
         }
     }

@@ -1,0 +1,41 @@
+{
+ "format": "hopesvoice.behavior-spec/v1",
+ "about": "Platform-neutral behavior spec run by both apps: ios/BestWishes/BestWishesUITests/SharedSpecUITests.swift and android/app/src/androidTest/.../SharedSpecTest.kt. The runners only act and observe; tests/shared/check.py judges. Steps marked from_gate repeat the locked iOS behavior gate (BehaviorGateUITests testStarterBoardScript / testFolderNavigationScript and its spoken.txt); the rest are spec-only checks. Board labels are what the button shows; 'spoken' is every utterance in order, a spoken sentence being its words joined by one space.",
+ "scenarios": [
+  {
+   "id": "starter-words",
+   "from": "BehaviorGateUITests.testStarterBoardScript",
+   "board": "the default install, offline",
+   "steps": [
+    {"id": "cold-launch", "action": "launch", "from_gate": true, "expect": {"strip": [], "visible": ["all", "big", "can"]}},
+    {"id": "tap-word-all", "action": "tap_word", "label": "all", "from_gate": true, "expect": {"strip": ["all"]}},
+    {"id": "tap-word-big", "action": "tap_word", "label": "big", "from_gate": true, "expect": {"strip": ["all", "big"]}},
+    {"id": "tap-word-can", "action": "tap_word", "label": "can", "from_gate": true, "expect": {"strip": ["all", "big", "can"]}},
+    {"id": "tap-word-done", "action": "tap_word", "label": "done", "from_gate": true, "expect": {"strip": ["all", "big", "can", "done"]}},
+    {"id": "relaunch", "action": "relaunch", "from_gate": true, "expect": {"strip": [], "visible": ["all", "big", "can"]}}
+   ],
+   "spoken": ["all", "big", "can", "done"]
+  },
+  {
+   "id": "folders",
+   "from": "BehaviorGateUITests.testFolderNavigationScript",
+   "board": "fixtures/folders.bestwishes.json (synthetic, text-only)",
+   "steps": [
+    {"id": "import", "action": "launch", "import": "fixtures/folders.bestwishes.json", "ready_label": "Topic 1", "settle": 25, "from_gate": true},
+    {"id": "imported-home", "action": "relaunch", "from_gate": true, "expect": {"strip": [], "visible": ["Topic 1", "Topic 2"]}},
+    {"id": "folder-open", "action": "tap_folder", "label": "Topic 2", "from_gate": true, "expect": {"strip": [], "visible": ["word 2-1", "word 2-3"], "absent": ["Topic 1"]}},
+    {"id": "word-in-folder", "action": "tap_word", "label": "word 2-1", "from_gate": true, "expect": {"strip": ["word 2-1"]}},
+    {"id": "second-word-in-folder", "action": "tap_word", "label": "word 2-3", "from_gate": true, "expect": {"strip": ["word 2-1", "word 2-3"]}},
+    {"id": "speak-sentence", "action": "speak", "wait": 4, "expect": {"strip": ["word 2-1", "word 2-3"]}},
+    {"id": "backspace-one", "action": "backspace", "expect": {"strip": ["word 2-1"]}},
+    {"id": "back-to-home", "action": "back", "from_gate": true, "expect": {"strip": ["word 2-1"], "visible": ["Topic 1", "Topic 2"], "absent": ["word 2-1"]}},
+    {"id": "first-folder", "action": "tap_folder", "label": "Topic 1", "from_gate": true, "expect": {"strip": ["word 2-1"], "visible": ["word 1-1"], "absent": ["Topic 2"]}},
+    {"id": "relaunch-in-folder", "action": "relaunch", "from_gate": true, "expect": {"strip": [], "visible": ["word 1-1"], "absent": ["Topic 2"]}},
+    {"id": "home-button", "action": "home", "from_gate": true, "expect": {"strip": [], "visible": ["Topic 1", "Topic 2"]}},
+    {"id": "speak-from-imported", "action": "speak", "wait": 3, "from_gate": true, "expect": {"strip": []}},
+    {"id": "cleared", "action": "clear", "from_gate": true, "expect": {"strip": []}}
+   ],
+   "spoken": ["word 2-1", "word 2-3", "word 2-1 word 2-3"]
+  }
+ ]
+}
