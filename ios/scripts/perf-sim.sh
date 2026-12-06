@@ -3,13 +3,14 @@
 # and log as perf-device.sh. Scenario "starter" is the default board; "large" imports a
 # 663-button synthetic board first (ios/scripts/make-perf-board.swift).
 # env: PERF_TEST=BurstTapUITests REPORT_ARGS=--burst runs the rapid-burst repro (issue #148).
+# env: PERF_DD=dir PERF_PREBUILT=1 reuses an existing build-for-testing (perf-gate.sh builds once per simulator).
 # usage: ios/scripts/perf-sim.sh SIM_UDID PROJECT_DIR OUT_DIR [ROUNDS] [starter|large]
 set -u
 SIM=$1; PROJ=$2; OUT=$3; ROUNDS=${4:-5}; SCEN=${5:-starter}
 BID=com.davidgeorgehope.hopesvoice
-HERE=${0:A:h}; DD=$OUT/dd; mkdir -p $OUT
+HERE=${0:A:h}; DD=${PERF_DD:-$OUT/dd}; mkdir -p $OUT
 xcrun simctl boot $SIM 2>/dev/null; xcrun simctl bootstatus $SIM -b >/dev/null
-(cd $PROJ && xcodebuild build-for-testing -project BestWishes.xcodeproj -scheme BestWishes -configuration Release \
+[[ ${PERF_PREBUILT:-0} == 1 ]] || (cd $PROJ && xcodebuild build-for-testing -project BestWishes.xcodeproj -scheme BestWishes -configuration Release \
   ENABLE_TESTABILITY=YES -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $DD > $OUT/build.log 2>&1) \
   || { echo "BUILD FAILED (see $OUT/build.log)"; exit 2; }
 APP=$DD/Build/Products/Release-iphonesimulator/BestWishes.app

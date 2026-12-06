@@ -384,6 +384,7 @@ extension CardStore {
         if target == home {
             goHome()
         } else {
+            PerfTrace.settle("nav-open")
             folderPath.append(target)
             persistFolderPath()
         }
