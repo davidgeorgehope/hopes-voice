@@ -52,6 +52,9 @@ data class BoardPaging(
 }
 
 /** Caregiver-chosen grid size. Home core words stay six columns for motor memory. */
+/** One folder's own size on the default board (#163). */
+data class FolderGridSize(val columns: Int, val rows: Int)
+
 object GridSize {
     val COLUMN_RANGE = 2..8
     val ROW_RANGE = 2..8

@@ -145,6 +145,7 @@ data class BoardUiState(
     val voice: VoiceSettings = VoiceSettings.DEFAULT,
     val quickPhrases: List<String> = com.davidgeorgehope.hopesvoice.data.QuickPhrases.STARTERS.phrases,
     val showPhrases: Boolean = false,
+    val folderGridSize: com.davidgeorgehope.hopesvoice.data.FolderGridSize? = null,
     val pageCount: Int = 1,
     val pageLabel: String = BoardPaging.label(0, 1),
     val gridColumnsSetting: Int = 0,
@@ -699,6 +700,44 @@ class BoardSession(
         return WordCard(word = fallback, slug = slug, imageUrl = "", audioUrl = "")
     }
 
+    /** Board grid size for this profile (0 = automatic), as the Settings chips set it. */
+    fun setGridSize(columns: Int, rows: Int) {
+        preferences.write(preferences.read().copy(gridColumns = columns, gridRows = rows))
+        publishPrefs()
+    }
+
+    // Per-folder grid size on the default board (#163), as iOS GridLayout: the first change copies the board size.
+
+    private fun boardGridSize(prefs: ProfilePreferences): com.davidgeorgehope.hopesvoice.data.FolderGridSize =
+        com.davidgeorgehope.hopesvoice.data.FolderGridSize(
+            GridSize.resolveColumns(prefs.gridColumns, viewportWide),
+            GridSize.resolveRows(prefs.gridRows, viewportWide),
+        )
+
+    private fun updateFolderGrid(change: (com.davidgeorgehope.hopesvoice.data.FolderGridSize?) -> com.davidgeorgehope.hopesvoice.data.FolderGridSize?) {
+        val id = state.folderId ?: return
+        if (state.usesImportedBoard) return
+        val prefs = preferences.read()
+        val next = change(prefs.folderGridSizes[id])
+        val sizes = if (next == null) prefs.folderGridSizes - id else prefs.folderGridSizes + (id to next)
+        preferences.write(prefs.copy(folderGridSizes = sizes))
+        publishPrefs()
+    }
+
+    fun setFolderGridColumns(count: Int) = updateFolderGrid { size ->
+        (size ?: boardGridSize(preferences.read())).copy(columns = count.coerceIn(GridSize.COLUMN_RANGE))
+    }
+
+    fun setFolderGridRows(count: Int) = updateFolderGrid { size ->
+        (size ?: boardGridSize(preferences.read())).copy(rows = count.coerceIn(GridSize.ROW_RANGE))
+    }
+
+    fun clearFolderGridSize() = updateFolderGrid { null }
+
+    /** The open folder's effective size, for the edit-mode steppers. */
+    fun folderGridSizeOrBoard(): com.davidgeorgehope.hopesvoice.data.FolderGridSize =
+        state.folderGridSize ?: boardGridSize(preferences.read())
+
     /** Settings: device voice, rate and pitch for this profile (#165). */
     fun setVoice(voice: VoiceSettings) {
         val current = preferences.read()
@@ -746,6 +785,7 @@ class BoardSession(
             syncsMessageHistory = prefs.syncsMessageHistory,
             voice = prefs.voice,
             quickPhrases = phrases.read().phrases,
+            folderGridSize = if (state.usesImportedBoard) null else state.folderId?.let { prefs.folderGridSizes[it] },
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))

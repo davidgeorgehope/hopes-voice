@@ -30,7 +30,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Starter presets (A few words / Core words / Core words and folders) and bundled starter voices | yes | no ([#172](https://github.com/davidgeorgehope/hopes-voice/issues/172)) | Android speaks starter words with the on-device voice. |
 | Paged boards, page buttons | yes | yes |  |
 | Grid columns/rows per profile | yes | yes |  |
-| Grid size per folder | yes | no ([#163](https://github.com/davidgeorgehope/hopes-voice/issues/163)) |  |
+| Grid size per folder | yes | yes |  |
 
 ### Sentence strip
 

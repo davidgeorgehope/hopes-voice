@@ -574,6 +574,13 @@ class BoardViewModel(
         loadThenWarm { session.reloadVisibleBoard() }
     }
 
+    // Per-folder grid size (#163), caregiver edit mode only.
+    fun folderGridSize(): com.davidgeorgehope.hopesvoice.data.FolderGridSize? =
+        if (caregiver.isCaregiver && isEditing) session.folderGridSizeOrBoard() else null
+    fun setFolderGridColumns(count: Int) { if (caregiver.isCaregiver) { session.setFolderGridColumns(count); publish() } }
+    fun setFolderGridRows(count: Int) { if (caregiver.isCaregiver) { session.setFolderGridRows(count); publish() } }
+    fun clearFolderGridSize() { if (caregiver.isCaregiver) { session.clearFolderGridSize(); publish() } }
+
     // Quick phrases (#164): open to the child as on iOS (its default), editing for caregivers.
     fun openPhrases() { noteInteraction(); session.setShowPhrases(true); publish() }
     fun closePhrases() { session.setShowPhrases(false); publish() }

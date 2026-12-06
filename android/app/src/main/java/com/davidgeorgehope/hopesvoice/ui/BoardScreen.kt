@@ -119,6 +119,10 @@ fun BoardScreen(
     onToggleEditing: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenPhrases: () -> Unit = {},
+    folderGridSize: () -> com.davidgeorgehope.hopesvoice.data.FolderGridSize? = { null },
+    onFolderGridColumns: (Int) -> Unit = {},
+    onFolderGridRows: (Int) -> Unit = {},
+    onFolderGridReset: () -> Unit = {},
     onClosePhrases: () -> Unit = {},
     onSayPhrase: (String) -> Unit = {},
     onPhraseToBar: (String) -> Unit = {},
@@ -399,6 +403,28 @@ fun BoardScreen(
                 onPrevious = onPreviousPage,
                 onNext = onNextPage,
             )
+        }
+        if (state.isEditing && !state.isHome && !state.usesImportedBoard && state.folderId != null) {
+            // Inside a folder on the default board: size this folder only (#163), as iOS folderGridPicker.
+            val size = folderGridSize()
+            if (size != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("folderGridScope"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("This folder:", fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = { onFolderGridColumns(size.columns - 1) }, modifier = Modifier.testTag("gridColumnsMinus")) { Text("−") }
+                    Text("${size.columns} columns", modifier = Modifier.testTag("gridColumns"))
+                    TextButton(onClick = { onFolderGridColumns(size.columns + 1) }, modifier = Modifier.testTag("gridColumnsPlus")) { Text("+") }
+                    TextButton(onClick = { onFolderGridRows(size.rows - 1) }, modifier = Modifier.testTag("gridRowsMinus")) { Text("−") }
+                    Text("${size.rows} rows", modifier = Modifier.testTag("gridRows"))
+                    TextButton(onClick = { onFolderGridRows(size.rows + 1) }, modifier = Modifier.testTag("gridRowsPlus")) { Text("+") }
+                    if (state.folderGridSize != null) {
+                        TextButton(onClick = onFolderGridReset, modifier = Modifier.testTag("folderGridReset")) { Text("Use board size") }
+                    }
+                }
+            }
         }
         if (state.isEditing) {
             Row(
@@ -714,7 +740,7 @@ private fun BoardGrid(
         val columns = when {
             state.usesImportedBoard || state.slots.isNotEmpty() -> maxOf(1, state.gridCols)
             state.isHome -> CoreWords.COLUMNS_PER_ROW
-            else -> GridSize.resolveColumns(state.gridColumnsSetting, wide)
+            else -> state.folderGridSize?.columns ?: GridSize.resolveColumns(state.gridColumnsSetting, wide)
         }
         val allSlots = if (state.slots.isNotEmpty()) {
             state.slots
@@ -728,7 +754,7 @@ private fun BoardGrid(
                 )
             }
         }
-        val rowsPerPage = GridSize.resolveRows(state.gridRowsSetting, wide)
+        val rowsPerPage = state.folderGridSize?.rows ?: GridSize.resolveRows(state.gridRowsSetting, wide)
         val slots = if (state.paging.showButtons) {
             if (state.slots.isNotEmpty()) BoardPaging.sliceSlots(allSlots, rowsPerPage, state.page)
             else {
