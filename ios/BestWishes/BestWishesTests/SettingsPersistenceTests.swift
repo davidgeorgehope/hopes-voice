@@ -399,4 +399,37 @@ final class SettingsPersistenceTests: XCTestCase {
         BoardSettingsSheet.apply(draft, store: store, grid: grid, profiles: profiles, displayName: "")
         XCTAssertEqual(relaunch(profile: .child1).store.settings.backgroundHex, "F2F2F2")
     }
+    func testWordTypeColorSurvivesRelaunchPerProfileAndColorsTheBoard() {
+        let want = Card(word: "want", slug: "want", imageURL: "", audioURL: "")
+        var child1 = BoardSettingsSheet.initialDraft(store: store, grid: grid)
+        child1.colorScheme = ProfileSettings.fitzgeraldScheme
+        child1.colors = WordTypeColors.setting("#12ab34", for: .verb, in: child1.colors)
+        BoardSettingsSheet.apply(child1, store: store, grid: grid, profiles: profiles, displayName: "")
+        XCTAssertEqual(store.wordClassFill(for: want), "12AB34", "an action word takes the picked color right away")
+
+        profiles.switchTo(.child2, overlay: store, grid: grid)
+        var child2 = BoardSettingsSheet.initialDraft(store: store, grid: grid)
+        child2.colorScheme = ProfileSettings.fitzgeraldScheme
+        BoardSettingsSheet.apply(child2, store: store, grid: grid, profiles: profiles, displayName: "")
+
+        let again1 = relaunch(profile: .child1).store
+        XCTAssertEqual(again1.settings.colors["verb"], "12AB34")
+        XCTAssertEqual(again1.wordClassFill(for: want), "12AB34", "the picked color survives a relaunch")
+        XCTAssertEqual(WordTypeColors.hex(for: .noun, in: again1.settings.colors), WordClass.noun.defaultHex)
+        let again2 = relaunch(profile: .child2).store
+        XCTAssertNil(again2.settings.colors["verb"], "the other profile keeps the standard colors")
+        XCTAssertEqual(again2.wordClassFill(for: want), WordClass.verb.defaultHex)
+    }
+
+    func testStandardWordTypeColorsClearOnlyWordTypeEntries() {
+        var colors = ["verb": "112233", "noun": "445566", "special": "ABCDEF"]
+        XCTAssertEqual(WordTypeColors.setting(WordClass.verb.defaultHex, for: .verb, in: colors)["verb"], nil,
+                       "picking the standard color is not saved as a custom one")
+        XCTAssertEqual(WordTypeColors.setting("not a color", for: .verb, in: colors), colors, "a typo changes nothing")
+        XCTAssertTrue(WordTypeColors.hasCustomColors(colors))
+        colors = WordTypeColors.standard(colors)
+        XCTAssertEqual(colors, ["special": "ABCDEF"])
+        XCTAssertFalse(WordTypeColors.hasCustomColors(colors))
+        XCTAssertEqual(WordTypeColors.hex(for: .verb, in: colors), WordClass.verb.defaultHex)
+    }
 }

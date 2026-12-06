@@ -117,4 +117,28 @@ final class BoardBackgroundUITests: XCTestCase {
         black.tap()
         app.buttons["settingsSave"].tap()
     }
+
+    func testWordTypeColorsListEveryWordType() {
+        let app = XCUIApplication.hopesVoice()
+        openSettings(app, clear: true)
+        let group = app.buttons["Word type colors"]
+        for _ in 0..<20 where !group.waitForExistence(timeout: 0.6) || !group.isHittable {
+            app.swipeUp()
+        }
+        if !group.exists {
+            let toggle = app.switches["settingsWordTypeColors"]
+            XCTAssertTrue(toggle.exists, "Color by word type should be in Settings › Board")
+            toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        }
+        scrollTo(group, in: app)
+        group.tap()
+        let action = app.descendants(matching: .any)["settingsWordTypeColor-verb"]
+        scrollTo(action, in: app)
+        // Rows below the fold are built as they scroll in.
+        scrollTo(app.descendants(matching: .any)["settingsWordTypeColor-noun"], in: app)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "word-type-colors"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 }
