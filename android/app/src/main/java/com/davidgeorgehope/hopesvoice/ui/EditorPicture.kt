@@ -183,10 +183,12 @@ fun EditorPictureSection(
         }
         return
     }
-    Row(
+    // Wraps rather than scrolls sideways, so every picture choice is on screen on a phone.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 4.dp),
     ) {
         CachedPecsImage(path = currentPath, label = label, modifier = Modifier.size(64.dp).testTag("editorPicture"))
         Button(

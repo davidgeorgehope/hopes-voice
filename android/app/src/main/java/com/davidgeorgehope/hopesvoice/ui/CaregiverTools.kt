@@ -187,10 +187,11 @@ fun SettingsSheet(
             color = Ink.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
+        // Everything but Done scrolls, and the list takes only the room the screen has, so Done stays on a phone.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 440.dp)
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -471,14 +472,14 @@ fun SettingsSheet(
             state.importError?.let { message ->
                 Text(message, color = ClearRed, modifier = Modifier.testTag("importError"))
             }
+            SyncSettingsSection(
+                state = state,
+                onSetToken = onSetSyncToken,
+                onClearToken = onClearSyncToken,
+                onSyncNow = onSyncNow,
+                onSyncsHistory = onSyncsMessageHistory,
+            )
         }
-        SyncSettingsSection(
-            state = state,
-            onSetToken = onSetSyncToken,
-            onClearToken = onClearSyncToken,
-            onSyncNow = onSyncNow,
-            onSyncsHistory = onSyncsMessageHistory,
-        )
         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeSettingsButton")) {
                 Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
@@ -735,6 +736,8 @@ fun ButtonEditorSheet(
         if (bytes != null) onSaveRecording(bytes) else recordError = "Nothing was recorded."
     }
     OverlaySheet(tag = "buttonEditor", onClose = onClose) {
+        // The editor grew (picture, color, voice), so it scrolls and Save stays reachable on a phone.
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         Text(
             if (draft.isFolder) "Edit folder" else "Edit button",
             fontWeight = FontWeight.Bold,
@@ -879,6 +882,7 @@ fun ButtonEditorSheet(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -923,7 +927,7 @@ fun AddItemSheet(
 }
 
 @Composable
-fun OverlaySheet(tag: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun OverlaySheet(tag: String, onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()

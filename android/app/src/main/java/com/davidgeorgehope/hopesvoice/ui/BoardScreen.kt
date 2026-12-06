@@ -250,7 +250,7 @@ fun BoardScreen(
             text = state.title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = Ink,
+            color = onCanvas,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 4.dp)

@@ -709,9 +709,13 @@ class BoardSession(
 
     /** Board pictures that match [query], for reuse in the button editor. */
     fun pictureSearch(query: String): List<WordCard> {
-        val cards = state.items.filterIsInstance<BoardItem.Word>().map { it.card } +
-            knownWords.values.map { wordCardFor(it.slug, it.word) } +
-            overlays.read().addedWords.map { it.asCard() }
+        val onBoard = state.items.filterIsInstance<BoardItem.Word>().map { it.card }
+        val bySlug = onBoard.associateBy { it.slug }
+        val added = overlays.read().addedWords.map { it.asCard() }
+        val addedBySlug = added.associateBy { it.slug }
+        val cards = onBoard +
+            knownWords.values.map { bySlug[it.slug] ?: addedBySlug[it.slug] ?: WordCard(word = it.word, slug = it.slug, imageUrl = "", audioUrl = "") } +
+            added
         return com.davidgeorgehope.hopesvoice.data.PictureSearch.matches(cards, query) { card ->
             card.imageUrl.isNotEmpty() || assetStore?.hasImage(card.slug) == true
         }
