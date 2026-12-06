@@ -128,7 +128,7 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "folderGridSizes" to JsonObject(
                         value.folderGridSizes.mapValues { (_, s) -> JsonObject(mapOf("columns" to JsonPrimitive(s.columns), "rows" to JsonPrimitive(s.rows))) },
                     ),
-                    "backgroundHex" to (value.look.backgroundHex?.let { JsonPrimitive(it) } ?: JsonPrimitive("")),
+                    "backgroundHex" to JsonPrimitive(value.look.backgroundHex),
                     "messageBarStyle" to JsonPrimitive(value.look.barStyle.encode()),
                     "voiceId" to JsonPrimitive(value.voice.voiceId),
                     "voiceRate" to JsonPrimitive(value.voice.rate),
@@ -224,7 +224,7 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     id to FolderGridSize(c.coerceIn(GridSize.COLUMN_RANGE), r.coerceIn(GridSize.ROW_RANGE))
                 }?.toMap().orEmpty(),
                 look = BoardLook(
-                    backgroundHex = obj["backgroundHex"]?.jsonPrimitive?.contentOrNull?.let { BoardLook.normalized(it) },
+                    backgroundHex = obj["backgroundHex"]?.jsonPrimitive?.contentOrNull?.let { BoardLook.normalized(it) } ?: BoardLook.DEFAULT_BACKGROUND,
                     barStyle = MessageBarStyle.decode(obj["messageBarStyle"]?.jsonPrimitive?.contentOrNull),
                 ),
                 voice = VoiceSettings(

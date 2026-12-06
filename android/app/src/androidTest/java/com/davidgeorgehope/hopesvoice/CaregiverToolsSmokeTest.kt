@@ -72,6 +72,7 @@ class CaregiverToolsSmokeTest {
         val intent = Intent(target, MainActivity::class.java).putExtra(MainActivity.API_BASE_URL_EXTRA, "http://127.0.0.1:9")
         ActivityScenario.launch<MainActivity>(intent).use {
             compose.waitUntil(40_000) { tiles().isNotEmpty() }
+            assertTrue("a new profile has the solid blue bar, as on iOS", has("messageBar") && !has("speakButton"))
             tag("boardTitle").performTouchInput { longClick() }
             waitFor("caregiverBar")
             Thread.sleep(1000); compose.waitForIdle()
@@ -109,11 +110,11 @@ class CaregiverToolsSmokeTest {
             tap("settingsButton"); waitFor("settingsSheet")
             tap("settingsBackground-000000")
             assertTrue("settings stays open after picking a background", has("settingsSheet"))
-            tap("settingsMessageBarStyle-compactBlue")
+            tap("settingsMessageBarStyle-standard")
             tag("closeSettingsButton").assertIsDisplayed()
             tap("closeSettingsButton")
             compose.waitUntil(5_000) { !has("settingsSheet") }
-            assertTrue("solid blue bar has no Speak button", !has("speakButton"))
+            assertTrue("the standard bar has Speak", has("speakButton"))
             assertTrue(has("messageBar"))
         }
     }

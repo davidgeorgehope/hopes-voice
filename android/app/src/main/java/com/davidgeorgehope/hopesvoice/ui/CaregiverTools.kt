@@ -1004,12 +1004,12 @@ private fun SyncSettingsSection(
 /** Settings: board background swatches or a typed color, and the message bar style (#169), as iOS Board settings. */
 @Composable
 private fun BoardLookRows(
-    backgroundHex: String?,
+    backgroundHex: String,
     barStyle: com.davidgeorgehope.hopesvoice.data.MessageBarStyle,
     onBackground: (String) -> Boolean,
     onBarStyle: (com.davidgeorgehope.hopesvoice.data.MessageBarStyle) -> Unit,
 ) {
-    var typed by remember(backgroundHex) { mutableStateOf(backgroundHex.orEmpty()) }
+    var typed by remember(backgroundHex) { mutableStateOf(backgroundHex) }
     var typo by remember(backgroundHex) { mutableStateOf(false) }
     Column(modifier = Modifier.testTag("settingsBoardLook")) {
         Text("Board background", fontWeight = FontWeight.SemiBold, color = Ink)

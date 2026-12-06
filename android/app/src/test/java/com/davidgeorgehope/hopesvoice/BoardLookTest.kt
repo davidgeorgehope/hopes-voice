@@ -46,8 +46,9 @@ class BoardLookTest {
         ).also { it.restoreLastBoard() }
 
         val one = launch("child1")
-        assertEquals(null, one.state.boardBackgroundHex)
-        assertEquals(MessageBarStyle.STANDARD, one.state.messageBarStyle)
+        val defaults = cases["defaults"]!!.jsonObject
+        assertEquals(defaults["background"]!!.jsonPrimitive.content, one.state.boardBackgroundHex)
+        assertEquals(defaults["bar"]!!.jsonPrimitive.content, one.state.messageBarStyle.encode())
         assertTrue(one.setBoardBackground("E8F1FB"))
         assertFalse("a typo keeps the previous color", one.setBoardBackground("F2F2"))
         one.setMessageBarStyle(MessageBarStyle.COMPACT_BLUE)
@@ -57,6 +58,37 @@ class BoardLookTest {
         assertEquals("E8F1FB", again.state.boardBackgroundHex)
         assertEquals(MessageBarStyle.COMPACT_BLUE, again.state.messageBarStyle)
         assertEquals("FFF6D6", launch("child2").state.boardBackgroundHex)
-        assertEquals(MessageBarStyle.STANDARD, launch("child2").state.messageBarStyle)
+        assertEquals(MessageBarStyle.COMPACT_BLUE, launch("child2").state.messageBarStyle)
+    }
+
+    @Test
+    fun sharedImportCases() {
+        for (c in cases["import"]!!.jsonArray.map { it.jsonObject }) {
+            val profile = c["profile"]!!.jsonObject
+            val bar = profile["messageBar"]?.jsonObject
+            val look = BoardLook.fromImport(
+                background = profile["background"]?.jsonPrimitive?.content,
+                barStyle = bar?.get("style")?.jsonPrimitive?.content,
+                barBackground = bar?.get("background")?.jsonPrimitive?.content,
+                extra = emptyMap(),
+            )
+            val expect = c["expect"]!!.jsonObject
+            val id = c["id"]!!.jsonPrimitive.content
+            assertEquals(id, expect["background"]!!.jsonPrimitive.content, look.backgroundHex)
+            assertEquals(id, expect["bar"]!!.jsonPrimitive.content, look.barStyle.encode())
+        }
+    }
+
+    @Test
+    fun importingABoardBringsItsLookAndRemovingItGoesBackToTheDefault() = runTest {
+        val s = BoardSession(repository = BundledFixtures.repository(), speaker = RecordingSpeaker())
+        s.restoreLastBoard()
+        val doc = com.davidgeorgehope.hopesvoice.data.BoardImport.decodeAndValidate(File("../../tests/shared/fixtures/folders.bestwishes.json").readText())
+        s.importBoard(doc)
+        assertEquals("E8DBC2", s.state.boardBackgroundHex)
+        assertEquals(MessageBarStyle.STANDARD, s.state.messageBarStyle)
+        s.clearImport()
+        assertEquals(BoardLook.DEFAULT_BACKGROUND, s.state.boardBackgroundHex)
+        assertEquals(MessageBarStyle.COMPACT_BLUE, s.state.messageBarStyle)
     }
 }

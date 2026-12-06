@@ -152,9 +152,9 @@ data class BoardUiState(
     val quickPhrases: List<String> = com.davidgeorgehope.hopesvoice.data.QuickPhrases.STARTERS.phrases,
     val showPhrases: Boolean = false,
     val folderGridSize: com.davidgeorgehope.hopesvoice.data.FolderGridSize? = null,
-    /** Board background (null = the app's cream) and message bar style (#169). */
-    val boardBackgroundHex: String? = null,
-    val messageBarStyle: com.davidgeorgehope.hopesvoice.data.MessageBarStyle = com.davidgeorgehope.hopesvoice.data.MessageBarStyle.STANDARD,
+    /** Board background and message bar style (#169); defaults match iOS. */
+    val boardBackgroundHex: String = com.davidgeorgehope.hopesvoice.data.BoardLook.DEFAULT_BACKGROUND,
+    val messageBarStyle: com.davidgeorgehope.hopesvoice.data.MessageBarStyle = com.davidgeorgehope.hopesvoice.data.MessageBarStyle.DEFAULT,
     val pageCount: Int = 1,
     val pageLabel: String = BoardPaging.label(0, 1),
     val gridColumnsSetting: Int = 0,
@@ -1292,9 +1292,16 @@ class BoardSession(
                 touch = current.touch.copy(afterWord = ImportedBoard.afterWord(document.profile)),
                 showRecents = false,
                 openFolderPath = emptyList(),
+                look = com.davidgeorgehope.hopesvoice.data.BoardLook.fromImport(
+                    background = document.profile.background,
+                    barStyle = document.profile.messageBar.style,
+                    barBackground = document.profile.messageBar.background,
+                    extra = document.profile.extra.mapNotNull { (k, v) -> (v as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { k to it } }.toMap(),
+                ),
                 voice = current.voice.copy(rate = document.profile.voice.rate, pitch = document.profile.voice.pitch).clamped(),
             ),
         )
+        preferences.read().look.let { look -> state = state.copy(boardBackgroundHex = look.backgroundHex, messageBarStyle = look.barStyle) }
         if (sidecarDir != null && assetStore != null) {
             ImportedBoard.copySidecarImages(document, sidecarDir, assetStore)
         }
@@ -1304,6 +1311,9 @@ class BoardSession(
 
     fun clearImport() {
         imported.delete()
+        // As iOS clearImportedBoard: the board look goes back to the default profile's.
+        preferences.read().let { preferences.write(it.copy(look = com.davidgeorgehope.hopesvoice.data.BoardLook())) }
+        publishPrefs()
         state = state.copy(usesImportedBoard = false, slots = emptyList(), importError = null)
     }
 

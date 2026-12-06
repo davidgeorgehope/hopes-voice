@@ -1,6 +1,6 @@
 {
  "format": "hopesvoice.cases/v1",
- "about": "Board look settings (#169), as data both apps check. swatches: the board background choices, in order (iOS BoardBackgroundPalette). normalize: what a typed background becomes (6 upper-case hex digits) or null when it is not a color; a null keeps the previous background. bar_styles: the message bar style values saved per profile. Taken from iOS SettingsPersistenceTests (testBackgroundPaletteHexesAreValidAndDistinct, testTypoInBackgroundKeepsThePreviousColor). Android: test/BoardLookTest.",
+ "about": "Board look settings (#169), as data both apps check. swatches: the board background choices, in order (iOS BoardBackgroundPalette). normalize: what a typed background becomes (6 upper-case hex digits) or null when it is not a color; a null keeps the previous background. bar_styles: the message bar style values saved per profile. defaults: a new profile (iOS ProfileSettings.default). import: the look an imported board brings (iOS ProfileSettings.fromImport); removing the import goes back to defaults. Taken from iOS SettingsPersistenceTests (testBackgroundPaletteHexesAreValidAndDistinct, testTypoInBackgroundKeepsThePreviousColor). Android: test/BoardLookTest.",
  "swatches": [
   {"hex": "000000", "name": "Black"},
   {"hex": "2B2B2B", "name": "Charcoal"},
@@ -18,5 +18,12 @@
   {"raw": "F2F2", "expect": null}
  ],
  "bar_styles": ["standard", "compactBlue"],
+ "defaults": {"background": "000000", "bar": "compactBlue"},
+ "import": [
+  {"id": "plain-import", "profile": {}, "expect": {"background": "E8DBC2", "bar": "standard"}},
+  {"id": "import-background", "profile": {"background": "#2b2b2b"}, "expect": {"background": "2B2B2B", "bar": "standard"}},
+  {"id": "import-blue-bar", "profile": {"messageBar": {"background": "#0000cb"}}, "expect": {"background": "E8DBC2", "bar": "compactBlue"}},
+  {"id": "import-style-wins", "profile": {"messageBar": {"style": "standard", "background": "0000CB"}}, "expect": {"background": "E8DBC2", "bar": "standard"}}
+ ],
  "compact_bar_hex": "0000CB"
 }
