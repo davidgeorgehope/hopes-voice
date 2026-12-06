@@ -354,6 +354,9 @@ struct BoardSettingsSheet: View {
                             set: { draft.colorScheme = $0 ? ProfileSettings.fitzgeraldScheme : "custom" }
                         ))
                         .accessibilityIdentifier("settingsWordTypeColors")
+                        if draft.colorScheme == ProfileSettings.fitzgeraldScheme {
+                            WordTypeColorRows(colors: $draft.colors)
+                        }
                     }
                     if !store.hasImportedBoard {
                         Picker("Home screen", selection: Binding(
@@ -932,6 +935,64 @@ enum BoardBackgroundPalette {
     /// The color to save: a typed or picked color, or the previous one when the text is not a color.
     static func resolved(_ raw: String, fallback: String) -> String {
         normalized(raw) ?? fallback
+    }
+}
+
+/// A caregiver's own colors for each word type, kept in `ProfileSettings.colors` under the
+/// word type's name. A word type without an entry uses its standard color.
+enum WordTypeColors {
+    /// The color a word type shows: the caregiver's pick, or the standard one.
+    static func hex(for wordClass: WordClass, in colors: [String: String]) -> String {
+        BoardBackgroundPalette.normalized(colors[wordClass.rawValue] ?? "") ?? wordClass.defaultHex
+    }
+
+    /// Colors with one word type changed. Picking the standard color drops the entry;
+    /// text that is not a color leaves everything as it was.
+    static func setting(_ raw: String, for wordClass: WordClass, in colors: [String: String]) -> [String: String] {
+        guard let hex = BoardBackgroundPalette.normalized(raw) else { return colors }
+        var colors = colors
+        if hex == wordClass.defaultHex {
+            colors.removeValue(forKey: wordClass.rawValue)
+        } else {
+            colors[wordClass.rawValue] = hex
+        }
+        return colors
+    }
+
+    static func hasCustomColors(_ colors: [String: String]) -> Bool {
+        WordClass.allCases.contains { colors[$0.rawValue] != nil }
+    }
+
+    /// Back to the standard word type colors. Other entries are left alone.
+    static func standard(_ colors: [String: String]) -> [String: String] {
+        colors.filter { key, _ in WordClass(rawValue: key) == nil }
+    }
+}
+
+/// Settings › Board: one color well per word type, shown while "Color by word type" is on.
+private struct WordTypeColorRows: View {
+    @Binding var colors: [String: String]
+
+    var body: some View {
+        DisclosureGroup("Word type colors") {
+            ForEach(WordClass.allCases, id: \.self) { wordClass in
+                ColorPicker(
+                    wordClass.title,
+                    selection: Binding(
+                        get: { Color(hex: WordTypeColors.hex(for: wordClass, in: colors)) ?? .white },
+                        set: { colors = WordTypeColors.setting($0.hexString, for: wordClass, in: colors) }
+                    ),
+                    supportsOpacity: false
+                )
+                .accessibilityIdentifier("settingsWordTypeColor-\(wordClass.rawValue)")
+            }
+            if WordTypeColors.hasCustomColors(colors) {
+                Button("Use standard colors") {
+                    colors = WordTypeColors.standard(colors)
+                }
+                .accessibilityIdentifier("settingsWordTypeColorsReset")
+            }
+        }
     }
 }
 
