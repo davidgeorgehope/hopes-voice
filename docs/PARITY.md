@@ -41,7 +41,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Recents row | yes | yes |  |
 | Spoken-message history | yes | yes |  |
 | Keyboard, predictions, speak as you type | yes | yes |  |
-| Quick phrases | yes | no ([#164](https://github.com/davidgeorgehope/hopes-voice/issues/164)) |  |
+| Quick phrases | yes | yes | Android shows Phrases to the child always (the iOS default); iOS also has a setting to hide it. |
 
 ### Speech
 

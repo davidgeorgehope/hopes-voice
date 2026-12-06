@@ -143,6 +143,8 @@ data class BoardUiState(
     val paging: BoardPaging = BoardPaging.DEFAULT,
     val page: Int = 0,
     val voice: VoiceSettings = VoiceSettings.DEFAULT,
+    val quickPhrases: List<String> = com.davidgeorgehope.hopesvoice.data.QuickPhrases.STARTERS.phrases,
+    val showPhrases: Boolean = false,
     val pageCount: Int = 1,
     val pageLabel: String = BoardPaging.label(0, 1),
     val gridColumnsSetting: Int = 0,
@@ -203,6 +205,7 @@ class BoardSession(
     private val clockMs: () -> Long = { System.currentTimeMillis() },
     private val cardApi: CardApi? = null,
     private val syncStore: SyncStore? = null,
+    private val phrases: com.davidgeorgehope.hopesvoice.data.QuickPhrasesStore = com.davidgeorgehope.hopesvoice.data.MemoryQuickPhrasesStore(),
 ) {
     var state: BoardUiState = BoardUiState()
         private set
@@ -544,6 +547,51 @@ class BoardSession(
         publishPrefs()
     }
 
+    // Quick phrases (#164), as on iOS CardStore.
+
+    fun setShowPhrases(show: Boolean) {
+        state = state.copy(showPhrases = show, quickPhrases = phrases.read().phrases)
+    }
+
+    /** Says a phrase as one sentence and keeps it in the spoken-message history. */
+    fun speakPhrase(phrase: String) {
+        speakUtterance(phrase)
+        val prefs = preferences.read()
+        if (prefs.keepMessageHistory) {
+            val part = MessageHistoryItem.Part(slug = com.davidgeorgehope.hopesvoice.data.QuickPhrases.SLUG_PREFIX + phrase.lowercase(), text = phrase)
+            history.write(listOf(MessageHistoryItem(spokenAtMs = clockMs(), parts = listOf(part))) + history.read())
+        }
+        publishPrefs()
+    }
+
+    /** Puts a phrase on the message bar as one chip; it speaks with the words around it as one sentence. */
+    fun addPhraseToMessageBar(phrase: String) {
+        val card = WordCard(word = "", slug = com.davidgeorgehope.hopesvoice.data.QuickPhrases.SLUG_PREFIX + phrase.lowercase(), imageUrl = "", audioUrl = "")
+        state = state.copy(strip = state.strip.append(card, text = phrase, id = nextChipId++), showPhrases = false)
+    }
+
+    fun messageBarText(): String =
+        com.davidgeorgehope.hopesvoice.data.QuickPhrases.clean(state.strip.chips.joinToString(" ") { it.spokenText })
+
+    fun saveQuickPhrase(text: String): Boolean {
+        val (next, added) = phrases.read().add(text)
+        if (!added) return false
+        phrases.write(next)
+        state = state.copy(quickPhrases = next.phrases)
+        return true
+    }
+
+    fun deleteQuickPhrase(phrase: String) {
+        val next = phrases.read().remove(phrase)
+        phrases.write(next)
+        state = state.copy(quickPhrases = next.phrases)
+    }
+
+    /** The board's own buttons that picture a phrase's words. */
+    fun pictureCards(phrase: String): List<WordCard> = com.davidgeorgehope.hopesvoice.data.QuickPhrases.pictureCards(phrase) { word ->
+        findBoardWord(word)
+    }
+
     fun clearHistory() {
         history.write(emptyList())
         publishPrefs()
@@ -697,6 +745,7 @@ class BoardSession(
             comingSoon = syncStore?.comingSoon()?.toSet().orEmpty(),
             syncsMessageHistory = prefs.syncsMessageHistory,
             voice = prefs.voice,
+            quickPhrases = phrases.read().phrases,
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))

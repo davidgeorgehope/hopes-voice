@@ -14,7 +14,7 @@
   {"area": "Sentence strip", "id": "recents", "feature": "Recents row", "status": "both", "ios": ["BestWishesTests/RecentsTests"], "android": ["test/RecentsTest"]},
   {"area": "Sentence strip", "id": "history", "feature": "Spoken-message history", "status": "both", "ios": ["BestWishesTests/MessageHistoryTests"], "android": ["test/MessageHistoryAndroidTest"]},
   {"area": "Sentence strip", "id": "keyboard", "feature": "Keyboard, predictions, speak as you type", "status": "both", "ios": ["BestWishesTests/TypingSpeakTests", "BestWishesTests/WordPredictorTests"], "android": ["test/TypingSpeakTest"]},
-  {"area": "Sentence strip", "id": "quick-phrases", "feature": "Quick phrases", "status": "ios-only", "ios": ["BestWishesTests/QuickPhrasesTests", "BestWishesUITests/PhrasesUITests"], "android": [], "issue": 164},
+  {"area": "Sentence strip", "id": "quick-phrases", "feature": "Quick phrases", "status": "both", "ios": ["BestWishesTests/QuickPhrasesTests", "BestWishesUITests/PhrasesUITests"], "android": ["test/QuickPhrasesTest"], "note": "Android shows Phrases to the child always (the iOS default); iOS also has a setting to hide it."},
   {"area": "Speech", "id": "offline-tts", "feature": "Speak on tap and speak the strip with the on-device voice, offline", "status": "both", "ios": ["BestWishesTests/SpeechPlanTests", "spec:folders"], "android": ["test/BoardSessionTest", "spec:folders"]},
   {"area": "Speech", "id": "recorded-voice", "feature": "Recorded voice on a button", "status": "both", "ios": ["BestWishesTests/RecordedVoiceTests"], "android": ["test/RecordedVoiceTest"]},
   {"area": "Speech", "id": "volume", "feature": "Per-message volume", "status": "both", "ios": ["BestWishesTests/MessageVolumeTests"], "android": ["test/MessageVolumeTest"]},

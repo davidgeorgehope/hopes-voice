@@ -574,6 +574,16 @@ class BoardViewModel(
         loadThenWarm { session.reloadVisibleBoard() }
     }
 
+    // Quick phrases (#164): open to the child as on iOS (its default), editing for caregivers.
+    fun openPhrases() { noteInteraction(); session.setShowPhrases(true); publish() }
+    fun closePhrases() { session.setShowPhrases(false); publish() }
+    fun speakPhrase(phrase: String) { noteInteraction(); session.speakPhrase(phrase); publish() }
+    fun addPhraseToMessageBar(phrase: String) { session.addPhraseToMessageBar(phrase); publish() }
+    fun saveQuickPhrase(text: String): Boolean = session.saveQuickPhrase(text).also { publish() }
+    fun deleteQuickPhrase(phrase: String) { if (!caregiver.isCaregiver) return; session.deleteQuickPhrase(phrase); publish() }
+    fun messageBarText(): String = session.messageBarText()
+    fun phrasePictures(phrase: String): List<com.davidgeorgehope.hopesvoice.data.WordCard> = session.pictureCards(phrase)
+
     /** Settings: device voice, rate and pitch (#165). */
     fun setVoice(voice: com.davidgeorgehope.hopesvoice.data.VoiceSettings) {
         if (!caregiver.isCaregiver) return
@@ -1161,6 +1171,7 @@ class BoardViewModel(
                     recents = FileRecentsStore(File(dir, "recents.json")),
                     cardApi = cards,
                     syncStore = syncStore,
+                    phrases = com.davidgeorgehope.hopesvoice.data.FileQuickPhrasesStore(File(dir, "phrases.json")),
                 )
                 return ProfileRuntime(session = session, images = images, syncStore = syncStore)
             }

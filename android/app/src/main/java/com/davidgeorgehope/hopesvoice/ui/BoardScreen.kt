@@ -118,6 +118,14 @@ fun BoardScreen(
     onGoBack: () -> Unit = {},
     onToggleEditing: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenPhrases: () -> Unit = {},
+    onClosePhrases: () -> Unit = {},
+    onSayPhrase: (String) -> Unit = {},
+    onPhraseToBar: (String) -> Unit = {},
+    onSavePhrase: (String) -> Boolean = { false },
+    onDeletePhrase: (String) -> Unit = {},
+    messageBarText: () -> String = { "" },
+    phrasePictures: (String) -> List<com.davidgeorgehope.hopesvoice.data.WordCard> = { emptyList() },
     onCloseHistory: () -> Unit = {},
     onReplayHistory: (MessageHistoryItem) -> Unit = {},
     onClearHistory: () -> Unit = {},
@@ -256,8 +264,12 @@ fun BoardScreen(
                 modifier = Modifier.padding(bottom = 4.dp).testTag("voiceAddStatus"),
             )
         }
+        if (state.isCaregiver) {
+            TextButton(onClick = onOpenPhrases, modifier = Modifier.testTag("openPhrases")) { Text("Phrases") }
+        }
         if (!state.isCaregiver) {
             Row {
+                TextButton(onClick = onOpenPhrases, modifier = Modifier.testTag("openPhrases")) { Text("Phrases") }
                 if (state.keepMessageHistory) {
                     TextButton(
                         onClick = onOpenHistory,
@@ -426,6 +438,17 @@ fun BoardScreen(
             confirmTwice = true,
             onSubmit = onSetPIN,
             onCancel = onCancelSetPIN,
+        )
+    } else if (state.showPhrases) {
+        PhrasesSheet(
+            state = state,
+            barText = remember(state.strip) { messageBarText() },
+            pictures = phrasePictures,
+            onSay = onSayPhrase,
+            onToBar = onPhraseToBar,
+            onSave = onSavePhrase,
+            onDelete = onDeletePhrase,
+            onClose = onClosePhrases,
         )
     } else if (state.showHistory) {
         HistorySheet(
