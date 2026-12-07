@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
 import com.davidgeorgehope.hopesvoice.board.CoreWords
+import com.davidgeorgehope.hopesvoice.data.TileLayout
 import com.davidgeorgehope.hopesvoice.data.AfterWord
 import com.davidgeorgehope.hopesvoice.data.KioskGuidance
 import com.davidgeorgehope.hopesvoice.data.SwitchScanSettings
@@ -244,7 +246,7 @@ fun BoardScreen(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < TileLayout.COMPACT_BELOW) TileLayout.GRID_PADDING.dp else 12.dp, vertical = 8.dp)
             .testTag("boardScreen"),
     ) {
         Text(
@@ -820,9 +822,17 @@ private fun BoardGrid(
         val fitCore = if (state.isHome && state.slots.isEmpty() && !state.paging.showButtons && fitHeight < cellWidth) {
             maxOf(fitHeight, 88.dp)
         } else null
+        // Phone: the cell is as wide as its column and as tall as iOS's compact rules make it (#181).
+        val phoneCell = if (!wide) TileLayout.cellWidth(maxWidth.value + TileLayout.GRID_PADDING * 2, columns) else null
+        val phoneHeight = phoneCell?.let { cw ->
+            val occupied = slots.filter { it.item != null }.map { it.row }.distinct().size
+            val rowsForSize = if (state.isEditing) maxOf(rowsPerPage, occupied) else maxOf(occupied, 1)
+            TileLayout.cellHeight(maxHeight.value.toDouble(), rowsForSize, cw).dp
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize().testTag("boardGrid"),
+            contentPadding = if (phoneCell != null) PaddingValues(vertical = (TileLayout.GRID_PADDING + TileLayout.HIGHLIGHT_STROKE).dp) else PaddingValues(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -832,10 +842,11 @@ private fun BoardGrid(
             ) { _, slot ->
                 val item = slot.item
                 if (item == null) {
-                    Spacer(fitCore?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier.aspectRatio(1f))
+                    Spacer(fitCore?.let { Modifier.fillMaxWidth().height(it) } ?: phoneHeight?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier.aspectRatio(1f))
                 } else {
                     key(item.slug) {
-                        val sized = fitCore?.let { Modifier.fillMaxWidth().height(it).wrapContentWidth().width(it) } ?: Modifier
+                        val sized = fitCore?.let { Modifier.fillMaxWidth().height(it).wrapContentWidth().width(it) }
+                            ?: phoneHeight?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier
                         PecsBoardTile(
                             modifier = if (state.isEditing) sized.multiEditMarks(item.slug in state.selected, item.slug in state.hiddenIds) else sized,
                             item = item,
@@ -855,6 +866,7 @@ private fun BoardGrid(
                                 state.scanHighlightId == "folder-${item.slug}" ||
                                 state.scanHighlightId == "coreWord-${item.slug}",
                             comingSoon = item.slug in state.comingSoon || "folder:${item.slug}" in state.comingSoon,
+                            phoneCellWidth = phoneCell,
                         )
                     }
                 }

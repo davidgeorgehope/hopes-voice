@@ -43,6 +43,7 @@ import com.davidgeorgehope.hopesvoice.data.BoardItem
 import com.davidgeorgehope.hopesvoice.data.BoundedCache
 import com.davidgeorgehope.hopesvoice.data.ButtonDisplay
 import com.davidgeorgehope.hopesvoice.data.CellStyle
+import com.davidgeorgehope.hopesvoice.data.TileLayout
 import com.davidgeorgehope.hopesvoice.ui.theme.FolderFill
 import com.davidgeorgehope.hopesvoice.ui.theme.Ink
 import com.davidgeorgehope.hopesvoice.ui.theme.Outline
@@ -113,6 +114,7 @@ fun PecsBoardTile(
     scanHighlighted: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     comingSoon: Boolean = false,
+    phoneCellWidth: Double? = null,
 ) {
     val isFolder = item is BoardItem.Folder
     val shape = RoundedCornerShape(if (isFolder) 10.dp else 12.dp)
@@ -142,8 +144,10 @@ fun PecsBoardTile(
     }
     Column(
         modifier = modifier
-            .aspectRatio(1f, matchHeightConstraintsFirst = false)
-            .heightIn(min = 88.dp)
+            .then(
+                // On a phone the grid gives the cell its height (iOS compact rules, #181); elsewhere it stays square.
+                if (phoneCellWidth != null) Modifier else Modifier.aspectRatio(1f, matchHeightConstraintsFirst = false).heightIn(min = 88.dp),
+            )
             .then(if (comingSoon) Modifier.alpha(0.45f) else Modifier)
             .clip(shape)
             .background(fill)
@@ -163,18 +167,21 @@ fun PecsBoardTile(
                     .background(FolderFill)
                     .border(1.dp, rim, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
             )
-        } else {
+        } else if (phoneCellWidth == null) {
             Spacer(Modifier.height(6.dp))
         }
         if (display.wordAbovePicture && display.content.showsWord) {
-            TileLabel(item = item, display = display)
+            TileLabel(item = item, display = display, phoneCellWidth = phoneCellWidth)
         }
         if (display.content.showsPicture) {
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(
+                        horizontal = if (phoneCellWidth != null) 5.dp else 6.dp,
+                        vertical = if (phoneCellWidth != null) 5.dp else 2.dp,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 CachedPecsImage(path = imagePath, label = item.displayName)
@@ -183,24 +190,28 @@ fun PecsBoardTile(
             Spacer(Modifier.weight(1f))
         }
         if (!display.wordAbovePicture && display.content.showsWord) {
-            TileLabel(item = item, display = display)
+            TileLabel(item = item, display = display, phoneCellWidth = phoneCellWidth)
         }
     }
 }
 
 @Composable
-private fun TileLabel(item: BoardItem, display: ButtonDisplay) {
+private fun TileLabel(item: BoardItem, display: ButtonDisplay, phoneCellWidth: Double? = null) {
+    val name = item.displayName
+    // Phone: 15 sp, shrunk so the longest piece of the word fits before it is cut, two lines, slim padding (iOS compact, #181).
+    val base = if (phoneCellWidth != null) TileLayout.TITLE_SIZE else 16.0
+    val size = base * display.textSize.scale * (phoneCellWidth?.let { TileLayout.labelScale(name, it, base * display.textSize.scale) } ?: 1.0)
     Text(
-        text = item.displayName,
+        text = name,
         color = Ink,
         fontWeight = FontWeight.Black,
-        fontSize = (16 * display.textSize.scale).sp,
+        fontSize = size.sp,
         textAlign = TextAlign.Center,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 5.dp, vertical = 6.dp),
+            .padding(horizontal = 5.dp, vertical = if (phoneCellWidth != null) TileLayout.LABEL_VERTICAL_PADDING.dp else 6.dp),
     )
 }
 

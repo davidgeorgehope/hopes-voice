@@ -1,0 +1,202 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Phone (compact) board tile layout, as data both apps check (#181). The numbers are iOS BoardChrome's compact rules: the grid has 10 pt margins and 8 pt gaps; a cell is as wide as its column (floored, at most 200) and at least 64 tall and square; rows are stretched so whole rows fill the screen, never taller than 1.6 times the width; the word is 15 pt, at most two lines, and shrinks to 0.45 of its size before it is cut. 'width' is the full screen width. 'available' is the board's height. iOS: BestWishesTests/BoardChromeSharedCasesTests. Android: test/TileLayoutTest.",
+ "compact": {
+  "gridPadding": 10,
+  "gridSpacing": 8,
+  "highlightStroke": 5,
+  "minimumCellHeight": 64,
+  "maxCellSide": 200,
+  "cellTitleSize": 15,
+  "cellLabelMinHeight": 18
+ },
+ "aspect": {
+  "min": 1.0,
+  "max": 1.6
+ },
+ "label": {
+  "lineLimit": 2,
+  "minimumScale": 0.45,
+  "verticalPadding": 3
+ },
+ "cellWidth": [
+  {
+   "id": "w320-c2",
+   "width": 320,
+   "columns": 2,
+   "expect": 146
+  },
+  {
+   "id": "w320-c3",
+   "width": 320,
+   "columns": 3,
+   "expect": 94
+  },
+  {
+   "id": "w320-c4",
+   "width": 320,
+   "columns": 4,
+   "expect": 69
+  },
+  {
+   "id": "w320-c6",
+   "width": 320,
+   "columns": 6,
+   "expect": 43
+  },
+  {
+   "id": "w375-c2",
+   "width": 375,
+   "columns": 2,
+   "expect": 173
+  },
+  {
+   "id": "w375-c3",
+   "width": 375,
+   "columns": 3,
+   "expect": 113
+  },
+  {
+   "id": "w375-c4",
+   "width": 375,
+   "columns": 4,
+   "expect": 82
+  },
+  {
+   "id": "w375-c6",
+   "width": 375,
+   "columns": 6,
+   "expect": 52
+  },
+  {
+   "id": "w393-c2",
+   "width": 393,
+   "columns": 2,
+   "expect": 182
+  },
+  {
+   "id": "w393-c3",
+   "width": 393,
+   "columns": 3,
+   "expect": 119
+  },
+  {
+   "id": "w393-c4",
+   "width": 393,
+   "columns": 4,
+   "expect": 87
+  },
+  {
+   "id": "w393-c6",
+   "width": 393,
+   "columns": 6,
+   "expect": 55
+  },
+  {
+   "id": "w402-c2",
+   "width": 402,
+   "columns": 2,
+   "expect": 187
+  },
+  {
+   "id": "w402-c3",
+   "width": 402,
+   "columns": 3,
+   "expect": 122
+  },
+  {
+   "id": "w402-c4",
+   "width": 402,
+   "columns": 4,
+   "expect": 89
+  },
+  {
+   "id": "w402-c6",
+   "width": 402,
+   "columns": 6,
+   "expect": 57
+  },
+  {
+   "id": "w430-c2",
+   "width": 430,
+   "columns": 2,
+   "expect": 200
+  },
+  {
+   "id": "w430-c3",
+   "width": 430,
+   "columns": 3,
+   "expect": 131
+  },
+  {
+   "id": "w430-c4",
+   "width": 430,
+   "columns": 4,
+   "expect": 96
+  },
+  {
+   "id": "w430-c6",
+   "width": 430,
+   "columns": 6,
+   "expect": 61
+  }
+ ],
+ "cellHeight": [
+  {
+   "id": "six-cols-her-board-like",
+   "available": 560,
+   "rows": 8,
+   "cellWidth": 57,
+   "expect": 68.85714285714286,
+   "rowsThatFit": 7
+  },
+  {
+   "id": "six-cols-few-rows",
+   "available": 560,
+   "rows": 3,
+   "cellWidth": 57,
+   "expect": 91.2,
+   "rowsThatFit": 5
+  },
+  {
+   "id": "three-cols-four-rows",
+   "available": 640,
+   "rows": 4,
+   "cellWidth": 119,
+   "expect": 146.5,
+   "rowsThatFit": 4
+  },
+  {
+   "id": "three-cols-one-row",
+   "available": 640,
+   "rows": 1,
+   "cellWidth": 119,
+   "expect": 190.4,
+   "rowsThatFit": 3
+  },
+  {
+   "id": "four-cols-many-rows",
+   "available": 520,
+   "rows": 12,
+   "cellWidth": 82,
+   "expect": 91.6,
+   "rowsThatFit": 5
+  },
+  {
+   "id": "short-screen-six-cols",
+   "available": 300,
+   "rows": 6,
+   "cellWidth": 52,
+   "expect": 83.2,
+   "rowsThatFit": 3
+  },
+  {
+   "id": "tiny-viewport",
+   "available": 100,
+   "rows": 4,
+   "cellWidth": 52,
+   "expect": 70.0,
+   "rowsThatFit": 1
+  }
+ ]
+}

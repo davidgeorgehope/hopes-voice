@@ -134,4 +134,51 @@ final class BoardChromeTests: XCTestCase {
         XCTAssertGreaterThan(chrome.coreCellWidth, 30)
         XCTAssertGreaterThanOrEqual(chrome.coreRowHeight, 72)
     }
+    /// tests/shared/cases/phone-tiles.json: the phone tile rules Android matches (#181).
+    func testSharedPhoneTileCases() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/phone-tiles.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let compact = shared["compact"] as! [String: Double]
+        let phone = BoardChrome.make(horizontalSizeClass: .compact, availableWidth: 393, columnCount: 3)
+        XCTAssertEqual(phone.gridPadding, compact["gridPadding"])
+        XCTAssertEqual(phone.gridSpacing, compact["gridSpacing"])
+        XCTAssertEqual(phone.highlightStroke, compact["highlightStroke"])
+        XCTAssertEqual(phone.minimumCellHeight, compact["minimumCellHeight"])
+        XCTAssertEqual(phone.maxCellSide, compact["maxCellSide"])
+        XCTAssertEqual(phone.cellTitleSize, compact["cellTitleSize"])
+        XCTAssertEqual(phone.cellLabelMinHeight, compact["cellLabelMinHeight"])
+        let aspect = shared["aspect"] as! [String: Double]
+        XCTAssertEqual(BoardChrome.minimumCellAspect, aspect["min"])
+        XCTAssertEqual(BoardChrome.maximumCellAspect, aspect["max"])
+        let label = shared["label"] as! [String: Any]
+        XCTAssertEqual(PecsCardLabelLayout.lineLimit, label["lineLimit"] as? Int)
+        XCTAssertEqual(PecsCardLabelLayout.minimumScale, label["minimumScale"] as? CGFloat)
+
+        let widths = shared["cellWidth"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(widths.count, 10)
+        for c in widths {
+            let id = c["id"] as! String
+            let chrome = BoardChrome.make(horizontalSizeClass: .compact, availableWidth: c["width"] as! CGFloat, columnCount: c["columns"] as! Int)
+            XCTAssertEqual(chrome.cellWidth, c["expect"] as! CGFloat, accuracy: 1e-9, id)
+        }
+        let heights = shared["cellHeight"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(heights.count, 6)
+        let chrome = BoardChrome.make(horizontalSizeClass: .compact, availableWidth: 393, columnCount: 3)
+        let verticalPadding = chrome.gridPadding + chrome.highlightStroke
+        for c in heights {
+            let id = c["id"] as! String
+            let available = c["available"] as! CGFloat
+            let h = chrome.boardCellHeight(
+                available: available,
+                rows: c["rows"] as! Int,
+                cellWidth: c["cellWidth"] as! CGFloat,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing
+            )
+            XCTAssertEqual(h, c["expect"] as! CGFloat, accuracy: 1e-9, id)
+            XCTAssertEqual(chrome.rowsThatFit(available: available, cellHeight: h, verticalPadding: verticalPadding, spacing: chrome.gridSpacing), c["rowsThatFit"] as! Int, id)
+        }
+    }
 }
