@@ -415,8 +415,9 @@ object BoardImport {
         return JsonObject(contents)
     }
 
+    /** Unknown keys plus an explicit "extra" object (which wins), as iOS folds them at each level. */
     private fun extras(obj: JsonObject, known: Set<String>): Map<String, JsonElement> =
-        obj.filterKeys { it !in known }
+        obj.filterKeys { it !in known } + ((obj["extra"] as? JsonObject) ?: emptyMap())
 
     private fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
     private fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrNull

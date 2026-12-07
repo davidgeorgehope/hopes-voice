@@ -2,6 +2,7 @@ package com.davidgeorgehope.hopesvoice
 
 import com.davidgeorgehope.hopesvoice.board.BoardSession
 import com.davidgeorgehope.hopesvoice.data.BoardLook
+import com.davidgeorgehope.hopesvoice.data.BOARD_IMPORT_FORMAT
 import com.davidgeorgehope.hopesvoice.data.BundledFixtures
 import com.davidgeorgehope.hopesvoice.data.FileProfilePreferencesStore
 import com.davidgeorgehope.hopesvoice.data.MessageBarStyle
@@ -70,7 +71,7 @@ class BoardLookTest {
                 background = profile["background"]?.jsonPrimitive?.content,
                 barStyle = bar?.get("style")?.jsonPrimitive?.content,
                 barBackground = bar?.get("background")?.jsonPrimitive?.content,
-                extra = emptyMap(),
+                extra = profile["extra"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
             )
             val expect = c["expect"]!!.jsonObject
             val id = c["id"]!!.jsonPrimitive.content
@@ -90,5 +91,23 @@ class BoardLookTest {
         s.clearImport()
         assertEquals(BoardLook.DEFAULT_BACKGROUND, s.state.boardBackgroundHex)
         assertEquals(MessageBarStyle.COMPACT_BLUE, s.state.messageBarStyle)
+    }
+
+    @Test
+    fun anImportedProfileDescribingTheBlueBarAndABlackCanvasGetsThem() = runTest {
+        // As iOS ProfileSettings.fromImport: extra.messageBarLook / textBelowImages=false mean the solid blue bar,
+        // extra.backgroundColor is a color name or hex.
+        val json = """
+            {"format":"$BOARD_IMPORT_FORMAT","profile":{"homeBoard":"home","grid":{"rows":1,"cols":1},
+              "messageBar":{"enabled":true,"clearAfterSpeak":true},
+              "extra":{"messageBarLook":"Solid blue #0000CB strip; an X button deletes the last word.","textBelowImages":false,"backgroundColor":"black"}},
+             "boards":[{"id":"home","title":"Home","cells":[{"id":"go","row":0,"col":0,"type":"word","label":"go"}]}]}
+        """.trimIndent()
+        val s = BoardSession(repository = BundledFixtures.repository(), speaker = RecordingSpeaker())
+        s.restoreLastBoard()
+        s.importBoard(com.davidgeorgehope.hopesvoice.data.BoardImport.decodeAndValidate(json))
+        s.loadHome()
+        assertEquals(MessageBarStyle.COMPACT_BLUE, s.state.messageBarStyle)
+        assertEquals("000000", s.state.boardBackgroundHex)
     }
 }

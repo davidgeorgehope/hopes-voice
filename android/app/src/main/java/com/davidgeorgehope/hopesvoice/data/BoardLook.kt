@@ -28,6 +28,14 @@ data class BoardLook(
         /** iOS ProfileSettings.fromImport: an imported board with no background gets the cream canvas. */
         const val IMPORT_FALLBACK_BACKGROUND = "E8DBC2"
 
+        /** iOS ProfileSettings.colorNameToHex: black, white, or a hex. */
+        fun colorName(name: String?): String? = when (name?.trim()?.lowercase()) {
+            null, "" -> null
+            "black" -> "000000"
+            "white" -> "FFFFFF"
+            else -> normalized(name)
+        }
+
         /**
          * The look an imported board brings, as iOS ProfileSettings.fromImport: its background (cream when absent), and
          * its bar style (standard when absent, unless the bar looks like the solid blue one).
@@ -39,7 +47,7 @@ data class BoardLook(
                     extra["textBelowImages"]?.lowercase() == "false"
                 )
             return BoardLook(
-                backgroundHex = normalized(background ?: "") ?: IMPORT_FALLBACK_BACKGROUND,
+                backgroundHex = normalized(background ?: "") ?: colorName(extra["backgroundColor"]) ?: IMPORT_FALLBACK_BACKGROUND,
                 barStyle = if (compact) MessageBarStyle.COMPACT_BLUE else MessageBarStyle.decode(barStyle, MessageBarStyle.STANDARD),
             )
         }

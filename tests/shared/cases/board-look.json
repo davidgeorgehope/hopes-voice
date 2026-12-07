@@ -23,7 +23,11 @@
   {"id": "plain-import", "profile": {}, "expect": {"background": "E8DBC2", "bar": "standard"}},
   {"id": "import-background", "profile": {"background": "#2b2b2b"}, "expect": {"background": "2B2B2B", "bar": "standard"}},
   {"id": "import-blue-bar", "profile": {"messageBar": {"background": "#0000cb"}}, "expect": {"background": "E8DBC2", "bar": "compactBlue"}},
-  {"id": "import-style-wins", "profile": {"messageBar": {"style": "standard", "background": "0000CB"}}, "expect": {"background": "E8DBC2", "bar": "standard"}}
+  {"id": "import-style-wins", "profile": {"messageBar": {"style": "standard", "background": "0000CB"}}, "expect": {"background": "E8DBC2", "bar": "standard"}},
+  {"id": "import-extra-bar-look", "profile": {"extra": {"messageBarLook": "solid blue strip, X deletes the last word"}}, "expect": {"background": "E8DBC2", "bar": "compactBlue"}},
+  {"id": "import-extra-text-below-false", "profile": {"extra": {"textBelowImages": false}}, "expect": {"background": "E8DBC2", "bar": "compactBlue"}},
+  {"id": "import-extra-background-name", "profile": {"extra": {"backgroundColor": "black"}}, "expect": {"background": "000000", "bar": "standard"}},
+  {"id": "import-background-beats-extra", "profile": {"background": "FFFFFF", "extra": {"backgroundColor": "black"}}, "expect": {"background": "FFFFFF", "bar": "standard"}}
  ],
  "compact_bar_hex": "0000CB"
 }
