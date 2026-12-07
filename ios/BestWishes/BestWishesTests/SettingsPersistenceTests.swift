@@ -432,4 +432,70 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertFalse(WordTypeColors.hasCustomColors(colors))
         XCTAssertEqual(WordTypeColors.hex(for: .verb, in: colors), WordClass.verb.defaultHex)
     }
+
+    private func sharedCases(_ name: String) throws -> [String: Any] {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/\(name).json")
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    }
+
+    /// tests/shared/cases/word-type-colors.json (#1), the same data Android WordTypeColorsTest checks.
+    func testSharedWordTypeColorCases() throws {
+        let shared = try sharedCases("word-type-colors")
+        let standard = shared["standard"] as! [String: String]
+        XCTAssertEqual(standard, Dictionary(uniqueKeysWithValues: WordClass.allCases.map { ($0.rawValue, $0.defaultHex) }))
+        let cases = shared["cases"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(cases.count, 8)
+        for c in cases {
+            let id = c["id"] as! String
+            let colors = c["colors"] as! [String: String]
+            let type = (c["type"] as? String).flatMap { WordClass(rawValue: $0) }
+            switch c["op"] as! String {
+            case "set": XCTAssertEqual(WordTypeColors.setting(c["value"] as! String, for: type!, in: colors), c["expect"] as! [String: String], id)
+            case "standard": XCTAssertEqual(WordTypeColors.standard(colors), c["expect"] as! [String: String], id)
+            case "has_custom": XCTAssertEqual(WordTypeColors.hasCustomColors(colors), c["expect_bool"] as! Bool, id)
+            case "hex": XCTAssertEqual(WordTypeColors.hex(for: type!, in: colors), c["expect_hex"] as! String, id)
+            default: XCTFail("unknown op in \(id)")
+            }
+        }
+    }
+
+    /// tests/shared/cases/board-look.json (#169), the same data Android BoardLookTest checks.
+    func testSharedBoardLookCases() throws {
+        let shared = try sharedCases("board-look")
+        let swatches = (shared["swatches"] as! [[String: String]]).map { BoardBackgroundPalette.Swatch(hex: $0["hex"]!, name: $0["name"]!) }
+        XCTAssertEqual(BoardBackgroundPalette.swatches, swatches)
+        for c in shared["normalize"] as! [[String: Any]] {
+            let raw = c["raw"] as! String
+            XCTAssertEqual(BoardBackgroundPalette.normalized(raw), c["expect"] as? String, raw)
+        }
+        let defaults = shared["defaults"] as! [String: String]
+        XCTAssertEqual(ProfileSettings.default.backgroundHex, defaults["background"])
+        XCTAssertEqual(ProfileSettings.default.messageBar.style, defaults["bar"])
+        XCTAssertEqual(shared["bar_styles"] as! [String], ["standard", ProfileSettings.default.messageBar.style])
+        XCTAssertEqual(ProfileSettings.default.messageBar.backgroundHex?.uppercased(), shared["compact_bar_hex"] as? String)
+
+        let base = try Data(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/fixtures/folders.bestwishes.json"))
+        for c in shared["import"] as! [[String: Any]] {
+            let id = c["id"] as! String
+            var doc = try JSONSerialization.jsonObject(with: base) as! [String: Any]
+            var profile = doc["profile"] as! [String: Any]
+            let look = c["profile"] as! [String: Any]
+            if let background = look["background"] { profile["background"] = background }
+            if let bar = look["messageBar"] as? [String: Any] {
+                var merged = profile["messageBar"] as! [String: Any]
+                for (key, value) in bar { merged[key] = value }
+                profile["messageBar"] = merged
+            }
+            if let extra = look["extra"] { profile["extra"] = extra }
+            doc["profile"] = profile
+            let imported = ProfileSettings.fromImport(try BoardImport.decode(JSONSerialization.data(withJSONObject: doc)).profile)
+            let expect = c["expect"] as! [String: String]
+            XCTAssertEqual(imported.backgroundHex.uppercased(), expect["background"], id)
+            XCTAssertEqual(imported.messageBar.style, expect["bar"], id)
+        }
+    }
 }
