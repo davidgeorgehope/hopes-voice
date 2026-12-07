@@ -252,6 +252,34 @@ final class BoardImportTests: XCTestCase {
         }
     }
 
+    /// tests/shared/cases/file-safe-names.json: picture names for cell ids with ':' (#178), the same data Android checks.
+    func testSharedFileSafeNameCases() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/file-safe-names.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let names = shared["names"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(names.count, 5)
+        for c in names {
+            let id = c["id"] as! String
+            XCTAssertEqual(BoardImportFiles.fileSafeName(id), c["expect"] as? String, id)
+        }
+        let cases = shared["resolve"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(cases.count, 7)
+        for c in cases {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            for f in c["files"] as! [String] {
+                let file = dir.appendingPathComponent(f)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data([1]).write(to: file)
+            }
+            let found = BoardImportFiles.resolveGeneratedImage(cellID: c["cell"] as! String, bundle: dir, subdirectories: [])
+            let relative = found.map { String($0.path.dropFirst(dir.path.count + 1)) }
+            XCTAssertEqual(relative, c["expect"] as? String, c["id"] as? String ?? "")
+        }
+    }
+
     func testOmittedBarStyleIsInferredFromMessageBarLook() throws {
         var object = try JSONSerialization.jsonObject(with: sampleData()) as! [String: Any]
         var profile = object["profile"] as! [String: Any]

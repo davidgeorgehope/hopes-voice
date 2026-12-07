@@ -74,7 +74,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 
 | Feature | iOS | Android | Note |
 | --- | --- | --- | --- |
-| Import a full bestwishes.board/v1 setup with sidecar pictures | yes | yes | Pictures resolve as iOS BoardImportFiles: file paths, images/, generated/<cell id>. Both import a whole board folder (#176). |
+| Import a full bestwishes.board/v1 setup with sidecar pictures | yes | yes | Pictures resolve as iOS BoardImportFiles: file paths, images/, generated/<cell id> or its file-safe name (: becomes _, #178; shared cases: tests/shared/cases/file-safe-names.json). Both import a whole board folder (#176). |
 | Vocabulary backup and restore | yes | yes |  |
 | Share and import one folder | yes | yes |  |
 | Family board sync | yes | yes |  |

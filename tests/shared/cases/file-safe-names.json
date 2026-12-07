@@ -1,0 +1,20 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Picture file names for cells whose ids hold ':' (#178). Android shared storage and Windows refuse \\ / : * ? \" < > | in file names, so a board folder copied to a device holds the file-safe name (each of those characters becomes '_'). Both importers look for the cell id as written first, then the file-safe name, in generated/, then images/, then the folder itself, trying png, jpg, jpeg, webp. iOS: BestWishesTests/BoardImportTests (testSharedFileSafeNameCases). Android: test/FileSafeNamesTest.",
+ "names": [
+  {"id": "home:0:1", "expect": "home_0_1"},
+  {"id": "plain", "expect": "plain"},
+  {"id": "a/b\\c", "expect": "a_b_c"},
+  {"id": "what?*\"<>|", "expect": "what______"},
+  {"id": "x:y:z", "expect": "x_y_z"}
+ ],
+ "resolve": [
+  {"id": "file-safe-name-found", "cell": "home:0:1", "files": ["generated/home_0_1.png"], "expect": "generated/home_0_1.png"},
+  {"id": "written-name-wins", "cell": "home:0:1", "files": ["generated/home_0_1.png", "generated/home:0:1.png"], "expect": "generated/home:0:1.png"},
+  {"id": "plain-id-unchanged", "cell": "go", "files": ["generated/go.png"], "expect": "generated/go.png"},
+  {"id": "images-folder-and-jpg", "cell": "a:b", "files": ["images/a_b.jpg"], "expect": "images/a_b.jpg"},
+  {"id": "next-to-the-board-file", "cell": "a:b", "files": ["a_b.webp"], "expect": "a_b.webp"},
+  {"id": "generated-before-images", "cell": "a:b", "files": ["images/a_b.png", "generated/a_b.png"], "expect": "generated/a_b.png"},
+  {"id": "no-picture", "cell": "home:0:1", "files": ["generated/other.png"], "expect": null}
+ ]
+}

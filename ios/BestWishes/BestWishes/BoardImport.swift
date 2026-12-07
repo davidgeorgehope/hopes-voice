@@ -917,9 +917,17 @@ enum BoardImportFiles {
         return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    /// A cell id as a file name Android shared storage and Windows accept: \ / : * ? " < > | become _.
+    nonisolated static func fileSafeName(_ cellID: String) -> String {
+        String(cellID.map { "\\/:*?\"<>|".contains($0) ? "_" : $0 })
+    }
+
     /// Private originals for `generate` cells, held next to the import file (never in git).
     nonisolated static func resolveGeneratedImage(cellID: String, bundle: URL, subdirectories: [URL]) -> URL? {
-        let names = ["\(cellID).png", "\(cellID).jpg", "\(cellID).jpeg", "\(cellID).webp"]
+        // The id as written first, then its file-safe name (a folder copied to Android or Windows cannot hold ':', #178).
+        var stems = [cellID]
+        if fileSafeName(cellID) != cellID { stems.append(fileSafeName(cellID)) }
+        let names = stems.flatMap { stem in ["png", "jpg", "jpeg", "webp"].map { "\(stem).\($0)" } }
         let dirs = [
             bundle.appendingPathComponent("generated"),
             bundle.appendingPathComponent("images"),
