@@ -74,7 +74,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 
 | Feature | iOS | Android | Note |
 | --- | --- | --- | --- |
-| Import a full bestwishes.board/v1 setup with sidecar pictures | yes | yes |  |
+| Import a full bestwishes.board/v1 setup with sidecar pictures | yes | yes | Pictures resolve as iOS BoardImportFiles: file paths, images/, generated/<cell id>. Both import a whole board folder (#176). |
 | Vocabulary backup and restore | yes | yes |  |
 | Share and import one folder | yes | yes |  |
 | Family board sync | yes | yes |  |
@@ -87,7 +87,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Word-type (Fitzgerald) colors | yes | yes |  |
 | Caregiver picks each word type's color; Use standard colors | yes | yes | Shared cases: tests/shared/cases/word-type-colors.json. iOS uses the system color picker; Android offers the standard key plus six extra colors per word type. |
 | Picture/word display modes, label position and size | yes | yes |  |
-| Board background color and the compact message bar style | yes | yes | Swatches, typed colors and bar styles are shared data in tests/shared/cases/board-look.json. Android keeps its cream canvas and standard bar as the default; iOS defaults to black and the solid blue bar. |
+| Board background color and the compact message bar style | yes | yes | Swatches, typed colors and bar styles are shared data in tests/shared/cases/board-look.json. Both default to a black canvas and the solid blue bar; an imported board brings its own look (cream and standard when it has none), and removing it goes back to the default. Cases: defaults, import. |
 | Keep the child in the app: guidance and a start control (Android Screen pinning) | no ([#170](https://github.com/davidgeorgehope/hopes-voice/issues/170)) | yes | iOS has no Guided Access guidance in Settings. |
 
 ### Offline
