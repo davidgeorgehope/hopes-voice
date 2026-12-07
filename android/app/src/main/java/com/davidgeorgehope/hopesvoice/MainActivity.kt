@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(this@MainActivity, "No board file (.json) in that folder", android.widget.Toast.LENGTH_LONG).show()
                 return@launch
             }
-            viewModel.importBoardJson(board.readText(Charsets.UTF_8), dir)
+            viewModel.importBoardJson(board.readText(Charsets.UTF_8), dir, deleteSidecarAfter = true)
         }
     }
 

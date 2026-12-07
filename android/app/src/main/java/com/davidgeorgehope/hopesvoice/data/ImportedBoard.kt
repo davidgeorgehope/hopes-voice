@@ -230,8 +230,12 @@ object ImportedBoard {
         return candidates.firstOrNull { it.isFile }
     }
 
+    /** A cell id as a file name Android shared storage (and Windows) accepts: backslash, slash, colon, * ? " < > and | become _. */
+    fun fileSafeName(cellId: String): String = cellId.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+
     internal fun resolveGeneratedImage(cellId: String, baseDir: File, subdirectories: List<File>): File? {
-        val names = listOf("png", "jpg", "jpeg", "webp").map { "$cellId.$it" }
+        val stems = listOf(cellId, fileSafeName(cellId)).distinct()
+        val names = stems.flatMap { stem -> listOf("png", "jpg", "jpeg", "webp").map { "$stem.$it" } }
         val dirs = listOf(File(baseDir, "generated"), File(baseDir, "images"), baseDir) + subdirectories
         for (dir in dirs) for (name in names) File(dir, name).takeIf { it.isFile }?.let { return it }
         return null

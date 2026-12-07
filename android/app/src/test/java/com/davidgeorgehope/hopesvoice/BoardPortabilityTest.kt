@@ -209,6 +209,24 @@ class BoardPortabilityTest {
     }
 
     @Test
+    fun generatedPicturesMayUseAFileSafeNameForCellIdsWithColons() {
+        // Android shared storage refuses ':' in file names, so a board folder copied to a device has home_0_1.png.
+        val dir = Files.createTempDirectory("hv-safe-").toFile()
+        dir.resolve("generated").mkdirs()
+        dir.resolve("generated/home_0_1.png").writeBytes(byteArrayOf(1, 2))
+        val json = """
+            {"format":"$BOARD_IMPORT_FORMAT","profile":{"homeBoard":"home","grid":{"rows":1,"cols":1}},
+             "boards":[{"id":"home","title":"Home","cells":[
+                {"id":"home:0:1","row":0,"col":0,"type":"word","label":"go","image":{"source":"generate","prompt":"go"}}
+             ]}]}
+        """.trimIndent()
+        val store = AssetStore(dir.resolve("cache"))
+        assertEquals(1, ImportedBoard.copySidecarImages(BoardImport.decodeAndValidate(json), dir, store))
+        assertTrue(store.hasImage("home:0:1"))
+        assertEquals("home_0_1", ImportedBoard.fileSafeName("home:0:1"))
+    }
+
+    @Test
     fun aBoardFolderPicksItsBoardFile() {
         assertEquals("b.bestwishes.json", com.davidgeorgehope.hopesvoice.data.BoardFolderImport.pickBoardFile(listOf("a.json", "b.bestwishes.json", "x.png")))
         assertEquals("a.json", com.davidgeorgehope.hopesvoice.data.BoardFolderImport.pickBoardFile(listOf("a.json", "x.png")))

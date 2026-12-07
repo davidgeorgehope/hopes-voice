@@ -961,9 +961,10 @@ class BoardViewModel(
         publish()
     }
 
-    fun importBoardJson(text: String, sidecarDir: File? = null) {
+    /** [deleteSidecarAfter]: the folder is a temporary copy (Import board folder); remove it once its pictures are in. */
+    fun importBoardJson(text: String, sidecarDir: File? = null, deleteSidecarAfter: Boolean = false) {
         if (!caregiver.isCaregiver) return
-        importBoard(text, sidecarDir)
+        importBoard(text, sidecarDir, deleteSidecarAfter)
     }
 
     /** Launch-time import for UI tests and the speed gate (debug and perf builds only; see diag/LaunchHooks). */
@@ -975,7 +976,7 @@ class BoardViewModel(
         loadThenWarm { session.loadHome() }
     }
 
-    private fun importBoard(text: String, sidecarDir: File?) {
+    private fun importBoard(text: String, sidecarDir: File?, deleteSidecarAfter: Boolean = false) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 try {
@@ -983,6 +984,8 @@ class BoardViewModel(
                     session.loadHome()
                 } catch (_: Exception) {
                     // session.importError already holds the reason
+                } finally {
+                    if (deleteSidecarAfter) sidecarDir?.deleteRecursively()
                 }
             }
             showSettings = false
