@@ -317,6 +317,22 @@ struct BoardSettingsSheet: View {
         }
     }
 
+    @ViewBuilder private var settingsGuidedAccess: some View {
+        Section(GuidedAccessGuidance.title) {
+            Text(GuidedAccessGuidance.intro)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            ForEach(Array(GuidedAccessGuidance.steps.enumerated()), id: \.offset) { index, step in
+                Text("\(index + 1). \(step)")
+                    .accessibilityIdentifier("settingsGuidedAccessStep\(index + 1)")
+            }
+            Text(GuidedAccessGuidance.note)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityIdentifier("settingsGuidedAccess")
+    }
+
     @ViewBuilder private var settingsProfileBoard: some View {
                 Section("Profile") {
                     HStack {
@@ -778,6 +794,7 @@ struct BoardSettingsSheet: View {
                         .foregroundStyle(.secondary)
                 }
                 settingsKidMode
+                settingsGuidedAccess
                 settingsButtons
                 settingsProfileBoard
                 settingsPages
@@ -1048,4 +1065,18 @@ private struct ColorHexField: View {
             }
         }
     }
+}
+
+/// How a caregiver keeps the child in the app on iPad and iPhone (#170). An app cannot start Guided Access
+/// itself, so Settings explain the steps and there is no Start button.
+enum GuidedAccessGuidance {
+    static let title = "Keep the board on screen"
+    static let intro = "iPad can keep Hope's Voice on screen so the child stays in the app. This uses Guided Access, built into iOS. It does not install a special kiosk or change other apps."
+    static let steps: [String] = [
+        "Open iPad Settings, then Accessibility, then Guided Access.",
+        "Turn on Guided Access and set a passcode. You can also allow Face ID or Touch ID to end it.",
+        "Return to Hope's Voice and triple-click the side button (or the Home button). Tap Start.",
+        "To end it, triple-click again, enter the passcode, and tap End.",
+    ]
+    static let note = "Hope's Voice cannot turn Guided Access on for you, so there is no Start button here."
 }

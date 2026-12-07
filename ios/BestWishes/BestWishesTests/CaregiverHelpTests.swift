@@ -85,4 +85,21 @@ final class CaregiverHelpTests: XCTestCase {
         XCTAssertTrue(CaregiverHelp.gettingStartedURL.absoluteString.contains("getting-started.md"))
     }
 
+
+    /// tests/shared/cases/kiosk-guidance.json (#170): the same shape Android's KioskGuidanceTest checks.
+    func testGuidedAccessGuidanceMatchesSharedCases() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/kiosk-guidance.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let mine = shared["ios"] as! [String: Any]
+        XCTAssertEqual(GuidedAccessGuidance.title, shared["title"] as? String)
+        XCTAssertGreaterThanOrEqual(GuidedAccessGuidance.steps.count, shared["minSteps"] as! Int)
+        XCTAssertTrue(GuidedAccessGuidance.intro.contains(mine["feature"] as! String))
+        XCTAssertTrue(GuidedAccessGuidance.steps.last!.contains(mine["lastStepMentions"] as! String))
+        for word in shared["forbidden"] as! [String] {
+            XCTAssertFalse(([GuidedAccessGuidance.intro] + GuidedAccessGuidance.steps).contains { $0.localizedCaseInsensitiveContains(word) }, word)
+        }
+        XCTAssertEqual(mine["hasStartControl"] as? Bool, false, "an app cannot start Guided Access, so iOS shows steps only")
+    }
 }

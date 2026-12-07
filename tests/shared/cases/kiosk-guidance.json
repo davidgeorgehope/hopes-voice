@@ -1,0 +1,9 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Settings explain how to keep the child in the app (#170). The wording differs because the systems differ (Android Screen pinning can be started from the app; iOS Guided Access cannot), so the data is the shape both must keep: the same title, at least four numbered steps, the system's own feature name in the intro, no device-management jargon (MDM, device owner, supervised), and a last step that says how to end it. iOS: BestWishesTests/CaregiverHelpTests (testGuidedAccessGuidanceMatchesSharedCases). Android: test/KioskGuidanceTest (sharedGuidanceCases).",
+ "title": "Keep the board on screen",
+ "minSteps": 4,
+ "forbidden": ["MDM", "device owner", "supervised"],
+ "android": {"feature": "Screen pinning", "lastStepMentions": "unpin", "hasStartControl": true},
+ "ios": {"feature": "Guided Access", "lastStepMentions": "End", "hasStartControl": false}
+}
