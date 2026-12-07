@@ -209,7 +209,7 @@ object ImportedBoard {
                 if (!seen.add(cell.id)) continue
                 val bytes = file.readBytes()
                 if (bytes.isEmpty()) continue
-                if (store.writeImage(cell.id, bytes)) copied += 1
+                if (store.writeImage(cell.id, ImportPictureScale.fit(bytes))) copied += 1
             }
         }
         return copied
