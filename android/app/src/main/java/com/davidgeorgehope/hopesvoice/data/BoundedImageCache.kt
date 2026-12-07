@@ -44,13 +44,31 @@ class BoundedCache<T>(
         }
     }
 
+    /** How to decode a picture for a tile: halve by [sample] (a power of two), then scale to [width] x [height]. */
+    data class DecodePlan(val sample: Int, val width: Int, val height: Int)
+
     companion object {
         /** Decode-size target for a tile, in pixels, so large photos are downsampled. */
         const val DEFAULT_MAX_EDGE = 384
 
         /** Room for a folder of tile-sized pictures: a big family folder is 40 to 60 of them (#182). */
-        const val TILE_CACHE_ENTRIES = 96
-        const val TILE_CACHE_BYTES = 16L * 1024L * 1024L
+        const val TILE_CACHE_ENTRIES = 160
+        const val TILE_CACHE_BYTES = 32L * 1024L * 1024L
+
+        /** The longest side lands on [edge] (a 512 px picture for a 384 px tile is 384, not 512); a smaller picture is never enlarged. */
+        fun decodePlan(width: Int, height: Int, edge: Int): DecodePlan {
+            if (edge <= 0 || width <= 0 || height <= 0 || maxOf(width, height) <= edge) return DecodePlan(1, width, height)
+            val sample = sampleSize(width, height, edge)
+            val sampledW = (width + sample - 1) / sample
+            val sampledH = (height + sample - 1) / sample
+            val scale = edge.toDouble() / maxOf(sampledW, sampledH)
+            if (scale >= 1.0) return DecodePlan(sample, sampledW, sampledH)
+            return DecodePlan(
+                sample,
+                maxOf(1, Math.round(sampledW * scale).toInt()),
+                maxOf(1, Math.round(sampledH * scale).toInt()),
+            )
+        }
 
         /** Decode edge for a tile [widthDp] wide at [density]: its own size in pixels, between 96 and the 384 default. */
         fun tileEdge(widthDp: Double, density: Double): Int =

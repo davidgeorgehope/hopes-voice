@@ -58,4 +58,22 @@ class BoundedCacheTest {
         assertTrue("$folder pictures of ${side}px must fit the entry limit", folder <= BoundedCache.TILE_CACHE_ENTRIES)
         assertTrue("$folder pictures of ${side}px must fit the byte limit", folder.toLong() * side * side * 4 <= BoundedCache.TILE_CACHE_BYTES)
     }
+
+    @Test
+    fun aDecodeLandsOnTheTileEdgeAndNeverEnlarges() {
+        assertEquals(BoundedCache.DecodePlan(1, 384, 384), BoundedCache.decodePlan(512, 512, 384))
+        assertEquals(BoundedCache.DecodePlan(2, 149, 75), BoundedCache.decodePlan(512, 256, 149))
+        assertEquals(BoundedCache.DecodePlan(4, 149, 149), BoundedCache.decodePlan(1139, 1139, 149))
+        assertEquals(BoundedCache.DecodePlan(1, 100, 80), BoundedCache.decodePlan(100, 80, 384))
+        assertEquals(BoundedCache.DecodePlan(1, 384, 384), BoundedCache.decodePlan(384, 384, 384))
+    }
+
+    @Test
+    fun aWholeFolderOfTabletTilesStaysCached() {
+        // A tablet tile asks for 384 px and a 512 px picture used to stay at 512 (1 MB), so 16 filled the cache.
+        val plan = BoundedCache.decodePlan(512, 512, BoundedCache.tileEdge(200.0, 2.0))
+        val folder = 48
+        assertTrue(folder <= BoundedCache.TILE_CACHE_ENTRIES)
+        assertTrue("$folder tablet tiles of ${plan.width}px must fit", folder.toLong() * plan.width * plan.height * 4 <= BoundedCache.TILE_CACHE_BYTES)
+    }
 }

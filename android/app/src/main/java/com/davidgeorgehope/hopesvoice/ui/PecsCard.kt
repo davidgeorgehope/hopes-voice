@@ -86,11 +86,14 @@ object DecodedBitmapCache {
         val path = path.substringBefore('#')
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
-        val sample = BoundedCache.sampleSize(bounds.outWidth, bounds.outHeight, maxEdge)
-        val bitmap = BitmapFactory.decodeFile(
+        val plan = BoundedCache.decodePlan(bounds.outWidth, bounds.outHeight, maxEdge)
+        val decoded = BitmapFactory.decodeFile(
             path,
-            BitmapFactory.Options().apply { inSampleSize = sample },
+            BitmapFactory.Options().apply { inSampleSize = plan.sample },
         ) ?: return null
+        // The decoder can only halve; scale the rest so the picture is held at the size the tile draws it.
+        val bitmap = if (decoded.width == plan.width && decoded.height == plan.height) decoded
+        else android.graphics.Bitmap.createScaledBitmap(decoded, plan.width, plan.height, true)
         return memory.put(key, bitmap)
     }
 }
