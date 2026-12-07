@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
 import com.davidgeorgehope.hopesvoice.board.CoreWords
+import com.davidgeorgehope.hopesvoice.data.BoundedCache
 import com.davidgeorgehope.hopesvoice.data.TileLayout
 import com.davidgeorgehope.hopesvoice.data.AfterWord
 import com.davidgeorgehope.hopesvoice.data.KioskGuidance
@@ -829,6 +830,8 @@ private fun BoardGrid(
             val rowsForSize = if (state.isEditing) maxOf(rowsPerPage, occupied) else maxOf(occupied, 1)
             TileLayout.cellHeight(maxHeight.value.toDouble(), rowsForSize, cw).dp
         }
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        val imageEdge = BoundedCache.tileEdge(phoneCell ?: (cellWidth.value.toDouble()), density.toDouble())
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize().testTag("boardGrid"),
@@ -867,6 +870,7 @@ private fun BoardGrid(
                                 state.scanHighlightId == "coreWord-${item.slug}",
                             comingSoon = item.slug in state.comingSoon || "folder:${item.slug}" in state.comingSoon,
                             phoneCellWidth = phoneCell,
+                            imageEdge = imageEdge,
                         )
                     }
                 }

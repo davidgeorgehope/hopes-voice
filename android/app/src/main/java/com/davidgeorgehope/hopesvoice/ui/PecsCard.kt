@@ -70,8 +70,8 @@ fun hexColor(hex: String, fallback: Color): Color {
  */
 object DecodedBitmapCache {
     private val memory = BoundedCache(
-        maxEntries = 48,
-        maxBytes = 8L * 1024L * 1024L,
+        maxEntries = BoundedCache.TILE_CACHE_ENTRIES,
+        maxBytes = BoundedCache.TILE_CACHE_BYTES,
         sizeOf = { bitmap: android.graphics.Bitmap -> bitmap.byteCount },
     )
 
@@ -115,6 +115,7 @@ fun PecsBoardTile(
     onLongClick: (() -> Unit)? = null,
     comingSoon: Boolean = false,
     phoneCellWidth: Double? = null,
+    imageEdge: Int = BoundedCache.DEFAULT_MAX_EDGE,
 ) {
     val isFolder = item is BoardItem.Folder
     val shape = RoundedCornerShape(if (isFolder) 10.dp else 12.dp)
@@ -184,7 +185,7 @@ fun PecsBoardTile(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                CachedPecsImage(path = imagePath, label = item.displayName)
+                CachedPecsImage(path = imagePath, label = item.displayName, maxEdge = imageEdge)
             }
         } else {
             Spacer(Modifier.weight(1f))
@@ -220,14 +221,15 @@ fun CachedPecsImage(
     path: String?,
     label: String,
     modifier: Modifier = Modifier,
+    maxEdge: Int = BoundedCache.DEFAULT_MAX_EDGE,
 ) {
     // A picture already decoded draws at once; otherwise it decodes off the main thread and the tile redraws when it
     // lands, like iOS's thumbnail cache, so opening a folder does not wait on its pictures.
-    val state = remember(path) { mutableStateOf(path?.let { DecodedBitmapCache.peek(it) }) }
-    val settled = remember(path) { mutableStateOf(path.isNullOrBlank() || state.value != null) }
-    LaunchedEffect(path) {
+    val state = remember(path, maxEdge) { mutableStateOf(path?.let { DecodedBitmapCache.peek(it, maxEdge) }) }
+    val settled = remember(path, maxEdge) { mutableStateOf(path.isNullOrBlank() || state.value != null) }
+    LaunchedEffect(path, maxEdge) {
         if (!settled.value && path != null) {
-            state.value = withContext(Dispatchers.Default) { runCatching { DecodedBitmapCache.decode(path) }.getOrNull() }
+            state.value = withContext(Dispatchers.Default) { runCatching { DecodedBitmapCache.decode(path, maxEdge) }.getOrNull() }
             settled.value = true
         }
     }

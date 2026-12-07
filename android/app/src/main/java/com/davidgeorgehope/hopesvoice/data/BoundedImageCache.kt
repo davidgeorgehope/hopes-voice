@@ -48,6 +48,14 @@ class BoundedCache<T>(
         /** Decode-size target for a tile, in pixels, so large photos are downsampled. */
         const val DEFAULT_MAX_EDGE = 384
 
+        /** Room for a folder of tile-sized pictures: a big family folder is 40 to 60 of them (#182). */
+        const val TILE_CACHE_ENTRIES = 96
+        const val TILE_CACHE_BYTES = 16L * 1024L * 1024L
+
+        /** Decode edge for a tile [widthDp] wide at [density]: its own size in pixels, between 96 and the 384 default. */
+        fun tileEdge(widthDp: Double, density: Double): Int =
+            kotlin.math.ceil(widthDp * density).toInt().coerceIn(96, DEFAULT_MAX_EDGE)
+
         fun cacheKey(path: String, maxEdge: Int): String = "$path@$maxEdge"
 
         /**

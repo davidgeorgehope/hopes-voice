@@ -2,6 +2,7 @@ package com.davidgeorgehope.hopesvoice
 
 import com.davidgeorgehope.hopesvoice.data.BoundedCache
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -38,5 +39,23 @@ class BoundedCacheTest {
         assertEquals(2, BoundedCache.sampleSize(800, 600, 384))
         assertEquals(4, BoundedCache.sampleSize(2000, 1000, 384))
         assertEquals(1, BoundedCache.sampleSize(0, 10, 384))
+    }
+
+    @Test
+    fun aTileDecodesAtItsOwnSizeNotLarger() {
+        // A phone tile is about 57 dp wide: 149 px at 2.6x. Never below 96 px, never above the 384 px default.
+        assertEquals(149, BoundedCache.tileEdge(57.0, 2.6))
+        assertEquals(96, BoundedCache.tileEdge(20.0, 1.0))
+        assertEquals(BoundedCache.DEFAULT_MAX_EDGE, BoundedCache.tileEdge(400.0, 3.0))
+    }
+
+    @Test
+    fun aWholeFolderOfPhoneTilesStaysCached() {
+        // 512 px pictures at a phone tile's edge decode at half size; a 60-picture folder must fit, or every reopen decodes again.
+        val edge = BoundedCache.tileEdge(57.0, 2.6)
+        val side = 512 / BoundedCache.sampleSize(512, 512, edge)
+        val folder = 60
+        assertTrue("$folder pictures of ${side}px must fit the entry limit", folder <= BoundedCache.TILE_CACHE_ENTRIES)
+        assertTrue("$folder pictures of ${side}px must fit the byte limit", folder.toLong() * side * side * 4 <= BoundedCache.TILE_CACHE_BYTES)
     }
 }
