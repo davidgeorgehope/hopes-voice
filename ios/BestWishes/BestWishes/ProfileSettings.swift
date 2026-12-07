@@ -252,8 +252,9 @@ struct ProfileSettings: Equatable, Codable, Sendable {
     }
 
     /// Stand-in for proprietary voices (for example Acapela) that we cannot ship.
+    /// Rate and pitch are clamped and snapped to the Settings steps, as on Android.
     static func resolvedVoice(_ voice: BoardImportVoice) -> BoardImportVoice {
-        var resolved = voice
+        var resolved = voice.clamped()
         if resolved.engine == "system", !resolved.voiceId.hasPrefix("com.apple.") {
             resolved.voiceId = "com.apple.voice.compact.en-US.Samantha"
         }

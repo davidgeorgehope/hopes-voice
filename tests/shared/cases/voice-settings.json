@@ -1,0 +1,91 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Device voice rate and pitch (#1, #165), as data both apps check. Settings > Voice steps rate from 0.5 to 1.5 and pitch from 0.7 to 1.3 by 0.05. A rate or pitch that comes in from an imported setup (or an old saved file) is clamped into those ranges and snapped to the nearest 0.05 step, so it speaks the same on both apps and Settings shows a value its steppers can reach. iOS: BestWishesTests/BoardImportTests (testSharedVoiceCases, through BoardImport.decode and ProfileSettings.fromImport). Android: test/VoiceSettingsTest (sharedVoiceCases, through VoiceSettings and an import) and androidTest/VoiceSettingsCasesTest (on a device or emulator).",
+ "default": {
+  "rate": 1.0,
+  "pitch": 1.0
+ },
+ "rate": {
+  "min": 0.5,
+  "max": 1.5
+ },
+ "pitch": {
+  "min": 0.7,
+  "max": 1.3
+ },
+ "step": 0.05,
+ "cases": [
+  {
+   "id": "default-stays",
+   "rate": 1.0,
+   "pitch": 1.0,
+   "expect": {
+    "rate": 1.0,
+    "pitch": 1.0
+   }
+  },
+  {
+   "id": "in-range-stays",
+   "rate": 1.25,
+   "pitch": 0.9,
+   "expect": {
+    "rate": 1.25,
+    "pitch": 0.9
+   }
+  },
+  {
+   "id": "edges-stay",
+   "rate": 0.5,
+   "pitch": 1.3,
+   "expect": {
+    "rate": 0.5,
+    "pitch": 1.3
+   }
+  },
+  {
+   "id": "too-fast-and-high",
+   "rate": 2.0,
+   "pitch": 1.8,
+   "expect": {
+    "rate": 1.5,
+    "pitch": 1.3
+   }
+  },
+  {
+   "id": "too-slow-and-low",
+   "rate": 0.1,
+   "pitch": 0.2,
+   "expect": {
+    "rate": 0.5,
+    "pitch": 0.7
+   }
+  },
+  {
+   "id": "zero-and-negative",
+   "rate": 0.0,
+   "pitch": -1.0,
+   "expect": {
+    "rate": 0.5,
+    "pitch": 0.7
+   }
+  },
+  {
+   "id": "snaps-up-to-step",
+   "rate": 0.83,
+   "pitch": 1.04,
+   "expect": {
+    "rate": 0.85,
+    "pitch": 1.05
+   }
+  },
+  {
+   "id": "snaps-down-to-step",
+   "rate": 1.12,
+   "pitch": 0.76,
+   "expect": {
+    "rate": 1.1,
+    "pitch": 0.75
+   }
+  }
+ ]
+}

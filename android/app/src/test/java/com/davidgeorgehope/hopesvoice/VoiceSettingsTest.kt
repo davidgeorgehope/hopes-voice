@@ -7,6 +7,11 @@ import com.davidgeorgehope.hopesvoice.data.FileProfilePreferencesStore
 import com.davidgeorgehope.hopesvoice.data.VoiceSettings
 import com.davidgeorgehope.hopesvoice.speech.RecordingSpeaker
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
@@ -59,5 +64,40 @@ class VoiceSettingsTest {
         session.loadHome()
         assertEquals(0.8, speaker.voice.rate, 1e-9)
         assertEquals(1.2, speaker.voice.pitch, 1e-9)
+    }
+
+    /** tests/shared/cases/voice-settings.json, the same data iOS BoardImportTests checks (#1). */
+    @Test
+    fun sharedVoiceCases() = runTest {
+        val shared = Json.parseToJsonElement(File("../../tests/shared/cases/voice-settings.json").readText()).jsonObject
+        fun num(o: String, k: String) = shared[o]!!.jsonObject[k]!!.jsonPrimitive.double
+        assertEquals(num("rate", "min"), VoiceSettings.RATE_MIN, 0.0)
+        assertEquals(num("rate", "max"), VoiceSettings.RATE_MAX, 0.0)
+        assertEquals(num("pitch", "min"), VoiceSettings.PITCH_MIN, 0.0)
+        assertEquals(num("pitch", "max"), VoiceSettings.PITCH_MAX, 0.0)
+        assertEquals(shared["step"]!!.jsonPrimitive.double, VoiceSettings.STEP, 0.0)
+        assertEquals(num("default", "rate"), VoiceSettings.DEFAULT.rate, 0.0)
+        assertEquals(num("default", "pitch"), VoiceSettings.DEFAULT.pitch, 0.0)
+        val sample = javaClass.classLoader!!.getResource("sample.board.json")!!.readText()
+        val doc = BoardImport.decodeAndValidate(sample)
+        val cases = shared["cases"]!!.jsonArray.map { it.jsonObject }
+        assert(cases.isNotEmpty())
+        for (c in cases) {
+            val id = c["id"]!!.jsonPrimitive.content
+            val rate = c["rate"]!!.jsonPrimitive.double
+            val pitch = c["pitch"]!!.jsonPrimitive.double
+            val want = c["expect"]!!.jsonObject
+            val wantRate = want["rate"]!!.jsonPrimitive.double
+            val wantPitch = want["pitch"]!!.jsonPrimitive.double
+            val clamped = VoiceSettings("x", rate, pitch).clamped()
+            assertEquals(id, wantRate, clamped.rate, 1e-9)
+            assertEquals(id, wantPitch, clamped.pitch, 1e-9)
+            val speaker = RecordingSpeaker()
+            val session = BoardSession(repository = BundledFixtures.repository(), speaker = speaker)
+            session.importBoard(doc.copy(profile = doc.profile.copy(voice = doc.profile.voice.copy(rate = rate, pitch = pitch))))
+            session.loadHome()
+            assertEquals("$id (import)", wantRate, speaker.voice.rate, 1e-9)
+            assertEquals("$id (import)", wantPitch, speaker.voice.pitch, 1e-9)
+        }
     }
 }

@@ -219,6 +219,39 @@ final class BoardImportTests: XCTestCase {
         XCTAssertEqual(store.settings.colorMode, ProfileSettings.default.colorMode)
     }
 
+    /// tests/shared/cases/voice-settings.json: an imported rate and pitch are clamped to the
+    /// Settings ranges and snapped to 0.05, the same data Android checks (#1).
+    func testSharedVoiceCases() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/voice-settings.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let rate = shared["rate"] as! [String: Double], pitch = shared["pitch"] as! [String: Double]
+        XCTAssertEqual(BoardImportVoice.rateRange, rate["min"]!...rate["max"]!)
+        XCTAssertEqual(BoardImportVoice.pitchRange, pitch["min"]!...pitch["max"]!)
+        XCTAssertEqual(BoardImportVoice.step, shared["step"] as! Double)
+        let byDefault = shared["default"] as! [String: Double]
+        XCTAssertEqual(BoardImportVoice.default.rate, byDefault["rate"])
+        XCTAssertEqual(BoardImportVoice.default.pitch, byDefault["pitch"])
+        let cases = shared["cases"] as! [[String: Any]]
+        XCTAssertFalse(cases.isEmpty)
+        for c in cases {
+            let id = c["id"] as! String
+            let expect = c["expect"] as! [String: Double]
+            var object = try JSONSerialization.jsonObject(with: sampleData()) as! [String: Any]
+            var profile = object["profile"] as! [String: Any]
+            var voice = profile["voice"] as? [String: Any] ?? [:]
+            voice["rate"] = c["rate"]
+            voice["pitch"] = c["pitch"]
+            profile["voice"] = voice
+            object["profile"] = profile
+            let document = try BoardImport.decode(JSONSerialization.data(withJSONObject: object))
+            let settings = ProfileSettings.fromImport(document.profile)
+            XCTAssertEqual(settings.voice.rate, expect["rate"]!, accuracy: 1e-9, id)
+            XCTAssertEqual(settings.voice.pitch, expect["pitch"]!, accuracy: 1e-9, id)
+        }
+    }
+
     func testOmittedBarStyleIsInferredFromMessageBarLook() throws {
         var object = try JSONSerialization.jsonObject(with: sampleData()) as! [String: Any]
         var profile = object["profile"] as! [String: Any]

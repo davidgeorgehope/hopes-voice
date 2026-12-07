@@ -680,14 +680,14 @@ struct BoardSettingsSheet: View {
                     Stepper(
                         "Rate \(draft.voice.rate, specifier: "%.2f")×",
                         value: $draft.voice.rate,
-                        in: 0.5...1.5,
-                        step: 0.05
+                        in: BoardImportVoice.rateRange,
+                        step: BoardImportVoice.step
                     )
                     Stepper(
                         "Pitch \(draft.voice.pitch, specifier: "%.2f")×",
                         value: $draft.voice.pitch,
-                        in: 0.7...1.3,
-                        step: 0.05
+                        in: BoardImportVoice.pitchRange,
+                        step: BoardImportVoice.step
                     )
                     Button {
                         tryVoice.stopSpeaking(at: .immediate)

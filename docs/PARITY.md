@@ -50,7 +50,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Speak on tap and speak the strip with the on-device voice, offline | yes | yes |  |
 | Recorded voice on a button | yes | yes |  |
 | Per-message volume | yes | yes |  |
-| Choose the device voice, rate and pitch | yes | yes | Same ranges and steps (rate 0.5-1.5, pitch 0.7-1.3, 0.05). Voice lists differ: each platform lists its own installed voices. |
+| Choose the device voice, rate and pitch | yes | yes | Same ranges and steps (rate 0.5-1.5, pitch 0.7-1.3, 0.05); an imported rate or pitch is clamped and snapped the same way. Shared cases: tests/shared/cases/voice-settings.json. Voice lists differ: each platform lists its own installed voices. |
 | Offline neural voices | yes | no ([#173](https://github.com/davidgeorgehope/hopes-voice/issues/173)) |  |
 
 ### Edit mode and caregivers

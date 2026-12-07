@@ -5,7 +5,7 @@ One behavior script, run by both apps. Results, the feature matrix and speed num
 | File | What |
 | --- | --- |
 | `behavior-spec.json` | Scenarios: taps, expected sentence strip, tiles on screen, exact spoken words. Taken from the locked iOS behavior gate. |
-| `cases/` | Data-driven cases both apps check in unit tests (`word-type-colors.json`, `editor-pictures.json`, `board-look.json`). |
+| `cases/` | Data-driven cases both apps check in unit tests (`word-type-colors.json`, `editor-pictures.json`, `board-look.json`, `voice-settings.json`). |
 | `fixtures/` | Synthetic boards (`make-fixture.py` writes them; made-up words only). |
 | `known-gaps.json` | Checks a platform is known to fail, each with its issue. |
 | `parity.json` | Feature matrix as data, with the tests that prove each row. |

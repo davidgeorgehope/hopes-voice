@@ -60,6 +60,26 @@ struct BoardImportVoice: Equatable, Sendable, Codable {
     )
 }
 
+extension BoardImportVoice {
+    /// Settings › Voice ranges and step. Same as Android (tests/shared/cases/voice-settings.json).
+    nonisolated static let rateRange: ClosedRange<Double> = 0.5...1.5
+    nonisolated static let pitchRange: ClosedRange<Double> = 0.7...1.3
+    nonisolated static let step = 0.05
+
+    /// Rate and pitch inside the Settings ranges, on the nearest 0.05 step, so an imported
+    /// setup speaks as it does on Android and the steppers start on a value they can reach.
+    nonisolated func clamped() -> BoardImportVoice {
+        var voice = self
+        voice.rate = Self.snapped(min(max(rate, Self.rateRange.lowerBound), Self.rateRange.upperBound))
+        voice.pitch = Self.snapped(min(max(pitch, Self.pitchRange.lowerBound), Self.pitchRange.upperBound))
+        return voice
+    }
+
+    nonisolated private static func snapped(_ value: Double) -> Double {
+        (value * 20).rounded() / 20
+    }
+}
+
 struct BoardImportMessageBar: Equatable, Sendable, Codable {
     var enabled: Bool
     var speakOnTap: Bool
