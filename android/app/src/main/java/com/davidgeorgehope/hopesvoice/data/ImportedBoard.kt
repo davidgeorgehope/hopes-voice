@@ -262,10 +262,24 @@ class MemoryImportedBoardStore(
 }
 
 class FileImportedBoardStore(private val file: File) : ImportedBoardStore {
+    private class Snapshot(val modified: Long, val length: Long, val document: BoardImportDocument)
+
+    @Volatile
+    private var snapshot: Snapshot? = null
+
+    /** A folder open reads the board more than once; decode the file again only when it changed on disk. */
     override fun read(): BoardImportDocument? {
-        if (!file.isFile) return null
+        if (!file.isFile) {
+            snapshot = null
+            return null
+        }
+        val modified = file.lastModified()
+        val length = file.length()
+        snapshot?.let { if (it.modified == modified && it.length == length) return it.document }
         return try {
-            BoardImport.decodeAndValidate(file.readText())
+            val document = BoardImport.decodeAndValidate(file.readText())
+            snapshot = Snapshot(modified, length, document)
+            document
         } catch (_: Exception) {
             null
         }
@@ -275,10 +289,12 @@ class FileImportedBoardStore(private val file: File) : ImportedBoardStore {
         val report = BoardImport.validate(document)
         if (!report.isValid) throw BoardImportException(report.errors)
         file.parentFile?.mkdirs()
+        snapshot = null
         file.writeText(BoardImport.encode(document))
     }
 
     override fun delete() {
+        snapshot = null
         if (file.exists()) file.delete()
     }
 }
