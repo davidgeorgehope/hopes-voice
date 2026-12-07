@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import com.davidgeorgehope.hopesvoice.ui.theme.Ink
 import com.davidgeorgehope.hopesvoice.ui.theme.Outline
 import com.davidgeorgehope.hopesvoice.ui.theme.Paper
 import com.davidgeorgehope.hopesvoice.ui.theme.SpeakGreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 fun hexColor(hex: String, fallback: Color): Color {
@@ -69,6 +73,10 @@ object DecodedBitmapCache {
         maxBytes = 8L * 1024L * 1024L,
         sizeOf = { bitmap: android.graphics.Bitmap -> bitmap.byteCount },
     )
+
+    /** The decoded bitmap when it is already in memory, else null (never decodes). */
+    fun peek(path: String, maxEdge: Int = BoundedCache.DEFAULT_MAX_EDGE): android.graphics.Bitmap? =
+        memory.get(BoundedCache.cacheKey(path, maxEdge))?.takeIf { !it.isRecycled }
 
     fun decode(path: String, maxEdge: Int = BoundedCache.DEFAULT_MAX_EDGE): android.graphics.Bitmap? {
         val key = BoundedCache.cacheKey(path, maxEdge)
@@ -202,10 +210,20 @@ fun CachedPecsImage(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap = remember(path) {
-        if (path.isNullOrBlank()) null else runCatching { DecodedBitmapCache.decode(path) }.getOrNull()
+    // A picture already decoded draws at once; otherwise it decodes off the main thread and the tile redraws when it
+    // lands, like iOS's thumbnail cache, so opening a folder does not wait on its pictures.
+    val state = remember(path) { mutableStateOf(path?.let { DecodedBitmapCache.peek(it) }) }
+    val settled = remember(path) { mutableStateOf(path.isNullOrBlank() || state.value != null) }
+    LaunchedEffect(path) {
+        if (!settled.value && path != null) {
+            state.value = withContext(Dispatchers.Default) { runCatching { DecodedBitmapCache.decode(path) }.getOrNull() }
+            settled.value = true
+        }
     }
-    if (bitmap != null) {
+    val bitmap = state.value
+    if (bitmap == null && !settled.value) {
+        Box(modifier = modifier.fillMaxSize())
+    } else if (bitmap != null) {
         Image(
             bitmap = bitmap.asImageBitmap(),
             contentDescription = null,
