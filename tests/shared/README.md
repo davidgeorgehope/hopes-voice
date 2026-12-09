@@ -5,8 +5,8 @@ One behavior script, run by both apps. Results, the feature matrix and speed num
 | File | What |
 | --- | --- |
 | `behavior-spec.json` | Scenarios: taps, expected sentence strip, tiles on screen, exact spoken words. Taken from the locked iOS behavior gate. |
-| `cases/` | Data-driven cases both apps check in unit tests (`word-type-colors.json`, `editor-pictures.json`, `board-look.json`, `voice-settings.json`, `phone-tiles.json`, `file-safe-names.json`, `kiosk-guidance.json`). |
-| | iOS reads them in `testSharedWordTypeColorCases`, `testSharedBoardLookCases` (SettingsPersistenceTests), `testSharedEditorPictureCases` (PictureSearchTests), `testSharedFileSafeNameCases` (BoardImportTests), `testGuidedAccessGuidanceMatchesSharedCases` (CaregiverHelpTests); Android in the tests named in parity.json. |
+| `cases/` | Data-driven cases both apps check in unit tests (`word-type-colors.json`, `editor-pictures.json`, `board-look.json`, `voice-settings.json`, `phone-tiles.json`, `file-safe-names.json`, `kiosk-guidance.json`, `editor-folder-link.json`). |
+| | iOS reads them in `testSharedWordTypeColorCases`, `testSharedBoardLookCases` (SettingsPersistenceTests), `testSharedEditorPictureCases` (PictureSearchTests), `testSharedFileSafeNameCases` (BoardImportTests), `testGuidedAccessGuidanceMatchesSharedCases` (CaregiverHelpTests), `testSharedFolderLinkCases` (EditBoardTests); Android in the tests named in parity.json. |
 | `fixtures/` | Synthetic boards (`make-fixture.py` writes them; made-up words only). |
 | `known-gaps.json` | Checks a platform is known to fail, each with its issue. |
 | `parity.json` | Feature matrix as data, with the tests that prove each row. |

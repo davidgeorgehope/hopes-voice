@@ -72,6 +72,8 @@ data class AddedFolder(
     val name: String,
     val parentId: String?,
     val imageUrl: String? = "/system/folder.png",
+    /** A folder button that opens a folder already on the board (#174). Null: this button is its own, new folder. */
+    val targetId: String? = null,
 ) {
     fun asCard(): FolderCard = FolderCard(
         slug = slug,
@@ -79,6 +81,7 @@ data class AddedFolder(
         imageUrl = imageUrl,
         folderId = parentId,
         children = emptyList(),
+        targetId = targetId,
     )
 
     fun asItem(): BoardItem.Folder = BoardItem.Folder(asCard())
@@ -225,6 +228,7 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
                             "name" to JsonPrimitive(folder.name),
                             "parent_id" to (folder.parentId?.let { JsonPrimitive(it) } ?: JsonNull),
                             "image_url" to (folder.imageUrl?.let { JsonPrimitive(it) } ?: JsonNull),
+                            "target_id" to (folder.targetId?.let { JsonPrimitive(it) } ?: JsonNull),
                         ),
                     )
                 },
@@ -287,6 +291,7 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
                     name = f["name"]?.jsonPrimitive?.contentOrNull ?: slug,
                     parentId = f["parent_id"]?.jsonPrimitive?.contentOrNull,
                     imageUrl = f["image_url"]?.jsonPrimitive?.contentOrNull,
+                    targetId = f["target_id"]?.jsonPrimitive?.contentOrNull?.ifBlank { null },
                 )
             }.orEmpty()
             return BoardOverlays(
@@ -368,12 +373,13 @@ class BoardEditor(private val store: BoardOverlayStore) {
         return added
     }
 
-        fun addFolder(raw: String, parentId: String?): AddedFolder? {
+    /** A new folder button in [parentId]. With [targetId] it opens that existing folder; without, it is a new, empty folder. */
+    fun addFolder(raw: String, parentId: String?, targetId: String? = null): AddedFolder? {
         val name = raw.trim()
         if (name.isEmpty()) return null
         val overlays = store.read()
         val slug = uniqueSlug(BoardOverlays.slugify(name), overlays, prefix = "local-")
-        val added = AddedFolder(slug = slug, name = name, parentId = parentId)
+        val added = AddedFolder(slug = slug, name = name, parentId = parentId, targetId = targetId?.ifBlank { null })
         val key = BoardOverlays.orderKey(parentId)
         val order = overlays.order[key].orEmpty() + slug
         store.write(

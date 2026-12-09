@@ -176,6 +176,47 @@ final class EditBoardTests: XCTestCase {
         XCTAssertTrue(store.currentWordSlugs.contains("want"))
         XCTAssertFalse(store.currentWordSlugs.contains("juice"))
     }
+
+    /// tests/shared/cases/editor-folder-link.json (#174): a new folder button can open a folder already on the
+    /// board instead of making a new one. The same data Android checks in FolderLinkTest and FolderLinkUiTest.
+    func testSharedFolderLinkCases() async throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/editor-folder-link.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let folders = (shared["folders"] as! [[String: String]]).map {
+            BoardFolder(id: $0["id"]!, name: $0["name"]!, parentId: nil, memberSlugs: [])
+        }
+        // Offline, so a "new folder" save never reaches the server.
+        func offlineStore() throws -> CardStore {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-link-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+            let store = CardStore(api: APIClient(baseURL: APIClient.unreachableBaseURL), cache: AssetCache(root: root), player: SpeechPlayer())
+            store.seedLocalBoard(cards: [card("want")], folders: folders)
+            return store
+        }
+        XCTAssertEqual(try offlineStore().availableFolderLinks.map(\.id), shared["choices"] as? [String])
+        let existing = Set(folders.map { "folder:\($0.id)" })
+        let cases = shared["add"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(cases.count, 4)
+        for c in cases {
+            let id = c["id"] as! String
+            let store = try offlineStore()
+            var draft = store.draftForNewButton(at: GridCoord(row: 2, col: 3))
+            draft.kind = .folder
+            draft.label = c["label"] as! String
+            draft.folderLinkID = c["link"] as? String
+            let saved = await store.saveEditorDraft(draft)
+            if let opens = c["opens"] as? String, opens != "new" {
+                XCTAssertEqual(saved, "folder:\(opens)", id)
+                XCTAssertEqual(store.grouping.folders.count, folders.count, "\(id): no new folder")
+            } else {
+                // No usable link: iOS asks the server for a new folder (unreachable here, so none is made).
+                XCTAssertFalse(saved.map(existing.contains) ?? false, "\(id): does not open an existing folder")
+            }
+        }
+    }
 }
 
 @MainActor

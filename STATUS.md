@@ -4,6 +4,7 @@ Short note for weekly check-ins. Agents should update this when something ships.
 
 ## What shipped
 
+- Android: a new folder button can open a folder that is already on the board ([#174](https://github.com/davidgeorgehope/hopes-voice/issues/174)), as on iOS. In Edit, **Add folder** lists **Opens folder**: **New folder named like the label** (the default), then every folder on the board by name. Picking one adds a button that opens that folder, no new folder is made, and the link survives a relaunch. Shared cases: `tests/shared/cases/editor-folder-link.json`, checked by iOS `EditBoardTests` and Android `FolderLinkTest` and `FolderLinkUiTest` (on an emulator). New pictures on Android still wait for the owner's go-ahead (paid service).
 - Caregivers can pick each word type's color ([#1](https://github.com/davidgeorgehope/hopes-voice/issues/1)). In Settings › Board, while **Color by word type** is on, **Word type colors** opens a color well for every word type (people, actions, describing, things, social, questions, little words, no / not, other). A picked color shows on that type's buttons (fill or border, per the color mode), is saved per profile and survives a relaunch; picking the standard color or **Use standard colors** goes back to the built-in key. Covered by new `SettingsPersistenceTests` cases and a `BoardBackgroundUITests` case, run on iPhone and iPad simulators.
 - iOS and Android compared and held to the same tests. `tests/shared/behavior-spec.json` is one behavior script (the locked iOS gate's taps, strip and exact spoken words on a synthetic board) run by an XCUITest and an Android Compose UI test, judged by `tests/shared/check.py`, in CI (`shared-spec.yml`). iOS passes all of it; Android has three filed gaps with repro checks: reopening the open folder after a relaunch (#161), the fresh-install starter board on a tablet (#162), and a slow startup load that can put the old board back over an import (#171). The two-way feature matrix and side-by-side speed numbers are in `docs/PARITY.md`; the other one-platform features are #163 to #170. Android now times itself with the iOS speed gate's metrics (`android/scripts/perf-android.py`, debug and perf builds only).
 - Board background colors without typing a color code ([#1](https://github.com/davidgeorgehope/hopes-voice/issues/1)). In Settings › Board, **Background** now has a row of swatches (black, charcoal, white, light gray, cream, light blue, light yellow) and the system color picker next to the code field, which follows whatever is picked. A typo in the code no longer blanks the board: Save keeps the previous color. The color is saved per profile and survives a relaunch. Covered by new `SettingsPersistenceTests` cases and `BoardBackgroundUITests`, run on iPhone and iPad simulators.
@@ -43,6 +44,7 @@ Short note for weekly check-ins. Agents should update this when something ships.
 
 ## What's next
 
+- Android **New picture** on a button ([#174](https://github.com/davidgeorgehope/hopes-voice/issues/174)), once the owner okays Android calling the paid picture service.
 - Android parity for [#122](https://github.com/davidgeorgehope/hopes-voice/issues/122): "Hold to edit" label, 3-2-1 countdown, tap hint, and the PIN button in caregiver mode.
 
 - Performance: the iPad auto-push builds Debug, which is several times slower than Release for Swift. Switching `bestwishes-autopush.sh` to `-configuration Release` would make the family's iPad feel faster still (not changed here, it is outside the repo).
@@ -54,4 +56,4 @@ Short note for weekly check-ins. Agents should update this when something ships.
 
 ## One small thing David could contribute
 
-On the family's iPad, open Settings › Board › Word type colors and say whether any word type color should change for the child (for example, if actions and things are hard to tell apart), so it can become the suggested default. Approving the remaining original pictures for the private board is still the biggest unblocker.
+Say yes or no to Android calling the paid picture service for **New picture** on a button ([#174](https://github.com/davidgeorgehope/hopes-voice/issues/174)); it is the last part of that issue. Approving the remaining original pictures for the private board is still the biggest unblocker.

@@ -12,7 +12,10 @@ import com.davidgeorgehope.hopesvoice.data.CardApi
 import com.davidgeorgehope.hopesvoice.data.AppliedFolderShare
 import com.davidgeorgehope.hopesvoice.data.AssetStore
 import com.davidgeorgehope.hopesvoice.data.BoardEditor
+import com.davidgeorgehope.hopesvoice.data.AddedFolder
 import com.davidgeorgehope.hopesvoice.data.BoardFinder
+import com.davidgeorgehope.hopesvoice.data.FolderLinkChoice
+import com.davidgeorgehope.hopesvoice.data.FolderLinks
 import com.davidgeorgehope.hopesvoice.data.BoardImport
 import com.davidgeorgehope.hopesvoice.data.BoardImportDocument
 import com.davidgeorgehope.hopesvoice.data.BoardItem
@@ -1378,6 +1381,20 @@ class BoardSession(
         )
     }
 
+    /** Folders a new folder button can open (#174): every folder on this board, by name. */
+    fun folderLinkChoices(): List<FolderLinkChoice> {
+        indexOverlays()
+        val overlays = overlays.read()
+        return FolderLinks.choices(knownFolders.values, overlays.deleted) { id, fallback -> overlays.labelFor(id, fallback) }
+    }
+
+    /**
+     * A new folder button on the open board. With [linkId] naming a folder on this board it opens that
+     * folder and no folder is made; otherwise it is a new, empty folder named [name], as on iOS.
+     */
+    fun addFolderButton(name: String, linkId: String? = null): AddedFolder? =
+        editor.addFolder(name, state.folderId, targetId = FolderLinks.target(linkId, folderLinkChoices()))
+
     fun search(query: String): List<SearchHit> {
         indexOverlays()
         val overlays = overlays.read()
@@ -1586,7 +1603,12 @@ class BoardSession(
     private fun indexOverlays() {
         val overlays = overlays.read()
         for (folder in overlays.addedFolders) {
-            knownFolders[folder.slug] = SearchableFolder(id = folder.slug, name = folder.name, parentId = folder.parentId)
+            knownFolders[folder.slug] = SearchableFolder(
+                id = folder.targetId ?: folder.slug,
+                name = folder.name,
+                parentId = folder.parentId,
+                canonical = folder.targetId == null,
+            )
         }
         for (word in overlays.addedWords) {
             knownWords[word.slug] = SearchableWord(slug = word.slug, word = word.word, folderId = word.folderId)
@@ -1606,7 +1628,7 @@ class BoardSession(
             children.getOrPut(key) { mutableListOf() }.add(child)
         }
         knownFolders.values.forEach { addChild(it.parentId, it.id) }
-        overlays.addedFolders.forEach { addChild(it.parentId, it.slug) }
+        overlays.addedFolders.filter { it.targetId == null }.forEach { addChild(it.parentId, it.slug) }
         knownWords.values.forEach { word ->
             val key = word.folderId ?: ""
             members.getOrPut(key) { mutableListOf() }.add(word.slug)

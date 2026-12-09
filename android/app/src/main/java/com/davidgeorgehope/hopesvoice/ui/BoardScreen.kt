@@ -155,7 +155,8 @@ fun BoardScreen(
     onMoveEditor: (Int) -> Unit = {},
     onOpenEditorFolder: () -> Unit = {},
     onAddWord: (String) -> Unit = {},
-    onAddFolder: (String) -> Unit = {},
+    onAddFolder: (String, String?) -> Unit = { _, _ -> },
+    folderLinks: () -> List<com.davidgeorgehope.hopesvoice.data.FolderLinkChoice> = { emptyList() },
     onOpenSearch: () -> Unit = {},
     onCloseSearch: () -> Unit = {},
     onSearch: (String) -> Unit = {},
@@ -610,11 +611,13 @@ fun BoardScreen(
             onClose = onCloseEditor,
         )
     } else if (adding != null) {
+        val links = remember(adding) { if (adding == "folder") folderLinks() else emptyList() }
         AddItemSheet(
             title = if (adding == "folder") "Add a folder" else "Add a word",
             label = if (adding == "folder") "Folder name" else "Word",
-            onAdd = { value ->
-                if (adding == "folder") onAddFolder(value) else onAddWord(value)
+            folderLinks = links,
+            onAdd = { value, link ->
+                if (adding == "folder") onAddFolder(value, link) else onAddWord(value)
                 adding = null
             },
             onClose = { adding = null },

@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
                     onOpenEditorFolder = viewModel::openEditorFolder,
                     onAddWord = viewModel::addWord,
                     onAddFolder = viewModel::addFolder,
+                    folderLinks = viewModel::folderLinkChoices,
                     onOpenSearch = viewModel::openSearch,
                     onCloseSearch = viewModel::closeSearch,
                     onSearch = viewModel::search,

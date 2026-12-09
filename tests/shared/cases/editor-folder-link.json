@@ -1,0 +1,20 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Button editor folder link (#174). A new folder button can open a folder already on the board instead of making a new, empty one. Under the heading 'Opens folder' the editor lists 'New folder named like the label' first, then every folder on the board once, by name ignoring case. Picking a folder makes the new button open it and no folder is made; the link survives a relaunch. No link, or a link to a folder that is not on the board, makes a new folder named like the label. iOS: BestWishesTests/EditBoardTests (testSharedFolderLinkCases). Android: test/FolderLinkTest, and androidTest/FolderLinkUiTest drives the same flow on an emulator using the 'ui' names.",
+ "heading": "Opens folder",
+ "new_folder": "New folder named like the label",
+ "folders": [
+  {"id": "toys", "name": "Toys"},
+  {"id": "animals", "name": "animals"},
+  {"id": "zoo-trip", "name": "Zoo trip"},
+  {"id": "food", "name": "Food"}
+ ],
+ "choices": ["animals", "food", "toys", "zoo-trip"],
+ "add": [
+  {"id": "link-opens-existing", "label": "Snacks", "link": "food", "opens": "food"},
+  {"id": "link-keeps-typed-label", "label": "Pets", "link": "animals", "opens": "animals"},
+  {"id": "no-link-makes-new-folder", "label": "Games", "link": null, "opens": "new"},
+  {"id": "missing-link-makes-new-folder", "label": "Trips", "link": "gone", "opens": "new"}
+ ],
+ "ui": {"folder": "Animals", "word_inside": "zebra", "link_label": "Pets"}
+}
