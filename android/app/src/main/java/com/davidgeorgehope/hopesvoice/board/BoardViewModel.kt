@@ -1076,12 +1076,16 @@ class BoardViewModel(
         loadThenWarm { session.reloadVisibleBoard() }
     }
 
-    fun addFolder(name: String) {
+    /** [linkId]: an existing folder the new button opens (#174); null makes a new folder. */
+    fun addFolder(name: String, linkId: String? = null) {
         if (!caregiver.isCaregiver) return
-        session.editor.addFolder(name, session.state.folderId)
+        session.addFolderButton(name, linkId)
         publish()
         loadThenWarm { session.reloadVisibleBoard() }
     }
+
+    fun folderLinkChoices(): List<com.davidgeorgehope.hopesvoice.data.FolderLinkChoice> =
+        if (caregiver.isCaregiver) session.folderLinkChoices() else emptyList()
 
     fun openEditorFolder() {
         val folder = (editorItem as? BoardItem.Folder)?.folder ?: return

@@ -14,6 +14,7 @@ import android.Manifest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -904,10 +905,13 @@ private fun EditorAfter(label: String, encoded: String?, selected: String?, onPi
 fun AddItemSheet(
     title: String,
     label: String,
-    onAdd: (String) -> Unit,
+    onAdd: (String, String?) -> Unit,
     onClose: () -> Unit,
+    /** For a new folder button: folders it can open instead of making a new one (#174). */
+    folderLinks: List<com.davidgeorgehope.hopesvoice.data.FolderLinkChoice> = emptyList(),
 ) {
     var text by remember { mutableStateOf("") }
+    var link by remember { mutableStateOf<String?>(null) }
     OverlaySheet(tag = "addItemSheet", onClose = onClose) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
         OutlinedTextField(
@@ -917,14 +921,53 @@ fun AddItemSheet(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("addItemField"),
         )
+        if (folderLinks.isNotEmpty()) {
+            Text(
+                com.davidgeorgehope.hopesvoice.data.FolderLinks.HEADING,
+                fontWeight = FontWeight.SemiBold,
+                color = Ink.copy(alpha = 0.7f),
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 240.dp)
+                    .verticalScroll(rememberScrollState())
+                    .testTag("editorFolderLink"),
+            ) {
+                FolderLinkRow(com.davidgeorgehope.hopesvoice.data.FolderLinks.NEW_FOLDER, link == null, "folderLinkNew") { link = null }
+                folderLinks.forEach { folder ->
+                    FolderLinkRow(folder.name, link == folder.id, "folderLink-${folder.id}") {
+                        // Like iOS, the button keeps its own label; an empty label takes the folder's name.
+                        if (text.isBlank()) text = folder.name.take(40)
+                        link = folder.id
+                    }
+                }
+            }
+        }
         Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { if (text.trim().isNotEmpty()) onAdd(text.trim()) },
+                onClick = { if (text.trim().isNotEmpty()) onAdd(text.trim(), link) },
                 colors = ButtonDefaults.buttonColors(containerColor = SpeakGreen),
                 modifier = Modifier.heightIn(min = 52.dp).testTag("addItemConfirm"),
             ) { Text("Add", fontWeight = FontWeight.SemiBold) }
             TextButton(onClick = onClose) { Text("Cancel", color = Ink, fontWeight = FontWeight.SemiBold) }
         }
+    }
+}
+
+@Composable
+private fun FolderLinkRow(name: String, selected: Boolean, tag: String, onPick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onPick)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.RadioButton(selected = selected, onClick = null)
+        Text(name, color = Ink, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
