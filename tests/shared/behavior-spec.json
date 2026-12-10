@@ -1,6 +1,6 @@
 {
  "format": "hopesvoice.behavior-spec/v1",
- "about": "Platform-neutral behavior spec run by both apps: ios/BestWishes/BestWishesUITests/SharedSpecUITests.swift and android/app/src/androidTest/.../SharedSpecTest.kt. The runners only act and observe; tests/shared/check.py judges. Steps marked from_gate repeat the locked iOS behavior gate (BehaviorGateUITests testStarterBoardScript / testFolderNavigationScript and its spoken.txt); the rest are spec-only checks. Board labels are what the button shows; 'spoken' is every utterance in order, a spoken sentence being its words joined by one space.",
+ "about": "Platform-neutral behavior spec run by both apps: ios/BestWishes/BestWishesUITests/SharedSpecUITests.swift and android/app/src/androidTest/.../SharedSpecTest.kt. The runners only act and observe; tests/shared/check.py judges. Steps marked from_gate repeat the locked iOS behavior gate (BehaviorGateUITests testStarterBoardScript / testFolderNavigationScript and its spoken.txt); the rest are spec-only checks. A launch step may carry \"starter\" and \"not_ready\", a starter preset (#172) applied as the app starts, like the -StarterBoard / -NotReady launch arguments. tap_bar taps the message bar itself, which speaks the sentence on the default compact bar. Board labels are what the button shows; 'spoken' is every utterance in order, a spoken sentence being its words joined by one space.",
  "scenarios": [
   {
    "id": "starter-words",
@@ -36,6 +36,19 @@
     {"id": "cleared", "action": "clear", "from_gate": true, "expect": {"strip": []}}
    ],
    "spoken": ["word 2-1", "word 2-3", "word 2-1 word 2-3"]
+  },
+  {
+   "id": "starter-few-words",
+   "from": "StarterVocabUITests.testComingSoonAndShowMore",
+   "board": "the default install, offline, started with A few words and the rest coming soon (#172)",
+   "steps": [
+    {"id": "cold-launch", "action": "launch", "starter": "aFewWords", "not_ready": "comingSoon", "settle": 5, "expect": {"strip": [], "visible": ["want", "more"]}},
+    {"id": "tap-word-want", "action": "tap_word", "label": "want", "expect": {"strip": ["want"]}},
+    {"id": "tap-coming-soon-my", "action": "tap_word", "label": "my", "expect": {"strip": ["want"]}},
+    {"id": "tap-word-more", "action": "tap_word", "label": "more", "expect": {"strip": ["want", "more"]}},
+    {"id": "tap-bar-speaks", "action": "tap_bar", "wait": 4}
+   ],
+   "spoken": ["want", "more", "want more"]
   }
  ]
 }

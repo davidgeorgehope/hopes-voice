@@ -10,6 +10,11 @@ data class VoiceSettings(
     val voiceId: String = "",
     val rate: Double = 1.0,
     val pitch: Double = 1.0,
+    /**
+     * Buttons speak with the device voice instead of their recorded voice clip (#172), as the iOS Settings choice
+     * "Buttons speak with". Off by default: a button with a clip plays it; typed words and phrases use the device voice.
+     */
+    val buttonsUseDeviceVoice: Boolean = false,
 ) {
     fun clamped(): VoiceSettings = copy(rate = snap(rate.coerceIn(RATE_MIN, RATE_MAX)), pitch = snap(pitch.coerceIn(PITCH_MIN, PITCH_MAX)))
     fun stepRate(direction: Int): VoiceSettings = copy(rate = rate + STEP * direction).clamped()

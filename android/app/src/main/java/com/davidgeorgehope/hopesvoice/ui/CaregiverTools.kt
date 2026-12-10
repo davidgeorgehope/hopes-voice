@@ -172,6 +172,8 @@ fun SettingsSheet(
     onGridRows: (Int) -> Unit = {},
     onShowMessageVolume: (Boolean) -> Unit = {},
     onShowRecents: (Boolean) -> Unit = {},
+    onStarterBoard: (com.davidgeorgehope.hopesvoice.data.StarterBoard, com.davidgeorgehope.hopesvoice.data.NotReadyStyle) -> Unit = { _, _ -> },
+    onShowMoreWords: () -> Unit = {},
     onSwitchScan: (SwitchScanSettings) -> Unit = {},
     onOpenScanSetup: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
@@ -391,6 +393,9 @@ fun SettingsSheet(
                     Text(if (state.showRecents) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
                 }
             }
+            if (!state.usesImportedBoard) {
+                StarterRows(state, onStarterBoard, onShowMoreWords)
+            }
             Text("Switches", fontWeight = FontWeight.SemiBold, color = Ink)
             Text(
                 "A highlight moves across the board. A switch or the Space bar chooses the highlighted button. A second switch, or Enter, can move the highlight.",
@@ -491,6 +496,43 @@ fun SettingsSheet(
     }
 }
 
+/**
+ * Settings › Start with (#172), as iOS Board settings: how full Home starts, how words not ready yet look, and
+ * "Show a few more words". Choosing a preset applies it to Home right away.
+ */
+@Composable
+private fun StarterRows(
+    state: BoardUiState,
+    onStarterBoard: (com.davidgeorgehope.hopesvoice.data.StarterBoard, com.davidgeorgehope.hopesvoice.data.NotReadyStyle) -> Unit,
+    onShowMoreWords: () -> Unit,
+) {
+    val board = state.starterBoard ?: com.davidgeorgehope.hopesvoice.data.StarterBoard.CORE_AND_FOLDERS
+    val style = state.notReadyStyle
+    Text("Start with", fontWeight = FontWeight.SemiBold, color = Ink)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsStarterBoard")) {
+        for (b in com.davidgeorgehope.hopesvoice.data.StarterBoard.entries) {
+            ModeChip(b.title, board == b, "starterBoard-${b.raw}") { onStarterBoard(b, style) }
+        }
+    }
+    Text(board.detail, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+    Text("Words not ready yet", fontWeight = FontWeight.SemiBold, color = Ink)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsNotReadyStyle")) {
+        for (st in com.davidgeorgehope.hopesvoice.data.NotReadyStyle.entries) {
+            ModeChip(st.title, style == st, "notReady-${st.raw}") { onStarterBoard(board, st) }
+        }
+    }
+    Text(
+        "Empty spots leave a gap. Coming soon keeps the button, dimmed, so the child can see it is on the way.",
+        color = Ink.copy(alpha = 0.7f),
+        fontSize = 14.sp,
+    )
+    if (state.canShowMoreWords) {
+        TextButton(onClick = onShowMoreWords, modifier = Modifier.testTag("settingsShowMoreWords")) {
+            Text("Show a few more words", color = Ink, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
 /** Settings › Voice (#165): device voice, rate and pitch (iOS ranges and steps), and Try it. */
 @Composable
 private fun VoiceRows(
@@ -500,6 +542,17 @@ private fun VoiceRows(
     onTry: () -> Unit,
 ) {
     Text("Voice", fontWeight = FontWeight.SemiBold, color = Ink)
+    Text("Buttons speak with", color = Ink)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsButtonVoice")) {
+        ModeChip("Recorded voice (Eve)", !voice.buttonsUseDeviceVoice, "buttonVoice-recorded") { onVoice(voice.copy(buttonsUseDeviceVoice = false)) }
+        ModeChip("A voice on this device", voice.buttonsUseDeviceVoice, "buttonVoice-device") { onVoice(voice.copy(buttonsUseDeviceVoice = true)) }
+    }
+    Text(
+        if (voice.buttonsUseDeviceVoice) "Every button, typed word and phrase uses the device voice, so a whole message sounds like one sentence."
+        else "Buttons play their recorded voice. Typed words and phrases use the device voice, rate and pitch.",
+        color = Ink.copy(alpha = 0.7f),
+        fontSize = 14.sp,
+    )
     val options = remember { choices() }
     if (options.isNotEmpty()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsVoicePicker")) {

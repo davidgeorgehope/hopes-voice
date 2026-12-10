@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * Launch extras for UI tests and the speed gate, mirroring the iOS launch arguments
- * (-ClearImportedBoard, -ImportBoard PATH, -PerfHangWatch, -PerfBurst N). Only debug and perf builds honor them
+ * (-ClearImportedBoard, -ImportBoard PATH, -PerfHangWatch, -PerfBurst N, -StarterBoard B, -NotReady S). Only debug and perf builds honor them
  * (BuildConfig.TEST_HOOKS); a release build ignores every extra here.
  */
 data class LaunchHooks(
@@ -18,6 +18,9 @@ data class LaunchHooks(
     val perfTrace: Boolean = false,
     val hangWatch: Boolean = false,
     val burstRounds: Int = 0,
+    /** -StarterBoard aFewWords|coreWords|coreAndFolders and -NotReady hidden|comingSoon, as iOS (#172). */
+    val starterBoard: com.davidgeorgehope.hopesvoice.data.StarterBoard? = null,
+    val notReady: com.davidgeorgehope.hopesvoice.data.NotReadyStyle? = null,
 ) {
     val perf: Boolean get() = perfTrace || hangWatch || burstRounds > 0
 
@@ -34,6 +37,8 @@ data class LaunchHooks(
         const val PERF_TRACE = "PerfTrace"
         const val PERF_HANG_WATCH = "PerfHangWatch"
         const val PERF_BURST = "PerfBurst"
+        const val STARTER_BOARD = "StarterBoard"
+        const val NOT_READY = "NotReady"
 
         fun from(intent: Intent?, allowed: Boolean): LaunchHooks {
             if (!allowed || intent == null) return LaunchHooks(enabled = allowed)
@@ -44,6 +49,8 @@ data class LaunchHooks(
                 perfTrace = intent.getBooleanExtra(PERF_TRACE, false),
                 hangWatch = intent.getBooleanExtra(PERF_HANG_WATCH, false),
                 burstRounds = intent.getIntExtra(PERF_BURST, 0),
+                starterBoard = com.davidgeorgehope.hopesvoice.data.StarterBoard.decode(intent.getStringExtra(STARTER_BOARD)),
+                notReady = com.davidgeorgehope.hopesvoice.data.NotReadyStyle.decode(intent.getStringExtra(NOT_READY)),
             )
         }
     }

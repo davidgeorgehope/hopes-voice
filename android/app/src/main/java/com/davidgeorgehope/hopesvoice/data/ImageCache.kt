@@ -72,6 +72,20 @@ class ImageCache(
         }
     }
 
+    /**
+     * Keep the word's server voice clip (`audio_url`, an MP3) on the device so it plays offline next time (#172), as
+     * iOS caches it. Returns true when a clip is on disk afterwards. Never replaces one that is already there.
+     */
+    fun fetchAudio(slug: String, audioUrl: String): Boolean {
+        if (store.hasAudio(slug)) return true
+        val url = resolveAssetUrl(baseUrl, audioUrl) ?: return false
+        return try {
+            store.writeAudio(slug, http.get(url))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     companion object {
         fun resolveAssetUrl(baseUrl: String, imageUrl: String): String? {
             val path = imageUrl.trim()

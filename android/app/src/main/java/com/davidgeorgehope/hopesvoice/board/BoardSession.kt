@@ -40,6 +40,7 @@ import com.davidgeorgehope.hopesvoice.data.FolderShareIO
 import com.davidgeorgehope.hopesvoice.data.ImportedBoard
 import com.davidgeorgehope.hopesvoice.data.ImportedBoardStore
 import com.davidgeorgehope.hopesvoice.data.isTypedSlug
+import com.davidgeorgehope.hopesvoice.speech.SpeechPart
 import com.davidgeorgehope.hopesvoice.data.WordForms
 import com.davidgeorgehope.hopesvoice.data.WordClass
 import com.davidgeorgehope.hopesvoice.data.VoiceStore
@@ -179,6 +180,11 @@ data class BoardUiState(
     val voiceListening: Boolean = false,
     val voiceError: String? = null,
     val comingSoon: Set<String> = emptySet(),
+    /** Starting-board preset and how not-ready words look (#172); null until a caregiver picks one. */
+    val starterBoard: com.davidgeorgehope.hopesvoice.data.StarterBoard? = null,
+    val notReadyStyle: com.davidgeorgehope.hopesvoice.data.NotReadyStyle = com.davidgeorgehope.hopesvoice.data.NotReadyStyle.COMING_SOON,
+    /** "Show a few more words" has a next group to reveal on Home (#172). */
+    val canShowMoreWords: Boolean = false,
     val hasSyncToken: Boolean = false,
     val syncStatus: String = "",
     val syncVersion: Int = 0,
@@ -418,6 +424,12 @@ class BoardSession(
             }
             val coreThenFolders = CoreWords.items(existing = existing, folders = folders)
             val coreSlugs = coreThenFolders.take(CoreWords.WORDS.size).map { it.slug }.toSet()
+            homeAllItems = BoardOverlayApplier.applyHome(
+                coreThenFolders = coreThenFolders,
+                overlays = overlays.read(),
+                coreSlugs = coreSlugs,
+                includeHidden = true,
+            )
             val items = BoardOverlayApplier.applyHome(
                 coreThenFolders = coreThenFolders,
                 overlays = overlays.read(),
@@ -535,8 +547,15 @@ class BoardSession(
         }
     }
 
+    /** A dimmed "coming soon" button (#172): shown on the board but does nothing when tapped. */
+    fun isComingSoon(item: BoardItem): Boolean {
+        val soon = state.comingSoon
+        if (soon.isEmpty()) return false
+        return item.slug in soon || (item is BoardItem.Folder && "folder:${item.slug}" in soon)
+    }
+
     fun tap(item: BoardItem) {
-        if (item.slug in state.comingSoon) return
+        if (isComingSoon(item)) return
         val action = actions[item.slug]
         if (action != null) {
             performAction(action)
@@ -579,17 +598,11 @@ class BoardSession(
     fun speakBar() {
         val chips = state.strip.chips
         if (chips.isEmpty()) return
-        val mixed = chips.any { shouldPlayRecording(it) }
-        if (mixed) {
-            var first = true
-            for (chip in chips) {
-                if (shouldPlayRecording(chip)) {
-                    speakUtterance(chip.spokenText, recording = voices.read(chip.card.slug), consume = false, flush = first)
-                } else {
-                    speakUtterance(chip.spokenText, consume = false, flush = first)
-                }
-                first = false
-            }
+        val parts = speechParts(chips)
+        if (parts.any { it !is SpeechPart.Text }) {
+            val volume = if (preferences.read().showMessageVolume) pendingVolume.output else 1f
+            speaker.speakParts(parts, volume)
+            state = state.copy(lastSpoken = state.strip.spokenSentence)
             consumeVolumeIfNeeded()
         } else {
             speakUtterance(state.strip.spokenSentence)
@@ -918,7 +931,10 @@ class BoardSession(
             showRecents = prefs.showRecents,
             recentItems = recentItems(prefs),
             switchScan = prefs.switchScan,
-            comingSoon = syncStore?.comingSoon()?.toSet().orEmpty(),
+            comingSoon = overlays.read().let { o -> o.comingSoon - o.hidden },
+            starterBoard = prefs.starterBoard,
+            notReadyStyle = prefs.resolvedNotReadyStyle,
+            canShowMoreWords = canShowMoreWords(prefs),
             syncsMessageHistory = prefs.syncsMessageHistory,
             voice = prefs.voice,
             quickPhrases = phrases.read().phrases,
@@ -938,7 +954,53 @@ class BoardSession(
 
     private fun speakChip(card: WordCard, spoken: String, custom: String?) {
         val recording = if (custom == null && voices.has(card.slug)) voices.read(card.slug) else null
+        if (recording == null && custom == null) {
+            val clip = clipFor(card.slug, card.word)
+            if (clip != null) {
+                val volume = if (preferences.read().showMessageVolume) pendingVolume.output else 1f
+                if (!speaker.playClip(clip, spoken, volume, flush = true)) speaker.speak(spoken, volume, flush = true)
+                state = state.copy(lastSpoken = spoken)
+                consumeVolumeIfNeeded()
+                return
+            }
+        }
         speakUtterance(spoken, recording = recording)
+    }
+
+    /**
+     * The button's own voice clip (#172), as iOS SpeechPlayer: the bundled starter or server MP3 for that word. None
+     * for a typed word, a lone "I" (the clip says the letter), a button the caregiver renamed or gave other words to
+     * say (the clip still says the old word), a button of an imported board (its ids are not server words), or when
+     * Settings has buttons speak with the device voice.
+     */
+    private fun clipFor(slug: String, word: String): ByteArray? {
+        val store = assetStore ?: return null
+        if (isTypedSlug(slug) || word.trim() == "I" || state.usesImportedBoard) return null
+        if (preferences.read().voice.buttonsUseDeviceVoice) return null
+        val o = overlays.read()
+        if (!o.labels[slug].isNullOrBlank() || !o.speak[slug].isNullOrBlank()) return null
+        return store.readAudio(slug)
+    }
+
+    /** One message's parts in order; neighbouring device-voice words join into one sentence, as iOS speechPlan. */
+    private fun speechParts(chips: List<MessageChip>): List<SpeechPart> {
+        val parts = mutableListOf<SpeechPart>()
+        for (chip in chips) {
+            val recording = if (shouldPlayRecording(chip)) voices.read(chip.card.slug) else null
+            val clip = if (recording == null && chip.text == null) clipFor(chip.card.slug, chip.card.word) else null
+            val part = when {
+                recording != null -> SpeechPart.Recording(recording, chip.spokenText)
+                clip != null -> SpeechPart.Clip(clip, chip.spokenText)
+                else -> SpeechPart.Text(chip.spokenText)
+            }
+            val last = parts.lastOrNull()
+            if (part is SpeechPart.Text && last is SpeechPart.Text) {
+                parts[parts.size - 1] = SpeechPart.Text((last.text + " " + part.text).trim())
+            } else {
+                parts += part
+            }
+        }
+        return parts.filter { it.text.isNotBlank() || it !is SpeechPart.Text }
     }
 
     private fun shouldPlayRecording(chip: MessageChip): Boolean =
@@ -1301,7 +1363,11 @@ class BoardSession(
                     barBackground = document.profile.messageBar.background,
                     extra = document.profile.extra.mapNotNull { (k, v) -> (v as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { k to it } }.toMap(),
                 ),
-                voice = current.voice.copy(rate = document.profile.voice.rate, pitch = document.profile.voice.pitch).clamped(),
+                voice = current.voice.copy(
+                    rate = document.profile.voice.rate,
+                    pitch = document.profile.voice.pitch,
+                    buttonsUseDeviceVoice = document.profile.voice.buttonsUseDeviceVoice ?: current.voice.buttonsUseDeviceVoice,
+                ).clamped(),
             ),
         )
         preferences.read().look.let { look -> state = state.copy(boardBackgroundHex = look.backgroundHex, messageBarStyle = look.barStyle) }
@@ -1310,6 +1376,80 @@ class BoardSession(
         }
         indexImported(document)
         state = state.copy(importError = null)
+    }
+
+    /** Home's buttons in order, hidden and coming-soon ones included: the seats a starter preset manages (#172). */
+    private var homeAllItems: List<BoardItem> = emptyList()
+
+    private fun starterId(item: BoardItem): String = if (item is BoardItem.Folder) "folder:${item.slug}" else item.slug
+
+    private fun starterShownCount(prefs: ProfilePreferences, total: Int): Int =
+        prefs.starterShownCount?.coerceIn(0, total)
+            ?: com.davidgeorgehope.hopesvoice.data.StarterVocab.shownCount(prefs.resolvedStarterBoard, total)
+
+    private fun canShowMoreWords(prefs: ProfilePreferences = preferences.read()): Boolean {
+        if (imported.read() != null || homeAllItems.isEmpty()) return false
+        val total = homeAllItems.size
+        return com.davidgeorgehope.hopesvoice.data.StarterVocab.nextGroupEnd(starterShownCount(prefs, total), total) != null
+    }
+
+    /**
+     * Apply a starting-board preset to Home, as iOS applyStarterBoard: the first words stay, the rest become empty
+     * spots (hidden) or dimmed "coming soon" seats. Only Home's core words and buttons change; hides inside folders
+     * are left alone. Does nothing on an imported board. Reload Home afterwards.
+     */
+    suspend fun applyStarterBoard(board: com.davidgeorgehope.hopesvoice.data.StarterBoard, style: com.davidgeorgehope.hopesvoice.data.NotReadyStyle) {
+        if (imported.read() != null) return
+        if (homeAllItems.isEmpty()) loadHome()
+        val items = homeAllItems
+        if (items.isEmpty()) return
+        val count = com.davidgeorgehope.hopesvoice.data.StarterVocab.shownCount(board, items.size)
+        preferences.write(preferences.read().copy(starterBoard = board, notReadyStyle = style, starterShownCount = count))
+        val notReady = items.drop(count)
+        val current = overlays.read()
+        val managedSlugs = items.map { it.slug }.toSet()
+        val managedIds = items.map { starterId(it) }.toSet()
+        overlays.write(
+            current.copy(
+                hidden = current.hidden - managedSlugs +
+                    (if (style == com.davidgeorgehope.hopesvoice.data.NotReadyStyle.HIDDEN) notReady.map { it.slug } else emptyList()),
+                comingSoon = current.comingSoon - managedIds +
+                    (if (style == com.davidgeorgehope.hopesvoice.data.NotReadyStyle.COMING_SOON) notReady.map { starterId(it) } else emptyList()),
+            ),
+        )
+        loadHome()
+        publishPrefs()
+    }
+
+    /**
+     * Reveal the next group of Home buttons (12 words at a time, then the folders), as iOS showAFewMoreWords. Words
+     * already revealed stay. Returns false when everything is shown or the board is imported.
+     */
+    suspend fun showAFewMoreWords(): Boolean {
+        if (imported.read() != null) return false
+        if (homeAllItems.isEmpty()) loadHome()
+        val items = homeAllItems
+        val total = items.size
+        val prefs = preferences.read()
+        val current = starterShownCount(prefs, total)
+        val next = com.davidgeorgehope.hopesvoice.data.StarterVocab.nextGroupEnd(current, total) ?: return false
+        val revealed = items.subList(current, next)
+        val o = overlays.read()
+        overlays.write(
+            o.copy(
+                hidden = o.hidden - revealed.map { it.slug }.toSet(),
+                comingSoon = o.comingSoon - revealed.map { starterId(it) }.toSet(),
+            ),
+        )
+        preferences.write(
+            prefs.copy(
+                starterShownCount = next,
+                starterBoard = com.davidgeorgehope.hopesvoice.data.StarterVocab.board(next, total),
+            ),
+        )
+        loadHome()
+        publishPrefs()
+        return true
     }
 
     fun clearImport() {

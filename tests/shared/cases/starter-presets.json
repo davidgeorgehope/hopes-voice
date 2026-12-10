@@ -1,0 +1,52 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Starter presets (#172), as data both apps check. Home is the 36 core words then the family's folders (here two). A preset shows the first N Home buttons: A few words 12, Core words 36, Core words and folders all. The rest are dimmed coming-soon seats (not tappable) or empty spots (hidden), by the 'Words not ready yet' style. 'Show a few more words' reveals the next 12, then the folders, and moves the preset along. 'shown' counts the buttons the child can use; 'comingSoon' and 'hidden' count the rest; labels are core words or folder names. iOS: BestWishesTests/StarterVocabTests (testSharedStarterPresetCases). Android: test/StarterPresetsTest (sharedStarterPresetCases).",
+ "folders": ["Toys", "Food"],
+ "cases": [
+  {
+   "id": "default-shows-everything",
+   "steps": [],
+   "expect": {"shown": 38, "comingSoon": 0, "hidden": 0, "preset": "coreAndFolders", "canShowMore": false}
+  },
+  {
+   "id": "a-few-words-coming-soon",
+   "steps": [{"apply": "aFewWords", "style": "comingSoon"}],
+   "expect": {
+    "shown": 12, "comingSoon": 26, "hidden": 0, "preset": "aFewWords", "canShowMore": true,
+    "shownFirst": ["I", "you", "want", "more", "go", "stop", "help", "like", "not", "it", "that", "here"],
+    "comingSoonIncludes": ["my", "where", "Toys", "Food"],
+    "tapDoesNothing": ["my", "Toys"]
+   }
+  },
+  {
+   "id": "a-few-words-empty-spots",
+   "steps": [{"apply": "aFewWords", "style": "hidden"}],
+   "expect": {"shown": 12, "comingSoon": 0, "hidden": 26, "preset": "aFewWords", "canShowMore": true, "hiddenIncludes": ["my", "Toys"]}
+  },
+  {
+   "id": "core-words",
+   "steps": [{"apply": "coreWords", "style": "comingSoon"}],
+   "expect": {"shown": 36, "comingSoon": 2, "hidden": 0, "preset": "coreWords", "canShowMore": true, "comingSoonIncludes": ["Toys", "Food"]}
+  },
+  {
+   "id": "show-more-once",
+   "steps": [{"apply": "aFewWords", "style": "comingSoon"}, {"showMore": true}],
+   "expect": {"shown": 24, "comingSoon": 14, "hidden": 0, "preset": "coreWords", "canShowMore": true, "comingSoonIncludes": ["big", "Toys"]}
+  },
+  {
+   "id": "show-more-to-the-folders",
+   "steps": [{"apply": "aFewWords", "style": "hidden"}, {"showMore": true}, {"showMore": true}, {"showMore": true}, {"showMore": false}],
+   "expect": {"shown": 38, "comingSoon": 0, "hidden": 0, "preset": "coreAndFolders", "canShowMore": false}
+  },
+  {
+   "id": "changing-the-style-moves-the-seats",
+   "steps": [{"apply": "aFewWords", "style": "comingSoon"}, {"apply": "aFewWords", "style": "hidden"}],
+   "expect": {"shown": 12, "comingSoon": 0, "hidden": 26, "preset": "aFewWords", "canShowMore": true}
+  },
+  {
+   "id": "back-to-everything",
+   "steps": [{"apply": "aFewWords", "style": "comingSoon"}, {"apply": "coreAndFolders", "style": "comingSoon"}],
+   "expect": {"shown": 38, "comingSoon": 0, "hidden": 0, "preset": "coreAndFolders", "canShowMore": false}
+  }
+ ]
+}

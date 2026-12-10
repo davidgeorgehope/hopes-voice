@@ -104,6 +104,66 @@ final class StarterVocabTests: XCTestCase {
         XCTAssertTrue(store.slots(rows: 8, columns: 6, editing: false).allSatisfy { !$0.isComingSoon && !$0.isHidden })
     }
 
+    /// tests/shared/cases/starter-presets.json: the same starter preset cases Android checks (#172).
+    func testSharedStarterPresetCases() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/starter-presets.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let names = shared["folders"] as! [String]
+        let cases = shared["cases"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(cases.count, 6)
+        for c in cases {
+            let id = c["id"] as! String
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("bw-starter-shared-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+            let store = CardStore(api: APIClient(baseURL: APIClient.unreachableBaseURL), cache: AssetCache(root: root), player: SpeechPlayer())
+            let folders = names.map { BoardFolder(id: $0.lowercased(), name: $0, parentId: nil, memberSlugs: []) }
+            store.seedLocalBoard(cards: [], folders: folders)
+            store.messageBar.speakOnTap = false
+            store.setHomeLayout(.coreWords)
+            for step in c["steps"] as! [[String: Any]] {
+                if let raw = step["apply"] as? String {
+                    store.applyStarterBoard(StarterBoard(rawValue: raw)!, style: NotReadyStyle(rawValue: step["style"] as! String)!)
+                }
+                if let want = step["showMore"] as? Bool {
+                    XCTAssertEqual(store.showAFewMoreWords(), want, "\(id) showMore")
+                }
+            }
+            let expect = c["expect"] as! [String: Any]
+            let all = store.coreHomeAllItems
+            func label(_ item: BoardItem) -> String {
+                switch item {
+                case .word(let card): return card.word
+                case .folder(let folder): return folder.name
+                }
+            }
+            let shown = all.filter { store.visibility(of: $0.id) == .shown }.map(label)
+            let soon = all.filter { store.visibility(of: $0.id) == .comingSoon }.map(label)
+            let hidden = all.filter { store.visibility(of: $0.id) == .hidden }.map(label)
+            XCTAssertEqual(shown.count, expect["shown"] as? Int, "\(id) shown")
+            XCTAssertEqual(soon.count, expect["comingSoon"] as? Int, "\(id) comingSoon")
+            XCTAssertEqual(hidden.count, expect["hidden"] as? Int, "\(id) hidden")
+            XCTAssertEqual(store.settings.resolvedStarterBoard.rawValue, expect["preset"] as? String, "\(id) preset")
+            XCTAssertEqual(store.canShowMoreWords, expect["canShowMore"] as? Bool, "\(id) canShowMore")
+            if let first = expect["shownFirst"] as? [String] {
+                XCTAssertEqual(Array(shown.prefix(first.count)), first, "\(id) shownFirst")
+            }
+            for name in expect["comingSoonIncludes"] as? [String] ?? [] {
+                XCTAssertTrue(soon.contains(name), "\(id) \(name) coming soon")
+            }
+            for name in expect["hiddenIncludes"] as? [String] ?? [] {
+                XCTAssertTrue(hidden.contains(name), "\(id) \(name) hidden")
+            }
+            for name in expect["tapDoesNothing"] as? [String] ?? [] {
+                guard let item = all.first(where: { label($0) == name }) else { XCTFail("\(id) no \(name)"); continue }
+                store.select(item)
+                XCTAssertTrue(store.strip.chips.isEmpty, "\(id) tapping \(name) adds nothing")
+            }
+        }
+    }
+
     func testComingSoonSurvivesAReloadAndABackup() throws {
         let store = try makeStore()
         store.applyStarterBoard(.aFewWords, style: .comingSoon)

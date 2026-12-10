@@ -15,7 +15,7 @@ import json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC = json.load(open(os.path.join(HERE, "behavior-spec.json")))
 GAPS = json.load(open(os.path.join(HERE, "known-gaps.json")))["gaps"]
-ACTIONS = {"launch", "relaunch", "tap_word", "tap_folder", "back", "home", "speak", "backspace", "clear"}
+ACTIONS = {"launch", "relaunch", "tap_word", "tap_folder", "back", "home", "speak", "tap_bar", "backspace", "clear"}
 
 
 def validate():
@@ -94,6 +94,7 @@ def spoken_android(lines):
     for line in lines:
         line = line.rstrip("\n")
         if line.startswith("utterance text="): out.append(line[len("utterance text="):])
+        elif line.startswith("clip text="): out.append(line[len("clip text="):])
         elif line.startswith("recording bytes="): out.append("<recording>")
     return out
 
