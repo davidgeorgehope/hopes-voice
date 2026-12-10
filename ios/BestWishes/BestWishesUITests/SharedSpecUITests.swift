@@ -78,7 +78,11 @@ final class SharedSpecUITests: XCTestCase {
                 if let error = launch(["-ImportBoard", board], wait: 90) { return error }
                 pause(step["settle"] as? Double ?? 25)
             } else {
-                if let error = launch([], wait: 40) { return error }
+                // A starter preset (#172) rides on the launch arguments the app already honors.
+                var arguments: [String] = []
+                if let starter = step["starter"] as? String { arguments += ["-StarterBoard", starter] }
+                if let notReady = step["not_ready"] as? String { arguments += ["-NotReady", notReady] }
+                if let error = launch(arguments, wait: 40) { return error }
                 pause(step["settle"] as? Double ?? 3)
             }
             return nil
@@ -91,6 +95,8 @@ final class SharedSpecUITests: XCTestCase {
         case "back": return tap(app.buttons["folderBack"], "Back")
         case "home": return tap(app.buttons["folderHome"], "Home")
         case "speak": return tap(any["speakSentence"], "Speak")
+        // The message bar itself: on the default compact bar a tap speaks the sentence.
+        case "tap_bar": return tap(any["sentenceStrip"].firstMatch, "message bar")
         case "backspace": return tap(any["backspaceSentence"], "Backspace")
         case "clear": return tap(any["clearSentence"], "Clear")
         default: return "unknown action"

@@ -121,11 +121,14 @@ class BoardViewModel(
     private val _state = MutableStateFlow(decorate(session.state))
     val state: StateFlow<BoardUiState> = _state.asStateFlow()
 
+    /** The launch load (restore the last board); launch hooks that change the board wait for it. */
+    private var initialLoad: kotlinx.coroutines.Job? = null
+
     init {
         scanner.onActivate = { target -> activateScan(target.id) }
         scanner.onCue = { name -> session.speakCue(name) }
         // Factory sets syncStore after construction via attachSync; tests leave it unset.
-        loadThenWarm { session.restoreLastBoard() }
+        initialLoad = loadThenWarm { session.restoreLastBoard() }
         viewModelScope.launch {
             while (true) {
                 delay(2_000)
@@ -321,6 +324,8 @@ class BoardViewModel(
             publish()
             return
         }
+        // A dimmed "coming soon" button (#172) neither speaks nor opens.
+        if (session.isComingSoon(item)) return
         if (!session.acceptTouch()) return
         PerfTrace.settle(if (item is BoardItem.Folder) "nav-open" else "tap")
         PerfTrace.markTouch(if (item is BoardItem.Folder) "nav-shown" else "tap-shown")
@@ -340,6 +345,7 @@ class BoardViewModel(
 
     fun onLongPress(item: BoardItem) {
         if (isEditing && caregiver.isCaregiver) return
+        if (session.isComingSoon(item)) return
         if (item is BoardItem.Word) {
             if (session.openForms(item.card)) publish()
         }
@@ -715,6 +721,27 @@ class BoardViewModel(
 
     fun setShowMessageVolume(value: Boolean) {
         updatePreferences(session.preferences().copy(showMessageVolume = value))
+    }
+
+    /** Settings › Start with (#172): a caregiver picks how full Home starts and how not-ready words look. */
+    fun setStarterBoard(board: com.davidgeorgehope.hopesvoice.data.StarterBoard, style: com.davidgeorgehope.hopesvoice.data.NotReadyStyle) {
+        if (!caregiver.isCaregiver) return
+        loadThenWarm { session.applyStarterBoard(board, style) }
+    }
+
+    /** "Show a few more words" (#172): the next group of Home buttons comes onto the board. */
+    fun showAFewMoreWords() {
+        if (!caregiver.isCaregiver) return
+        loadThenWarm { session.showAFewMoreWords() }
+    }
+
+    /** Launch hook only (debug and perf builds): -StarterBoard / -NotReady, as the iOS launch arguments. */
+    internal fun applyStarterFromLaunch(board: com.davidgeorgehope.hopesvoice.data.StarterBoard, style: com.davidgeorgehope.hopesvoice.data.NotReadyStyle) {
+        // After the launch load, as iOS waits for the board, so the two never write the board state at once.
+        viewModelScope.launch {
+            initialLoad?.join()
+            loadThenWarm { session.applyStarterBoard(board, style) }
+        }
     }
 
     fun setShowRecents(value: Boolean) {
@@ -1171,9 +1198,9 @@ class BoardViewModel(
         return paths.mapValues { (slug, path) -> pictureRevisions[slug]?.let { "$path#r$it" } ?: path }
     }
 
-    private fun loadThenWarm(block: suspend () -> Unit) {
+    private fun loadThenWarm(block: suspend () -> Unit): kotlinx.coroutines.Job {
         val held = PerfTrace.hold()
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { block() }
                 publish()
@@ -1192,6 +1219,9 @@ class BoardViewModel(
                 val url = item.imageUrl
                 if (!url.isNullOrBlank()) {
                     cache.fetch(item.slug, url)
+                }
+                if (item is BoardItem.Word && item.card.audioUrl.isNotBlank()) {
+                    cache.fetchAudio(item.slug, item.card.audioUrl)
                 }
             }
             publish()
@@ -1248,6 +1278,8 @@ class BoardViewModel(
                 if (profile.id == profiles.active.id) {
                     com.davidgeorgehope.hopesvoice.data.StarterPack.seedIfNew(identity, store, imported, openStarterFile)
                 }
+                // Starter words play their bundled voice clips, on installs seeded before the clips shipped too (#172).
+                com.davidgeorgehope.hopesvoice.data.StarterPack.installVoices(store, openStarterFile)
                 val syncStore = FileSyncStore(
                     dir = dir,
                     overlays = overlays,

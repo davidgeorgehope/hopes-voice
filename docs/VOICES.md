@@ -4,9 +4,17 @@ Hope's Voice speaks with three kinds of voice. Everything works offline once set
 
 | Voice | What it is | Default? |
 |---|---|---|
-| Recorded voice | The shipped recorded clips for buttons | Yes, for buttons |
+| Recorded voice | The shipped recorded clips for buttons (iOS and Android) | Yes, for buttons |
+| Android voices | The device's text-to-speech voices, with rate and pitch | Yes on Android, for typed words, phrases and buttons with no clip |
 | Apple voices | iOS system voices. Premium and Enhanced are preferred automatically when installed. iOS Personal Voice is listed once allowed | Yes, for typed words |
 | Kokoro (iOS, opt-in) | A natural-sounding neural voice that runs on the device | No. A caregiver turns it on in Settings |
+
+## Recorded voice clips
+
+- **What:** one short MP3 per word (mono, 24 kHz, 128 kbps). The 36 starter words ship inside both apps: `ios/BestWishes/BestWishes/StarterPack/*.mp3` and a byte-identical copy in `android/app/src/main/assets/starter/` (Android `StarterPackTest` checks they match). Together they are about 0.5 MB. Other words' clips come from the server (`audio_url`) and are kept on the device.
+- **Where they come from:** the Hope's Voice server made them from the word's text with xAI's text-to-speech (the "Eve" voice), the same way it makes clips for new buttons. No other voice, app or recording was copied.
+- **License:** under xAI's terms the customer owns the output, so the clips belong to this project and ship under the repository's MIT license. They are not from an open-source voice model; Kokoro (below) is the open-model voice.
+- **When a clip does not play:** a typed word, a phrase, a button with custom spoken text (on Android also a renamed button), a lone "I" (the clip says the letter), and Settings › Voice › Buttons speak with › A voice on this device. A caregiver's own recording for a button always plays first.
 
 ## Kokoro on iOS
 

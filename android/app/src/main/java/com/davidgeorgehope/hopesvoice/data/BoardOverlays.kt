@@ -26,6 +26,11 @@ data class BoardOverlays(
     val followUps: Map<String, ButtonFollowUp> = emptyMap(),
     val addedWords: List<AddedWord> = emptyList(),
     val addedFolders: List<AddedFolder> = emptyList(),
+    /**
+     * Buttons shown dimmed and not tappable ("coming soon", #172): word slugs, and folders as "folder:<slug>", the
+     * same ids as iOS, so sync carries them both ways.
+     */
+    val comingSoon: Set<String> = emptySet(),
 ) {
     fun isRemoved(slug: String): Boolean = slug in hidden || slug in deleted
 
@@ -243,6 +248,7 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
                     "followUps" to follow,
                     "addedWords" to addedWords,
                     "addedFolders" to addedFolders,
+                    "comingSoon" to stringList(value.comingSoon.sorted()),
                 ),
             ).toString()
         }
@@ -303,6 +309,7 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
                 followUps = follow,
                 addedWords = addedWords,
                 addedFolders = addedFolders,
+                comingSoon = stringSet("comingSoon"),
             )
         }
     }

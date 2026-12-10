@@ -228,6 +228,8 @@ class MainActivity : ComponentActivity() {
                     },
                     onTapRecent = viewModel::tapRecent,
                     onShowRecents = viewModel::setShowRecents,
+                    onStarterBoard = viewModel::setStarterBoard,
+                    onShowMoreWords = viewModel::showAFewMoreWords,
                     onSwitchScan = viewModel::setSwitchScan,
                     onOpenScanSetup = viewModel::openScanSetup,
                     onCloseScanSetup = viewModel::closeScanSetup,
@@ -288,6 +290,7 @@ class MainActivity : ComponentActivity() {
         }
         if (!fresh) return
         if (hooks.clearImportedBoard) viewModel.clearImportFromLaunch()
+        hooks.starterBoard?.let { viewModel.applyStarterFromLaunch(it, hooks.notReady ?: com.davidgeorgehope.hopesvoice.data.NotReadyStyle.COMING_SOON) }
         hooks.boardFile(base)?.takeIf { it.isFile }?.let { file ->
             viewModel.importBoardFromLaunch(file.readText(Charsets.UTF_8), file.parentFile)
         }

@@ -214,6 +214,8 @@ fun BoardScreen(
     onPlayRecording: () -> Unit = {},
     onTapRecent: (BoardItem) -> Unit = {},
     onShowRecents: (Boolean) -> Unit = {},
+    onStarterBoard: (com.davidgeorgehope.hopesvoice.data.StarterBoard, com.davidgeorgehope.hopesvoice.data.NotReadyStyle) -> Unit = { _, _ -> },
+    onShowMoreWords: () -> Unit = {},
     onSwitchScan: (SwitchScanSettings) -> Unit = {},
     onOpenScanSetup: () -> Unit = {},
     onCloseScanSetup: () -> Unit = {},
@@ -345,6 +347,13 @@ fun BoardScreen(
             onSetPendingVolume = onSetPendingVolume,
             scanHighlightId = state.scanHighlightId,
         )
+        // As iOS: while a starter preset has more to reveal, a caregiver can grow Home from the board itself (#172).
+        if (state.isCaregiver && state.isHome && state.canShowMoreWords && !state.usesImportedBoard) {
+            Button(
+                onClick = onShowMoreWords,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("showMoreWords"),
+            ) { Text("Show a few more words", fontWeight = FontWeight.Bold) }
+        }
         if (state.isCaregiver && state.hintText != null) {
             HintBanner(text = state.hintText!!, onDismiss = onDismissHint, onDontShow = onSuppressHint)
         }
@@ -548,6 +557,8 @@ fun BoardScreen(
             onGridRows = onGridRows,
             onShowMessageVolume = onShowMessageVolume,
             onShowRecents = onShowRecents,
+            onStarterBoard = onStarterBoard,
+            onShowMoreWords = onShowMoreWords,
             onSwitchScan = onSwitchScan,
             onOpenScanSetup = onOpenScanSetup,
             onOpenHelp = onOpenHelp,

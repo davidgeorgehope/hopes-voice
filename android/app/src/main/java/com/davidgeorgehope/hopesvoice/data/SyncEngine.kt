@@ -162,7 +162,6 @@ class MemorySyncStore : SyncStore {
     var imported: BoardImportDocument? = null
     var history: List<MessageHistoryItem> = emptyList()
     var syncsHistory: Boolean = false
-    var extrasComingSoon: List<String> = emptyList()
     var extrasPositions: Map<String, Map<String, GridCoord>> = emptyMap()
     var extrasStyles: Map<String, CellStyle> = emptyMap()
 
@@ -190,7 +189,7 @@ class MemorySyncStore : SyncStore {
             board = board,
             overlays = SyncDoc.Overlays(
                 hidden = overlays.hidden.sorted(),
-                comingSoon = extrasComingSoon.sorted(),
+                comingSoon = overlays.comingSoon.sorted(),
                 order = overlays.order,
                 labels = overlays.labels,
                 positions = extrasPositions,
@@ -231,8 +230,8 @@ class MemorySyncStore : SyncStore {
             labels = value.labels,
             speak = value.speak,
             followUps = value.followUps,
+            comingSoon = value.comingSoon.toSet(),
         )
-        extrasComingSoon = value.comingSoon
         extrasPositions = value.positions
         extrasStyles = value.styles
     }
@@ -250,7 +249,7 @@ class MemorySyncStore : SyncStore {
         if (history != null) this.history = history
     }
 
-    override fun comingSoon(): List<String> = extrasComingSoon
+    override fun comingSoon(): List<String> = overlays.comingSoon.sorted()
     override fun overlayStyles(): Map<String, CellStyle> = extrasStyles
     override fun overlayPositions(): Map<String, Map<String, GridCoord>> = extrasPositions
 }
@@ -560,6 +559,16 @@ class FileSyncStore(
             dir.mkdirs()
             marker.writeText("1")
         }
+        // Coming-soon buttons used to live only in sync extras; the starter presets (#172) edit them in the overlays.
+        val comingSoonMarker = File(dir, "coming-soon-in-overlays")
+        if (!comingSoonMarker.exists()) {
+            val current = overlays.read()
+            if (extras.comingSoon.isNotEmpty() && current.comingSoon.isEmpty()) {
+                overlays.write(current.copy(comingSoon = extras.comingSoon.toSet()))
+            }
+            dir.mkdirs()
+            comingSoonMarker.writeText("1")
+        }
     }
 
     override fun loadState(): SyncState =
@@ -598,7 +607,7 @@ class FileSyncStore(
             board = board,
             overlays = SyncDoc.Overlays(
                 hidden = current.hidden.sorted(),
-                comingSoon = extras.comingSoon.sorted(),
+                comingSoon = current.comingSoon.sorted(),
                 order = current.order,
                 labels = current.labels,
                 positions = extras.positions,
@@ -645,6 +654,7 @@ class FileSyncStore(
                 labels = value.labels,
                 speak = value.speak,
                 followUps = value.followUps,
+                comingSoon = value.comingSoon.toSet(),
             ),
         )
         extras = SyncExtras(comingSoon = value.comingSoon, positions = value.positions, styles = value.styles)
@@ -669,7 +679,7 @@ class FileSyncStore(
         if (history != null) this.history.write(history)
     }
 
-    override fun comingSoon(): List<String> = extras.comingSoon
+    override fun comingSoon(): List<String> = overlays.read().comingSoon.sorted()
     override fun overlayStyles(): Map<String, CellStyle> = extras.styles
     override fun overlayPositions(): Map<String, Map<String, GridCoord>> = extras.positions
 }

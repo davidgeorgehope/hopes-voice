@@ -154,7 +154,13 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
 
     private fun playBytes(bytes: ByteArray, volume: Float) {
         try {
-            val ext = if (bytes.size >= 4 && bytes.decodeToString(0, 4) == "RIFF") "wav" else "m4a"
+            val ext = when {
+                bytes.size >= 4 && bytes.decodeToString(0, 4) == "RIFF" -> "wav"
+                // MP3 voice clips (#172): an ID3 tag or an MPEG frame sync.
+                bytes.size >= 3 && bytes.decodeToString(0, 3) == "ID3" -> "mp3"
+                bytes.size >= 2 && bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xE0) == 0xE0 -> "mp3"
+                else -> "m4a"
+            }
             val file = File(appContext.cacheDir, "hopesvoice-play-${UUID.randomUUID()}.$ext")
             file.writeBytes(bytes)
             val media = MediaPlayer()

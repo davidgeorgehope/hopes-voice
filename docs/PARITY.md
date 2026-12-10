@@ -27,7 +27,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Open folder restored after relaunch | yes | yes |  |
 | 36 core words home grid | yes | yes |  |
 | Fresh-install starter board (bundled starter words and pictures, offline) | yes | yes |  |
-| Starter presets (A few words / Core words / Core words and folders) and bundled starter voices | yes | no ([#172](https://github.com/davidgeorgehope/hopes-voice/issues/172)) | Android speaks starter words with the on-device voice. |
+| Starter presets (A few words / Core words / Core words and folders) and bundled starter voices | yes | yes |  |
 | Paged boards, page buttons | yes | yes |  |
 | Grid columns/rows per profile | yes | yes | Phone tiles follow the iOS compact rules: 10 pt margins, 8 pt gaps, at least 64 tall and stretched so whole rows fill the screen, a 15 pt word that shrinks to fit. Shared cases: tests/shared/cases/phone-tiles.json. |
 | Grid size per folder | yes | yes |  |

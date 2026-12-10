@@ -46,6 +46,8 @@ data class BoardImportVoice(
     val voiceId: String = "",
     val rate: Double = 1.0,
     val pitch: Double = 1.0,
+    /** Buttons speak with the device voice instead of their recorded clip; null keeps the profile's choice (#172). */
+    val buttonsUseDeviceVoice: Boolean? = null,
 ) {
     companion object {
         val DEFAULT = BoardImportVoice()
@@ -265,6 +267,7 @@ object BoardImport {
                 voiceId = voiceObj?.str("voiceId") ?: "",
                 rate = voiceObj?.double("rate") ?: 1.0,
                 pitch = voiceObj?.double("pitch") ?: 1.0,
+                buttonsUseDeviceVoice = voiceObj?.bool("buttonsUseDeviceVoice"),
             ),
             messageBar = BoardImportMessageBar(
                 enabled = barObj?.bool("enabled") ?: true,
@@ -338,12 +341,13 @@ object BoardImport {
             "homeBoard" to JsonPrimitive(profile.homeBoard),
             "grid" to JsonObject(mapOf("rows" to JsonPrimitive(profile.grid.rows), "cols" to JsonPrimitive(profile.grid.cols))),
             "voice" to JsonObject(
-                mapOf(
-                    "engine" to JsonPrimitive(profile.voice.engine),
-                    "voiceId" to JsonPrimitive(profile.voice.voiceId),
-                    "rate" to JsonPrimitive(profile.voice.rate),
-                    "pitch" to JsonPrimitive(profile.voice.pitch),
-                ),
+                buildMap {
+                    put("engine", JsonPrimitive(profile.voice.engine))
+                    put("voiceId", JsonPrimitive(profile.voice.voiceId))
+                    put("rate", JsonPrimitive(profile.voice.rate))
+                    put("pitch", JsonPrimitive(profile.voice.pitch))
+                    profile.voice.buttonsUseDeviceVoice?.let { put("buttonsUseDeviceVoice", JsonPrimitive(it)) }
+                },
             ),
             "messageBar" to JsonObject(
                 buildMap {

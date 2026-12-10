@@ -43,7 +43,16 @@ data class ProfilePreferences(
     val folderGridSizes: Map<String, FolderGridSize> = emptyMap(),
     /** Board background and message bar style (#169). */
     val look: BoardLook = BoardLook(),
+    /** Starting-board preset (#172). Null: never chosen, the whole Home shows. */
+    val starterBoard: StarterBoard? = null,
+    /** Words not ready yet: empty spots or dimmed "coming soon" (#172). Null means coming soon. */
+    val notReadyStyle: NotReadyStyle? = null,
+    /** How many leading Home seats are shown. Null follows [starterBoard]. */
+    val starterShownCount: Int? = null,
 ) {
+    val resolvedStarterBoard: StarterBoard get() = starterBoard ?: StarterBoard.CORE_AND_FOLDERS
+    val resolvedNotReadyStyle: NotReadyStyle get() = notReadyStyle ?: NotReadyStyle.COMING_SOON
+
     companion object {
         val DEFAULT = ProfilePreferences()
     }
@@ -133,6 +142,10 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     "voiceId" to JsonPrimitive(value.voice.voiceId),
                     "voiceRate" to JsonPrimitive(value.voice.rate),
                     "voicePitch" to JsonPrimitive(value.voice.pitch),
+                    "buttonsUseDeviceVoice" to JsonPrimitive(value.voice.buttonsUseDeviceVoice),
+                    "starterBoard" to (value.starterBoard?.let { JsonPrimitive(it.raw) } ?: kotlinx.serialization.json.JsonNull),
+                    "notReadyStyle" to (value.notReadyStyle?.let { JsonPrimitive(it.raw) } ?: kotlinx.serialization.json.JsonNull),
+                    "starterShownCount" to (value.starterShownCount?.let { JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull),
                     "openFolderPath" to JsonArray(
                         value.openFolderPath.map { JsonObject(mapOf("id" to JsonPrimitive(it.id), "name" to JsonPrimitive(it.name))) },
                     ),
@@ -231,7 +244,11 @@ class FileProfilePreferencesStore(private val file: File) : ProfilePreferencesSt
                     voiceId = obj["voiceId"]?.jsonPrimitive?.contentOrNull ?: "",
                     rate = obj["voiceRate"]?.jsonPrimitive?.doubleOrNull ?: 1.0,
                     pitch = obj["voicePitch"]?.jsonPrimitive?.doubleOrNull ?: 1.0,
+                    buttonsUseDeviceVoice = obj["buttonsUseDeviceVoice"]?.jsonPrimitive?.booleanOrNull ?: false,
                 ).clamped(),
+                starterBoard = StarterBoard.decode((obj["starterBoard"] as? JsonPrimitive)?.contentOrNull),
+                notReadyStyle = NotReadyStyle.decode((obj["notReadyStyle"] as? JsonPrimitive)?.contentOrNull),
+                starterShownCount = (obj["starterShownCount"] as? JsonPrimitive)?.intOrNull,
                 openFolderPath = (obj["openFolderPath"] as? JsonArray)?.mapNotNull { level ->
                     val o = level as? JsonObject ?: return@mapNotNull null
                     val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null

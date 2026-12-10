@@ -92,7 +92,7 @@ class SharedSpecTest {
         target.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
     }
 
-    private fun launch(importPath: String?) {
+    private fun launch(importPath: String?, starter: String? = null, notReady: String? = null) {
         scenario?.close()
         val intent = Intent(target, MainActivity::class.java)
             // Offline, like the iOS default install: nothing answers here, so the app uses what is on the device.
@@ -103,6 +103,9 @@ class SharedSpecTest {
             dest.writeText(asset(importPath))
             intent.putExtra(LaunchHooks.IMPORT_BOARD, dest.absolutePath)
         }
+        // A starter preset (#172), as the iOS -StarterBoard / -NotReady launch arguments.
+        if (starter != null) intent.putExtra(LaunchHooks.STARTER_BOARD, starter)
+        if (notReady != null) intent.putExtra(LaunchHooks.NOT_READY, notReady)
         scenario = ActivityScenario.launch(intent)
         compose.waitUntil(40_000) { tiles().isNotEmpty() }
     }
@@ -111,7 +114,7 @@ class SharedSpecTest {
         when (val action = step.getString("action")) {
             "launch" -> {
                 val import = step.optString("import").takeIf { it.isNotEmpty() }
-                launch(import)
+                launch(import, step.optString("starter").ifEmpty { null }, step.optString("not_ready").ifEmpty { null })
                 if (import != null) {
                     // The import runs in the background; wait for its first folder, at most the spec's settle time.
                     val first = step.optString("ready_label").takeIf { it.isNotEmpty() }
@@ -129,6 +132,8 @@ class SharedSpecTest {
             "back" -> tapTag("backButton")
             "home" -> tapTag("homeButton")
             "speak" -> tapTag("speakButton")
+            // The message bar itself: on the default compact bar a tap speaks the sentence.
+            "tap_bar" -> tapTag("messageBar")
             "backspace" -> tapTag("backspaceButton")
             "clear" -> tapTag("clearButton")
             else -> error("unknown action $action")
@@ -147,7 +152,9 @@ class SharedSpecTest {
     private fun tileMatcher(kind: String?, label: String) = SemanticsMatcher("$kind tile $label") { node ->
         val tag = node.config.getOrNull(SemanticsProperties.TestTag) ?: return@SemanticsMatcher false
         val desc = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ").orEmpty()
-        tag.startsWith("tile-") && (if (kind == null) desc == "Word $label" || desc == "Folder $label" else desc == "$kind $label")
+        // A dimmed coming-soon button (#172) is still on the board; its description says so after the label.
+        val name = desc.removeSuffix(", coming soon")
+        tag.startsWith("tile-") && (if (kind == null) name == "Word $label" || name == "Folder $label" else name == "$kind $label")
     }
 
     private fun findTile(label: String, kind: String? = null): SemanticsNode? =
