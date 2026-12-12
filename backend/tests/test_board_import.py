@@ -1,6 +1,6 @@
-from pathlib import Path
 import copy
 import json
+from pathlib import Path
 
 from app.board_import import validate
 

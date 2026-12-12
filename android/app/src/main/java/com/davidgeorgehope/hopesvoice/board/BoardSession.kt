@@ -1309,7 +1309,6 @@ class BoardSession(
         }
     }
 
-
     fun setRecordedVoice(slug: String, bytes: ByteArray): Boolean {
         val ok = voices.write(slug, bytes)
         refreshEditorVoice(slug)
@@ -1347,7 +1346,6 @@ class BoardSession(
         overlays.read().addedWords.firstOrNull { it.word.equals(word, ignoreCase = true) }?.let { return it.asCard() }
         return null
     }
-
 
     fun importBoard(document: BoardImportDocument, sidecarDir: File? = null) {
         val report = BoardImport.validate(document)

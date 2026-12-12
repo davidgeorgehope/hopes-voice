@@ -1,0 +1,30 @@
+# SwiftLint config (CI: .github/workflows/lint.yml, `swiftlint lint --strict` from ios/).
+# SwiftLint's default rule set minus size, naming and trailing-comma style rules, which would
+# flag hundreds of lines without catching bugs. Correctness rules stay on, including
+# force_cast and force_try in app code (tests relax them in BestWishesTests/.swiftlint.yml).
+disabled_rules:
+  - line_length
+  - identifier_name
+  - function_body_length
+  - cyclomatic_complexity
+  - large_tuple
+  - type_body_length
+  - file_length
+  - function_parameter_count
+  - nesting
+  - trailing_comma
+  - implicit_optional_initialization
+  - static_over_final_class
+  - multiple_closures_with_trailing_closure
+  - for_where
+  - optional_data_string_conversion
+  - vertical_whitespace
+  - trailing_whitespace
+  - trailing_newline
+  - statement_position
+
+excluded:
+  - DerivedData
+  - build
+  - .build
+  - Pods

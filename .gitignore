@@ -53,3 +53,6 @@ keystore.properties
 *.jks
 *.keystore
 ios/BestWishes/Vendor/
+
+# Lint tool downloads (scripts/lint.sh)
+.lint-tools/

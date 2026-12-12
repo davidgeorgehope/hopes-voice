@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Allow importing app.main when run from backend root or scripts/
@@ -17,8 +17,8 @@ import httpx
 
 from app.main import (
     DATA_DIR,
-    get_or_create_picture,
     generate_tts,
+    get_or_create_picture,
     public_urls,
     slugify,
     write_meta,
@@ -59,7 +59,7 @@ async def main(word: str) -> int:
         "audio_path": str(audio_file),
         "image_url": urls["image_url"],
         "audio_url": urls["audio_url"],
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "image_bytes": img_info["bytes"],
         "audio_bytes": tts_info["bytes"],
         "image_model": img_info["model"],

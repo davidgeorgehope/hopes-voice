@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Allow `python scripts/retrim_card_images.py` from the backend directory.
@@ -55,7 +55,7 @@ def main() -> int:
         print(f"No card images found under {data_dir / 'cards'}", file=sys.stderr)
         return 1
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     backup_dir = (
         args.backup_dir.expanduser().resolve()
         if args.backup_dir
@@ -85,7 +85,7 @@ def main() -> int:
             else:
                 unchanged += 1
                 print(f"  unchanged {rel}")
-        except Exception as exc:  # noqa: BLE001 — keep going through the batch
+        except Exception as exc:
             failed += 1
             # Restore this file from the backup we just made.
             shutil.copy2(dest, path)

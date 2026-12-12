@@ -1,0 +1,4 @@
+# Unit tests may force-cast and force-try: a crash there is a failing test, which is the point.
+disabled_rules:
+  - force_cast
+  - force_try

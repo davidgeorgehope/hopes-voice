@@ -21,6 +21,7 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
     private var player: MediaPlayer? = null
     private val queue = ArrayDeque<Queued>()
     private var playing = false
+
     @Volatile private var voiceSettings = com.davidgeorgehope.hopesvoice.data.VoiceSettings.DEFAULT
 
     private sealed class Queued {
@@ -42,6 +43,7 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
                 playing = false
                 playNext()
             }
+
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 playing = false

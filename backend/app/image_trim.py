@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from PIL import Image
 
@@ -17,12 +18,13 @@ def content_bbox(
     """Return the bounding box of non-near-white pixels, or None if the image is empty."""
     rgba = image.convert("RGBA")
     pixels = rgba.load()
+    assert pixels is not None  # RGBA images always expose pixel access
     width, height = rgba.size
     min_x, min_y = width, height
     max_x, max_y = -1, -1
     for y in range(height):
         for x in range(width):
-            r, g, b, a = pixels[x, y]
+            r, g, b, a = cast(tuple[int, int, int, int], pixels[x, y])
             is_background = a < 8 or (r >= white_threshold and g >= white_threshold and b >= white_threshold)
             if not is_background:
                 if x < min_x:

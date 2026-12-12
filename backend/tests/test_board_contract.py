@@ -2,6 +2,7 @@
 
 import pytest
 
+
 def test_empty_root_board_shape(client):
     resp = client.get("/v1/board")
     assert resp.status_code == 200

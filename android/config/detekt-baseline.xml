@@ -1,0 +1,22 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EmptyElseBlock:BoardViewModel.kt$BoardViewModel$if (!caregiver.isCaregiver) return</ID>
+    <ID>EmptyElseBlock:CaregiverToolsSmokeTest.kt$CaregiverToolsSmokeTest$if (!has(t)) { dumped = false; dumpTags() }</ID>
+    <ID>UnusedParameter:AccessSheets.kt$onHeard: (String) -&gt; Unit</ID>
+    <ID>UnusedParameter:BoardScreen.kt$onAddProfile: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:BoardScreen.kt$onCloseProfiles: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:BoardScreen.kt$onDeleteProfile: (String) -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:BoardScreen.kt$onDuplicateProfile: (String) -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:BoardScreen.kt$onRenameProfile: (String, String) -&gt; Unit = { _, _ -&gt; }</ID>
+    <ID>UnusedParameter:BoardScreen.kt$onSwitchProfile: (String) -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:CaregiverHelp.kt$CaregiverHelp$force: Boolean = false</ID>
+    <ID>UnusedParameter:KeyboardPage.kt$spoken: String? = null</ID>
+    <ID>UnusedParameter:SyncEngine.kt$SyncWorker$state: SyncState</ID>
+    <ID>UnusedParameter:SyncEngineTest.kt$SyncEngineTest$server: MemorySyncServer = MemorySyncServer()</ID>
+    <ID>UnusedParameter:VoiceAddSheet.kt$onEnded: () -&gt; Unit</ID>
+    <ID>UnusedPrivateMember:BoardRecentsTest.kt$BoardRecentsTest$private fun word(session: BoardSession, slug: String)</ID>
+    <ID>UnusedPrivateProperty:BoardSession.kt$BoardSession$private val syncStore: SyncStore? = null</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -127,7 +127,11 @@ final class BoardBackgroundUITests: XCTestCase {
         if !group.exists {
             let toggle = app.switches["settingsWordTypeColors"]
             XCTAssertTrue(toggle.exists, "Color by word type should be in Settings › Board")
-            toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+            if toggle.switches.firstMatch.exists {
+                toggle.switches.firstMatch.tap()
+            } else {
+                toggle.tap()
+            }
         }
         scrollTo(group, in: app)
         group.tap()
