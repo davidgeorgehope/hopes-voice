@@ -6,10 +6,12 @@ on:
     paths:
       - "ios/**"
       - ".github/workflows/ios.yml"
+      - "docs/models/traces/**"
   pull_request:
     paths:
       - "ios/**"
       - ".github/workflows/ios.yml"
+      - "docs/models/traces/**"
 
 permissions:
   contents: read

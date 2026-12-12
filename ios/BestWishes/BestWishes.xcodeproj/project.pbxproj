@@ -29,6 +29,7 @@
 		A1000000000000000000000A /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A /* AVFoundation.framework */; };
 		A1000000000000000000000B /* SentenceStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C /* SentenceStrip.swift */; };
 		A1000000000000000000000C /* SentenceStripTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000E /* SentenceStripTests.swift */; };
+		A10000000000000000000F01 /* ModelTraceConformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000F01 /* ModelTraceConformanceTests.swift */; };
 		A1000000000000000000000D /* CaregiverMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000F /* CaregiverMode.swift */; };
 		A1000000000000000000000E /* CaregiverModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* CaregiverModeTests.swift */; };
 		A1000000000000000000000F /* BoardGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* BoardGrouping.swift */; };
@@ -262,6 +263,7 @@
 		A2000000000000000000000C /* SentenceStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceStrip.swift; sourceTree = "<group>"; };
 		A2000000000000000000000D /* BestWishesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BestWishesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2000000000000000000000E /* SentenceStripTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentenceStripTests.swift; sourceTree = "<group>"; };
+		A20000000000000000000F01 /* ModelTraceConformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelTraceConformanceTests.swift; sourceTree = "<group>"; };
 		A2000000000000000000000F /* CaregiverMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverMode.swift; sourceTree = "<group>"; };
 		A20000000000000000000010 /* CaregiverModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaregiverModeTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000011 /* BoardGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardGrouping.swift; sourceTree = "<group>"; };
@@ -615,6 +617,7 @@
 			isa = PBXGroup;
 			children = (
 				A2000000000000000000000E /* SentenceStripTests.swift */,
+				A20000000000000000000F01 /* ModelTraceConformanceTests.swift */,
 				A20000000000000000000025 /* PecsImageTests.swift */,
 				A20000000000000000000026 /* BoardChromeTests.swift */,
 				A20000000000000000000032 /* EditWorkflowTests.swift */,
@@ -983,6 +986,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000000C /* SentenceStripTests.swift in Sources */,
+				A10000000000000000000F01 /* ModelTraceConformanceTests.swift in Sources */,
 				B10000000000000000000010 /* PerformanceTests.swift in Sources */,
 				B10000000000000000000013 /* ConditionalFetchTests.swift in Sources */,
 				C1B1ED1E5680722BAAEBD5F1 /* RegeneratePictureTests.swift in Sources */,

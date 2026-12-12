@@ -503,12 +503,9 @@ class BoardSession(
     suspend fun openFolder(folder: FolderCard) {
         val openId = folder.targetId ?: folder.slug
         val opening = if (openId == folder.slug) folder else folder.copy(slug = openId, targetId = openId)
-        val idx = folderStack.indexOfFirst { it.slug == opening.slug }
-        if (idx >= 0) {
-            while (folderStack.size > idx + 1) folderStack.removeAt(folderStack.lastIndex)
-        } else {
-            folderStack.add(resolvedFolder(opening))
-        }
+        // As iOS CardStore.openFolder(id:) and docs/models/navigation.tla: opening the open board again adds no stop;
+        // any other folder is a new stop, even one already further back on the path, so Back retraces the way here.
+        if (folderStack.lastOrNull()?.slug != opening.slug) folderStack.add(resolvedFolder(opening))
         loadOpenFolder()
         advanceGuideIfNeeded(highlightId = "folder:${opening.slug}")
     }
