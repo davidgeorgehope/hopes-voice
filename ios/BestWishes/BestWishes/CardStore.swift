@@ -1059,6 +1059,12 @@ final class CardStore {
         }
     }
 
+    /// The child tapped the message bar itself: say the sentence when Tap bar to speak is on.
+    func tapBar() {
+        guard messageBar.speakOnBarTap, !strip.isEmpty else { return }
+        speakStrip()
+    }
+
     func backspaceStrip() {
         onInteraction?()
         strip.backspace()

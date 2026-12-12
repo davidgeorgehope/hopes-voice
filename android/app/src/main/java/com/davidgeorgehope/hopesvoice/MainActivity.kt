@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
                     onStandardWordTypeColors = viewModel::useStandardWordTypeColors,
                     onBoardBackground = viewModel::setBoardBackground,
                     onMessageBarStyle = viewModel::setMessageBarStyle,
+                    onMessageBar = viewModel::setMessageBar,
                     onContentMode = viewModel::setContentMode,
                     onWordAbovePicture = viewModel::setWordAbovePicture,
                     onTextSize = viewModel::setTextSize,

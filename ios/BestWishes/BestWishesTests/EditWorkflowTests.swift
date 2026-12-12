@@ -179,4 +179,74 @@ final class EditWorkflowTests: XCTestCase {
         store.place(id: "want", at: GridCoord(row: 0, col: 0))
         XCTAssertEqual(store.firstEmptyCoord(rows: 2, columns: 3), GridCoord(row: 0, col: 1))
     }
+
+    /// tests/shared/cases/message-bar.json (#1), the same data Android MessageBarCasesTest checks:
+    /// the Settings switch titles, a new profile's switches, an import's switches, and what each switch does.
+    func testSharedMessageBarCases() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("tests/shared/cases/message-bar.json"))) as! [String: Any]
+        let titles = (shared["switches"] as! [[String: String]]).map { $0["key"]! + "=" + $0["title"]! }
+        XCTAssertEqual(titles, [
+            "speakOnTap=" + MessageBarSettings.speakOnTapTitle,
+            "speakOnBarTap=" + MessageBarSettings.speakOnBarTapTitle,
+            "clearAfterSpeak=" + MessageBarSettings.clearAfterSpeakTitle,
+        ])
+        func switches(_ bar: MessageBarSettings) -> [String: Bool] {
+            ["speakOnTap": bar.speakOnTap, "speakOnBarTap": bar.speakOnBarTap, "clearAfterSpeak": bar.clearAfterSpeak]
+        }
+        XCTAssertEqual(switches(MessageBarSettings.default), shared["defaults"] as! [String: Bool])
+        XCTAssertEqual(switches(try makeStore().messageBar), shared["defaults"] as! [String: Bool], "a new profile")
+
+        let base = try Data(contentsOf: root.appendingPathComponent("tests/shared/fixtures/folders.bestwishes.json"))
+        for c in shared["import"] as! [[String: Any]] {
+            let id = c["id"] as! String
+            var doc = try JSONSerialization.jsonObject(with: base) as! [String: Any]
+            var profile = doc["profile"] as! [String: Any]
+            var bar = (profile["messageBar"] as? [String: Any]) ?? [:]
+            for key in ["speakOnTap", "speakOnBarTap", "clearAfterSpeak"] { bar.removeValue(forKey: key) }
+            for (key, value) in c["messageBar"] as! [String: Any] { bar[key] = value }
+            profile["messageBar"] = bar
+            doc["profile"] = profile
+            let imported = ProfileSettings.fromImport(try BoardImport.decode(JSONSerialization.data(withJSONObject: doc)).profile)
+            XCTAssertEqual(switches(imported.messageBar), c["expect"] as! [String: Bool], id)
+        }
+
+        for c in shared["behavior"] as! [[String: Any]] {
+            let id = c["id"] as! String
+            let store = try makeStore()
+            seed(store, words: ["want", "more"])
+            var bar = store.messageBar
+            for (key, value) in c["settings"] as! [String: Bool] {
+                switch key {
+                case "speakOnTap": bar.speakOnTap = value
+                case "speakOnBarTap": bar.speakOnBarTap = value
+                case "clearAfterSpeak": bar.clearAfterSpeak = value
+                default: XCTFail("unknown switch \(key) in \(id)")
+                }
+            }
+            store.setMessageBar(bar)
+            var words: [String] = []
+            let before = store.messageHistory.count
+            for step in c["steps"] as! [String] {
+                if step.hasPrefix("tap:") {
+                    let slug = String(step.dropFirst(4))
+                    store.lastSpokenSlug = nil
+                    store.tap(store.cards.first { $0.slug == slug }!)
+                    if store.lastSpokenSlug == slug { words.append(slug) }
+                } else if step == "tap_bar" {
+                    store.tapBar()
+                } else if step == "speak" {
+                    store.speakStrip()
+                } else {
+                    XCTFail("unknown step \(step) in \(id)")
+                }
+            }
+            let sentences = store.messageHistory.prefix(store.messageHistory.count - before).reversed().map(\.displayText)
+            let expect = c["expect"] as! [String: [String]]
+            XCTAssertEqual(words, expect["words"], id)
+            XCTAssertEqual(Array(sentences), expect["sentences"], id)
+            XCTAssertEqual(store.strip.cards.map(\.slug), expect["strip"], id)
+        }
+    }
 }

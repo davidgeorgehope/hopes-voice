@@ -108,7 +108,13 @@ data class MessageBarSettings(
     val clearAfterSpeak: Boolean = false,
 ) {
     companion object {
-        val DEFAULT = MessageBarSettings()
+        /** A new profile, as iOS MessageBarSettings.default (the solid blue bar): Clear after speak is on (#1). */
+        val DEFAULT = MessageBarSettings(clearAfterSpeak = true)
+
+        /** Settings > Message bar switch titles, the same on iOS (tests/shared/cases/message-bar.json). */
+        const val SPEAK_ON_TAP_TITLE = "Speak on tap"
+        const val SPEAK_ON_BAR_TAP_TITLE = "Tap bar to speak"
+        const val CLEAR_AFTER_SPEAK_TITLE = "Clear after speak"
     }
 }
 

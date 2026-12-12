@@ -49,7 +49,12 @@ class BoardSessionTest {
     @Test
     fun speakClearAndBackspace() = runTest {
         val speaker = RecordingSpeaker()
-        val session = BoardSession(repository = BundledFixtures.repository(), speaker = speaker)
+        // Clear after speak is on for a new profile (as iOS); this test keeps the sentence to try Back and Clear.
+        val session = BoardSession(
+            repository = BundledFixtures.repository(),
+            speaker = speaker,
+            settings = MessageBarSettings.DEFAULT.copy(clearAfterSpeak = false),
+        )
         session.loadHome()
         val i = session.state.items[0] as BoardItem.Word
         val want = session.state.items[2] as BoardItem.Word

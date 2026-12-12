@@ -35,6 +35,11 @@ struct MessageBarSettings: Equatable, Codable, Sendable {
     /// Built-in default: the thin solid bar shared with imported boards.
     static let `default` = compactBlue
 
+    /// Settings > Message bar switch titles, the same on Android (tests/shared/cases/message-bar.json).
+    static let speakOnTapTitle = "Speak on tap"
+    static let speakOnBarTapTitle = "Tap bar to speak"
+    static let clearAfterSpeakTitle = "Clear after speak"
+
     /// The cream bar shipped as the built-in default before the thin-bar layout.
     var hasFactoryStandardLook: Bool {
         style == "standard" && backgroundHex == nil && textAboveImage == false
