@@ -11,7 +11,7 @@ The product brief is [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md). The API con
 ## How we merge
 
 - Work in a branch, then open a pull request into `main`.
-- Merge only when tests are green. GitHub Actions (`backend.yml`, `ios.yml`, and `android.yml`) is the merge gate on pushes to `main` and on pull requests.
+- Merge only when tests are green. GitHub Actions (`backend.yml`, `ios.yml`, `android.yml`, and `lint.yml`) is the merge gate on pushes to `main` and on pull requests.
 - Do not leave hanging pull requests. If work is blocked, say so on the issue and close or convert the PR rather than parking it.
 - Keep commits focused. Prefer small vertical slices over large mixed diffs.
 
@@ -20,6 +20,7 @@ The product brief is [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md). The API con
 - **iOS:** `xcodebuild test -project ios/BestWishes/BestWishes.xcodeproj -scheme BestWishes -destination 'platform=iOS Simulator,name=iPad (A16)'` (adjust the simulator name if needed).
 - **Backend:** `cd backend && pip install -r requirements.txt pytest && pytest`. xAI is mocked; do not set `XAI_API_KEY`.
 - **Android:** `cd android && ./gradlew testDebugUnitTest assembleDebug` (JDK 17+ and an Android SDK with platform 35). Unit tests run on the JVM; they do not need an emulator. See [`docs/ANDROID.md`](docs/ANDROID.md).
+- **Lint (all platforms):** `scripts/lint.sh [swift|kotlin|python]` runs what the `lint` workflow runs: SwiftLint (`ios/.swiftlint.yml`), ktlint (`android/.editorconfig`) and detekt (`android/config/detekt.yml`, with `detekt-baseline.xml` freezing 16 older findings), and ruff + mypy (`backend/pyproject.toml`). Swift and Kotlin tools download at pinned, checksummed versions; for Python run `pip install -r backend/requirements.txt -r backend/requirements-lint.txt` first. Fix new findings instead of loosening a rule; if a rule is pure style churn, turn it off in its config with a comment saying why.
 - For UI changes on iOS, attach a Simulator screenshot in the PR (no real child names or family photos).
 
 - **Speed gate (iOS):** `ios/scripts/perf-gate.sh` builds Release and times the cold first tap, word-tap settle, folder open, dropped frames and the rapid-burst budget on fixed iPhone and iPad simulators, against `ios/perf/baseline.json` (baseline median plus a margin sized from measured run-to-run noise). A metric only fails when it is over budget in two runs in a row. On the maintainer's Mac it runs on every new `main` commit (launchd), blocks device installs on a failure, and a failure is reported in a "Speed regression" issue. The baseline and gate files are hash-locked; the baseline only moves with `perf-gate.sh --rebaseline`, which accepts strictly faster results only. GitHub's hosted runners are too noisy for timing, so CI's `PerformanceTests` stay warnings.

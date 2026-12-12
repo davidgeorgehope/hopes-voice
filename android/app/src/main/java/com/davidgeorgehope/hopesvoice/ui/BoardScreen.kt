@@ -879,7 +879,7 @@ private fun BoardGrid(
                                 state.highlightId == "folder:${item.slug}" ||
                                 (item is BoardItem.Folder && (
                                     state.highlightId == "folder:${item.folder.targetId ?: item.slug}" ||
-                                    state.highlightId == "folderHome" && item.slug == "folderHome"
+                                    (state.highlightId == "folderHome" && item.slug == "folderHome")
                                 )),
                             scanHighlighted = state.scanHighlightId == "card-${item.slug}" ||
                                 state.scanHighlightId == "folder-${item.slug}" ||

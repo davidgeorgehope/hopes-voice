@@ -1,0 +1,3 @@
+# Pinned so the lint gate only changes when this file does.
+ruff==0.17.7
+mypy==2.4.1

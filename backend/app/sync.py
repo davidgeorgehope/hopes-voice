@@ -25,7 +25,7 @@ import os
 import re
 import secrets
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +58,7 @@ def sync_root() -> Path:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
@@ -569,12 +569,18 @@ async def apply_ops(
             status=412,
             headers={"ETag": _etag(current)},
         )
-    doc = normalise_doc(read_version(profile_id, current)["doc"]) if current else empty_doc()
+    if current:
+        head = read_version(profile_id, current)
+        if head is None:
+            raise HTTPException(status_code=500, detail=f"head version {current} is missing on disk")
+        doc = normalise_doc(head["doc"])
+    else:
+        doc = empty_doc()
     try:
         for op in body.ops:
             apply_op(doc, op)
     except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(status_code=422, detail={"errors": [f"{type(exc).__name__}: {exc}"]})
+        raise HTTPException(status_code=422, detail={"errors": [f"{type(exc).__name__}: {exc}"]}) from exc
     note = body.note or ", ".join(str(o.get("op")) for o in body.ops)[:200]
     return _store(profile_id, doc, current, principal, note)
 

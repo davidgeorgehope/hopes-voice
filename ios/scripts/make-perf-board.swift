@@ -69,7 +69,7 @@ if ProcessInfo.processInfo.environment["PERF_SHAPE"] == "typical" {
                     "colorScheme": "custom", "colors": [String: String](), "coreRow": [String]()],
         "boards": boards]
     try JSONSerialization.data(withJSONObject: document).write(to: out.appendingPathComponent("perf.bestwishes.json"))
-    print("wrote typical board \(out.path): \(boards.count) boards, \(boards.reduce(0) { $0 + ($1["cells"] as! [Any]).count }) buttons")
+    print("wrote typical board \(out.path): \(boards.count) boards, \(boards.reduce(0) { $0 + ($1["cells"] as? [Any])?.count ?? 0 }) buttons")
     exit(0)
 }
 let side = 512

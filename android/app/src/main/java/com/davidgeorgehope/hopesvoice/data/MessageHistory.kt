@@ -87,7 +87,6 @@ object MessageHistory {
         }
     }
 
-
     fun sanitized(items: List<MessageHistoryItem>): List<MessageHistoryItem> {
         val seen = mutableSetOf<String>()
         val result = ArrayList<MessageHistoryItem>()

@@ -1,0 +1,31 @@
+# Static lint config for the backend. CI runs `ruff check .` and `mypy` from backend/ (.github/workflows/backend.yml).
+# Locally:  pip install ruff mypy -r requirements.txt  &&  ruff check .  &&  mypy
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+# Correctness first: pyflakes, pycodestyle errors that are real bugs, bugbear, import order,
+# modern-syntax upgrades, pylint errors, and stale noqa comments. Pure style (line length,
+# docstring rules, async path calls in tests) stays off to keep the diff and the noise small.
+select = ["E4", "E7", "E9", "F", "W6", "B", "I", "UP", "PLE", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+# Developer CLIs: sys.path set-up before imports and compact one-line command tables.
+"scripts/generate_card.py" = ["E402"]
+"scripts/hv_sync.py" = ["E701", "E702"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency declarations are meant to sit in parameter defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form", "fastapi.Header", "app.sync.require"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["app", "scripts"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+ignore_missing_imports = true

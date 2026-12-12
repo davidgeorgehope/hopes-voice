@@ -12,26 +12,29 @@ older app builds read it, and existing installs copy it once when they upgrade.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
 import os
 import re
 import shutil
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import asyncio
-import hashlib
-
 import httpx
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from app import guard
 from app.blocklist import is_blocked
 from app.guard import Actor
 from app.http_cache import conditional_json
-from app.pages import PRIVACY_HTML, SUPPORT_HTML
 from app.image_trim import trim_and_pad_file
+from app.pages import PRIVACY_HTML, SUPPORT_HTML
 from app.picture_library import (
     PictureLibrary,
     list_card_pictures,
@@ -40,10 +43,6 @@ from app.picture_library import (
 )
 from app.sync import Principal, require
 from app.sync import router as sync_router
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
 # Paths & config
@@ -168,7 +167,7 @@ def public_urls(slug: str) -> dict[str, str]:
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def list_word_slugs() -> list[str]:
@@ -769,7 +768,7 @@ def _legacy_regen_path() -> Path:
 
 
 def _load_spend() -> dict[str, Any]:
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
     state: dict[str, Any] = {}
     for path in (_spend_path(), _legacy_regen_path()):
         try:
@@ -1207,7 +1206,7 @@ async def regenerate_card_image(
     last = board.setdefault("regenerated_at", {}).get(slug)
     if last:
         try:
-            elapsed = (datetime.now(timezone.utc) - datetime.fromisoformat(last.replace("Z", "+00:00"))).total_seconds()
+            elapsed = (datetime.now(UTC) - datetime.fromisoformat(last.replace("Z", "+00:00"))).total_seconds()
         except ValueError:
             elapsed = REGEN_COOLDOWN_SECONDS
         if elapsed < REGEN_COOLDOWN_SECONDS:
@@ -1232,7 +1231,7 @@ async def regenerate_card_image(
     hist = card_dir / "history"
     async with _lock_for(f"reroll:{slug}"):
         hist.mkdir(parents=True, exist_ok=True)
-        fresh = hist / f".new-{os.getpid()}-{datetime.now(timezone.utc).timestamp():.6f}.png"
+        fresh = hist / f".new-{os.getpid()}-{datetime.now(UTC).timestamp():.6f}.png"
         async with httpx.AsyncClient() as client:
             await _generate_image_counted(client, word, fresh, hint)
         dest = hist / f"{next_history_index(card_dir):03d}.png"

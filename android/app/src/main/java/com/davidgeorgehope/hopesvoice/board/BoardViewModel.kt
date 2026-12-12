@@ -518,7 +518,6 @@ class BoardViewModel(
         publish()
     }
 
-
     fun multiEdit(action: MultiEditAction) {
         if (!caregiver.isCaregiver || !isEditing) return
         val chosen = session.state.selected

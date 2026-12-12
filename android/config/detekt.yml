@@ -1,0 +1,30 @@
+# detekt config (CI: .github/workflows/lint.yml), layered on detekt's defaults (--build-upon-default-config).
+# Size, complexity and formatting rules are off on purpose: this gate is for likely bugs and dead
+# code (unused parameters and members, empty blocks, swallowed exceptions), not code golf.
+# Formatting is ktlint's job (android/.editorconfig).
+complexity:
+  CyclomaticComplexMethod: { active: false }
+  ComplexCondition: { active: false }
+  LargeClass: { active: false }
+  LongMethod: { active: false }
+  LongParameterList: { active: false }
+  NestedBlockDepth: { active: false }
+  TooManyFunctions: { active: false }
+style:
+  MagicNumber: { active: false }
+  MaxLineLength: { active: false }
+  ReturnCount: { active: false }
+  ThrowsCount: { active: false }
+  LoopWithTooManyJumpStatements: { active: false }
+  FunctionOnlyReturningConstant: { active: false }
+exceptions:
+  # The app deliberately swallows I/O and parse failures so a bad file never takes the board down.
+  TooGenericExceptionCaught: { active: false }
+empty-blocks:
+  EmptyFunctionBlock: { ignoreOverridden: true }
+naming:
+  MatchingDeclarationName: { active: false }
+  FunctionNaming:
+    ignoreAnnotated: ["Composable"]
+    # Test names are sentences; allow lowerCamel sentences of any length.
+    excludes: ["**/test/**", "**/androidTest/**"]

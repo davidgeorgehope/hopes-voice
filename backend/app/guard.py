@@ -21,7 +21,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -163,7 +163,7 @@ class Usage:
 
     @staticmethod
     def today() -> str:
-        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        return datetime.now(UTC).strftime("%Y-%m-%d")
 
     def _path(self, day: str) -> Path:
         return self.dir / f"{day}.json"
@@ -228,7 +228,7 @@ class Usage:
 
     def report(self, days: int) -> dict[str, Any]:
         days = max(1, min(days, 90))
-        start = datetime.now(timezone.utc).date()
+        start = datetime.now(UTC).date()
         out = []
         for i in range(days):
             day = (start - timedelta(days=i)).strftime("%Y-%m-%d")

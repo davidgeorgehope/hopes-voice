@@ -191,5 +191,4 @@ class SharedSpecTest {
         }
         record.put("tiles", seen)
     }
-
 }

@@ -553,7 +553,7 @@ final class BoardImportTests: XCTestCase {
         var seen: Set<Int> = []
         let deadline = Date().addingTimeInterval(120)
         // Spin on the main actor: each turn only runs if the import is not holding it.
-        while (store.importProgress != nil || seen.isEmpty), Date() < deadline {
+        while store.importProgress != nil || seen.isEmpty, Date() < deadline {
             if let progress = store.importProgress {
                 XCTAssertTrue(progress.total == 0 || progress.total == total)
                 seen.insert(progress.done)
