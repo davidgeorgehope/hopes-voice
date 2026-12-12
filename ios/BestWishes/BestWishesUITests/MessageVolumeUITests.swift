@@ -28,17 +28,10 @@ final class MessageVolumeUITests: XCTestCase {
         let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
-        let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
-        var found = app.descendants(matching: .any)["settingsMessageVolume"]
-        if !found.waitForExistence(timeout: 4) || !found.isHittable {
-            for _ in 0..<20 {
-                form.swipeUp()
-                found = app.descendants(matching: .any)["settingsMessageVolume"]
-                if found.exists, found.isHittable { break }
-            }
-        }
-        found = app.descendants(matching: .any)["settingsMessageVolume"]
-        XCTAssertTrue(found.waitForExistence(timeout: 5), "Softer or louder should be a setting")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Settings should open")
+        // Fast swipes used to fling past this row near the end of Settings; scrollSettings drags back if it does.
+        let found = app.descendants(matching: .any)["settingsMessageVolume"]
+        XCTAssertTrue(app.scrollSettings(to: found), "Softer or louder should be a setting")
         XCTAssertEqual(found.value as? String, "0", "off by default")
         keep(app, "message-volume-settings")
     }

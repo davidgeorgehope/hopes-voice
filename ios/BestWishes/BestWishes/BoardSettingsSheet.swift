@@ -317,20 +317,20 @@ struct BoardSettingsSheet: View {
         }
     }
 
+    /// One row that opens the steps on their own page. The steps used to be six rows inline; that made the
+    /// Settings form long enough that scrolling it on iPad tripped a UIKit focus assertion and crashed the app.
     @ViewBuilder private var settingsGuidedAccess: some View {
         Section(GuidedAccessGuidance.title) {
-            Text(GuidedAccessGuidance.intro)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            ForEach(Array(GuidedAccessGuidance.steps.enumerated()), id: \.offset) { index, step in
-                Text("\(index + 1). \(step)")
-                    .accessibilityIdentifier("settingsGuidedAccessStep\(index + 1)")
+            NavigationLink {
+                GuidedAccessGuidanceView()
+            } label: {
+                Text(GuidedAccessGuidance.linkTitle)
             }
-            Text(GuidedAccessGuidance.note)
+            .accessibilityIdentifier("settingsGuidedAccess")
+            Text(GuidedAccessGuidance.summary)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
-        .accessibilityIdentifier("settingsGuidedAccess")
     }
 
     @ViewBuilder private var settingsProfileBoard: some View {
@@ -803,6 +803,9 @@ struct BoardSettingsSheet: View {
                 settingsSwitches
                 settingsVoiceAndData
             }
+            // Scrolling this long form on iPad made UIKit look for a default focus item and abort on a
+            // focus-guide assertion (parentEnvironment != nil). The form is touch-driven, so it opts out of focus.
+            .focusable(false)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $pinPurpose) { purpose in
@@ -1079,4 +1082,32 @@ enum GuidedAccessGuidance {
         "To end it, triple-click again, enter the passcode, and tap End.",
     ]
     static let note = "Hope's Voice cannot turn Guided Access on for you, so there is no Start button here."
+    static let linkTitle = "How to keep the board on screen"
+    static let summary = "Uses Guided Access, built into iOS."
+}
+
+/// The Guided Access steps, opened from Settings.
+struct GuidedAccessGuidanceView: View {
+    var body: some View {
+        Form {
+            Section {
+                Text(GuidedAccessGuidance.intro)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Steps") {
+                ForEach(Array(GuidedAccessGuidance.steps.enumerated()), id: \.offset) { index, step in
+                    Text("\(index + 1). \(step)")
+                        .accessibilityIdentifier("settingsGuidedAccessStep\(index + 1)")
+                }
+            }
+            Section {
+                Text(GuidedAccessGuidance.note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(GuidedAccessGuidance.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }

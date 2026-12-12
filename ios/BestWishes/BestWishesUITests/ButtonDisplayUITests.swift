@@ -81,10 +81,9 @@ final class BoardBackgroundUITests: XCTestCase {
     }
 
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<20 where !element.waitForExistence(timeout: 0.6) || !element.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(element.exists && element.isHittable, "\(element) should be on screen")
+        // A fast swipe could leave the swatch row under the title bar, where it reads as hittable but a tap
+        // lands on the bar; scrollSettings stops only once the row is fully below the bar.
+        XCTAssertTrue(app.scrollSettings(to: element), "\(element) should be on screen")
     }
 
     func testTapSwatchSetsAndKeepsBoardBackground() {
