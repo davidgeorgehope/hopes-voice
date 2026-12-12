@@ -43,6 +43,22 @@ final class CaregiverHelpUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["caregiverHelp"].exists)
     }
 
+    /// Settings keep the Guided Access steps on their own page, so Settings stays short enough to scroll safely.
+    func testSettingsOpensGuidedAccessSteps() {
+        let app = XCUIApplication.hopesVoice()
+        app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Settings should open")
+        let link = app.buttons["settingsGuidedAccess"]
+        XCTAssertTrue(app.scrollSettings(to: link, maxDrags: 8), "Keep the board on screen should be near the top of Settings")
+        link.tap()
+        XCTAssertTrue(app.staticTexts["settingsGuidedAccessStep1"].waitForExistence(timeout: 8), "the steps should open")
+        XCTAssertTrue(app.staticTexts["settingsGuidedAccessStep4"].exists, "every step is listed")
+        keep(app, "settings-guided-access")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(link.waitForExistence(timeout: 6), "Back returns to Settings")
+    }
+
     func testSettingsOpensOfflineHelp() {
         let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-ResetHelp", "-CaregiverMode", "-OpenSettings"]

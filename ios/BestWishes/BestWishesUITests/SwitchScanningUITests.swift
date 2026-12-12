@@ -35,22 +35,14 @@ final class SwitchScanningUITests: XCTestCase {
         let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
         app.launch()
-        let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
-        var found = app.descendants(matching: .any)["settingsSwitchScan"]
-        if !found.waitForExistence(timeout: 6) {
-            for _ in 0..<16 {
-                form.swipeUp()
-                if app.descendants(matching: .any)["settingsSwitchScan"].exists { break }
-            }
-        }
-        found = app.descendants(matching: .any)["settingsSwitchScan"]
-        XCTAssertTrue(found.waitForExistence(timeout: 5), "Switches should be a setting")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20), "Settings should open")
+        // Switches are near the end of a long form. Scroll until each control is fully on screen and hittable,
+        // not merely present in the accessibility tree.
+        let found = app.descendants(matching: .any)["settingsSwitchScan"]
+        XCTAssertTrue(app.scrollSettings(to: found), "Switches should be a setting")
         keep(app, "switch-scan-settings")
         let setup = app.descendants(matching: .any)["settingsScanSetup"]
-        if !setup.exists {
-            form.swipeUp()
-        }
-        XCTAssertTrue(setup.waitForExistence(timeout: 4), "Set up switches should be in Settings")
+        XCTAssertTrue(app.scrollSettings(to: setup), "Set up switches should be in Settings")
         setup.tap()
         XCTAssertTrue(app.descendants(matching: .any)["switchScanSetup"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["Press your switch now"].waitForExistence(timeout: 4)
