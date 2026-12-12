@@ -6,11 +6,13 @@ on:
     paths:
       - "docs/models/**"
       - "scripts/check-models.sh"
+      - "scripts/model-traces.py"
       - ".github/workflows/models.yml"
   pull_request:
     paths:
       - "docs/models/**"
       - "scripts/check-models.sh"
+      - "scripts/model-traces.py"
       - ".github/workflows/models.yml"
 
 permissions:
@@ -30,3 +32,5 @@ jobs:
         run: scripts/check-models.sh
       - name: Every model can still fail (old bugs are caught)
         run: scripts/check-models.sh --mutants
+      - name: The committed action traces are what TLC generates (replayed by the iOS and Android unit tests)
+        run: python3 scripts/model-traces.py --check
