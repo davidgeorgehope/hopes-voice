@@ -1254,9 +1254,9 @@ struct ContentView: View {
 
     private var messageBarSettings: some View {
         HStack(spacing: 16) {
-            messageBarToggle("Speak on tap", isOn: speakOnTapBinding, identifier: "speakOnTap")
-            messageBarToggle("Tap bar to speak", isOn: speakOnBarTapBinding, identifier: "speakOnBarTap")
-            messageBarToggle("Clear after speak", isOn: clearAfterSpeakBinding, identifier: "clearAfterSpeak")
+            messageBarToggle(MessageBarSettings.speakOnTapTitle, isOn: speakOnTapBinding, identifier: "speakOnTap")
+            messageBarToggle(MessageBarSettings.speakOnBarTapTitle, isOn: speakOnBarTapBinding, identifier: "speakOnBarTap")
+            messageBarToggle(MessageBarSettings.clearAfterSpeakTitle, isOn: clearAfterSpeakBinding, identifier: "clearAfterSpeak")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("messageBarSettings")
@@ -1826,9 +1826,7 @@ struct ContentView: View {
             )
             .contentShape(Rectangle())
             .onTapGesture {
-                if store.messageBar.speakOnBarTap, !store.strip.isEmpty {
-                    store.speakStrip()
-                }
+                store.tapBar()
             }
             .accessibilityIdentifier("sentenceStrip")
             .accessibilityHint("Tap to speak the sentence")
@@ -1926,9 +1924,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
             .onTapGesture {
-                if store.messageBar.speakOnBarTap, !store.strip.isEmpty {
-                    store.speakStrip()
-                }
+                store.tapBar()
             }
             .accessibilityIdentifier("sentenceStrip")
             .accessibilityHint("Tap to speak the sentence")

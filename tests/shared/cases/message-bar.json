@@ -1,0 +1,173 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Message-bar behavior a caregiver sets per profile (#1), as data both apps check. switches: the Settings > Message bar switches, in order, with the title each app shows and the key saved per profile (iOS MessageBarSettings, Android MessageBarSettings). defaults: a new profile (iOS MessageBarSettings.default, the solid blue bar). import: what an imported board's profile.messageBar becomes; a missing key takes the import format's default. behavior: a board with the words want and more, these switches set (the rest at defaults), the steps run in order (tap:<word> taps a word button, tap_bar taps the message bar, speak presses Speak); expect: the words said as they were tapped, the sentences said, and the message bar after the last step. iOS: BestWishesTests/EditWorkflowTests (testSharedMessageBarCases). Android: test/MessageBarCasesTest and androidTest/MessageBarSettingsUiTest (the switches on a device or emulator).",
+ "switches": [
+  {
+   "key": "speakOnTap",
+   "title": "Speak on tap"
+  },
+  {
+   "key": "speakOnBarTap",
+   "title": "Tap bar to speak"
+  },
+  {
+   "key": "clearAfterSpeak",
+   "title": "Clear after speak"
+  }
+ ],
+ "defaults": {
+  "speakOnTap": true,
+  "speakOnBarTap": true,
+  "clearAfterSpeak": true
+ },
+ "import": [
+  {
+   "id": "import-missing-keys",
+   "messageBar": {},
+   "expect": {
+    "speakOnTap": true,
+    "speakOnBarTap": true,
+    "clearAfterSpeak": false
+   }
+  },
+  {
+   "id": "import-all-off",
+   "messageBar": {
+    "speakOnTap": false,
+    "speakOnBarTap": false,
+    "clearAfterSpeak": false
+   },
+   "expect": {
+    "speakOnTap": false,
+    "speakOnBarTap": false,
+    "clearAfterSpeak": false
+   }
+  },
+  {
+   "id": "import-clear-on",
+   "messageBar": {
+    "speakOnTap": true,
+    "speakOnBarTap": false,
+    "clearAfterSpeak": true
+   },
+   "expect": {
+    "speakOnTap": true,
+    "speakOnBarTap": false,
+    "clearAfterSpeak": true
+   }
+  }
+ ],
+ "behavior": [
+  {
+   "id": "defaults-speak-then-clear",
+   "settings": {},
+   "steps": [
+    "tap:want",
+    "tap:more",
+    "tap_bar"
+   ],
+   "expect": {
+    "words": [
+     "want",
+     "more"
+    ],
+    "sentences": [
+     "want more"
+    ],
+    "strip": []
+   }
+  },
+  {
+   "id": "speak-on-tap-off",
+   "settings": {
+    "speakOnTap": false
+   },
+   "steps": [
+    "tap:want",
+    "tap:more"
+   ],
+   "expect": {
+    "words": [],
+    "sentences": [],
+    "strip": [
+     "want",
+     "more"
+    ]
+   }
+  },
+  {
+   "id": "bar-tap-off",
+   "settings": {
+    "speakOnBarTap": false
+   },
+   "steps": [
+    "tap:want",
+    "tap_bar"
+   ],
+   "expect": {
+    "words": [
+     "want"
+    ],
+    "sentences": [],
+    "strip": [
+     "want"
+    ]
+   }
+  },
+  {
+   "id": "speak-button-with-bar-tap-off",
+   "settings": {
+    "speakOnBarTap": false
+   },
+   "steps": [
+    "tap:want",
+    "speak"
+   ],
+   "expect": {
+    "words": [
+     "want"
+    ],
+    "sentences": [
+     "want"
+    ],
+    "strip": []
+   }
+  },
+  {
+   "id": "keep-after-speak",
+   "settings": {
+    "clearAfterSpeak": false
+   },
+   "steps": [
+    "tap:want",
+    "tap:more",
+    "speak"
+   ],
+   "expect": {
+    "words": [
+     "want",
+     "more"
+    ],
+    "sentences": [
+     "want more"
+    ],
+    "strip": [
+     "want",
+     "more"
+    ]
+   }
+  },
+  {
+   "id": "empty-bar-tap-says-nothing",
+   "settings": {},
+   "steps": [
+    "tap_bar"
+   ],
+   "expect": {
+    "words": [],
+    "sentences": [],
+    "strip": []
+   }
+  }
+ ]
+}

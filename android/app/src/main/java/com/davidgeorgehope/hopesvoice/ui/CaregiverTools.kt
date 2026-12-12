@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -154,6 +155,7 @@ fun SettingsSheet(
     onStandardWordTypeColors: () -> Unit = {},
     onBoardBackground: (String) -> Boolean = { false },
     onMessageBarStyle: (com.davidgeorgehope.hopesvoice.data.MessageBarStyle) -> Unit = {},
+    onMessageBar: (com.davidgeorgehope.hopesvoice.data.MessageBarSettings) -> Unit = {},
     onContentMode: (ButtonContentMode) -> Unit = {},
     onWordAbovePicture: (Boolean) -> Unit = {},
     onTextSize: (ButtonTextSize) -> Unit = {},
@@ -271,6 +273,7 @@ fun SettingsSheet(
                 WordTypeColorRows(state.colors.colors, onWordTypeColor, onStandardWordTypeColors)
             }
             BoardLookRows(state.boardBackgroundHex, state.messageBarStyle, onBoardBackground, onMessageBarStyle)
+            MessageBarSwitchRows(state.messageBar, onMessageBar)
             Text("Button look", fontWeight = FontWeight.SemiBold, color = Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ModeChip("Picture and word", state.display.content == ButtonContentMode.PICTURE_AND_WORD, "content-both") {
@@ -1096,6 +1099,33 @@ private fun SyncSettingsSection(
             onClick = { onSyncsHistory(!state.syncsMessageHistory) },
             modifier = Modifier.testTag("syncHistoryToggle"),
         ) { Text(if (state.syncsMessageHistory) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
+    }
+}
+
+/** Settings > Message bar switches (#1), with the iOS titles; each shows On or Off and saves for this profile. */
+@Composable
+private fun MessageBarSwitchRows(
+    bar: com.davidgeorgehope.hopesvoice.data.MessageBarSettings,
+    onChange: (com.davidgeorgehope.hopesvoice.data.MessageBarSettings) -> Unit,
+) {
+    val titles = com.davidgeorgehope.hopesvoice.data.MessageBarSettings
+    Column(modifier = Modifier.testTag("messageBarSettings")) {
+        OnOffRow(titles.SPEAK_ON_TAP_TITLE, bar.speakOnTap, "speakOnTap") { onChange(bar.copy(speakOnTap = it)) }
+        OnOffRow(titles.SPEAK_ON_BAR_TAP_TITLE, bar.speakOnBarTap, "speakOnBarTap") { onChange(bar.copy(speakOnBarTap = it)) }
+        OnOffRow(titles.CLEAR_AFTER_SPEAK_TITLE, bar.clearAfterSpeak, "clearAfterSpeak") { onChange(bar.copy(clearAfterSpeak = it)) }
+    }
+}
+
+@Composable
+private fun OnOffRow(title: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+        TextButton(
+            onClick = { onChange(!on) },
+            modifier = Modifier.heightIn(min = 48.dp).testTag(tag).semantics { stateDescription = if (on) "On" else "Off" },
+        ) {
+            Text(if (on) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+        }
     }
 }
 

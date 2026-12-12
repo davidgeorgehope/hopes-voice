@@ -159,6 +159,8 @@ data class BoardUiState(
     /** Board background and message bar style (#169); defaults match iOS. */
     val boardBackgroundHex: String = com.davidgeorgehope.hopesvoice.data.BoardLook.DEFAULT_BACKGROUND,
     val messageBarStyle: com.davidgeorgehope.hopesvoice.data.MessageBarStyle = com.davidgeorgehope.hopesvoice.data.MessageBarStyle.DEFAULT,
+    /** Speak on tap, Tap bar to speak, Clear after speak (#1). */
+    val messageBar: MessageBarSettings = MessageBarSettings.DEFAULT,
     val pageCount: Int = 1,
     val pageLabel: String = BoardPaging.label(0, 1),
     val gridColumnsSetting: Int = 0,
@@ -689,6 +691,14 @@ class BoardSession(
         return true
     }
 
+    /** Settings > Message bar switches (#1), saved for this profile. */
+    fun setMessageBar(settings: MessageBarSettings) {
+        val prefs = preferences.read()
+        if (prefs.messageBar == settings) return
+        preferences.write(prefs.copy(messageBar = settings))
+        publishPrefs()
+    }
+
     fun setMessageBarStyle(style: com.davidgeorgehope.hopesvoice.data.MessageBarStyle) {
         val prefs = preferences.read()
         if (prefs.look.barStyle == style) return
@@ -941,6 +951,7 @@ class BoardSession(
             folderGridSize = if (state.usesImportedBoard) null else state.folderId?.let { prefs.folderGridSizes[it] },
             boardBackgroundHex = prefs.look.backgroundHex,
             messageBarStyle = prefs.look.barStyle,
+            messageBar = prefs.messageBar,
         )
         if (state.slots.isEmpty()) {
             state = state.copy(styles = stylesFor(state.items))

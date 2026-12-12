@@ -425,9 +425,9 @@ struct BoardSettingsSheet: View {
                         Text("Standard").tag("standard")
                         Text("Solid blue").tag("compactBlue")
                     }
-                    Toggle("Speak on tap", isOn: $draft.messageBar.speakOnTap)
-                    Toggle("Tap bar to speak", isOn: $draft.messageBar.speakOnBarTap)
-                    Toggle("Clear after speak", isOn: $draft.messageBar.clearAfterSpeak)
+                    Toggle(MessageBarSettings.speakOnTapTitle, isOn: $draft.messageBar.speakOnTap)
+                    Toggle(MessageBarSettings.speakOnBarTapTitle, isOn: $draft.messageBar.speakOnBarTap)
+                    Toggle(MessageBarSettings.clearAfterSpeakTitle, isOn: $draft.messageBar.clearAfterSpeak)
                     Toggle("Picture under the label", isOn: $draft.messageBar.textAboveImage)
                     Toggle("Delete-last button", isOn: $draft.messageBar.showDeleteLast)
                 }

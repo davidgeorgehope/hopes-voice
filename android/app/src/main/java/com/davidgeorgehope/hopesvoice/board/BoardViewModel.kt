@@ -666,6 +666,13 @@ class BoardViewModel(
         publish()
     }
 
+    /** Settings: Speak on tap, Tap bar to speak, Clear after speak (#1). */
+    fun setMessageBar(settings: com.davidgeorgehope.hopesvoice.data.MessageBarSettings) {
+        if (!caregiver.isCaregiver) return
+        session.setMessageBar(settings)
+        publish()
+    }
+
     /** Settings: Use standard colors (#1). */
     fun useStandardWordTypeColors() {
         val prefs = session.preferences()
