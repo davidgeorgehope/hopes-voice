@@ -90,4 +90,13 @@ class ProfileStoreTest {
         assertEquals(added.id, second.active.id)
         assertEquals("Child 3", second.activeName)
     }
+
+    @Test
+    fun aRenamedBuiltinProfileKeepsItsDisplayNameAfterARelaunch() {
+        val dir = Files.createTempDirectory("hv-profiles-rename-").toFile()
+        ProfileStore(dir).setDisplayName("Kid A", KidProfile.CHILD1)
+        val again = ProfileStore(dir)
+        assertEquals("Kid A", again.displayName(KidProfile.CHILD1))
+        assertEquals("Child 2", again.displayName(KidProfile.CHILD2))
+    }
 }

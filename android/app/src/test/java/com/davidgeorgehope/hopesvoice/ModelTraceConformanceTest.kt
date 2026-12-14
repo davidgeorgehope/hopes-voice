@@ -82,23 +82,6 @@ class ModelTraceConformanceTest {
     )
 
     /**
-     * Known gap (Android only): restoreLastBoard reopens a saved stop only when it is a folder cell on the board
-     * before it or a stop it already reopened (findFolder), so a path an after-word jump made (b without a first) is
-     * cut at the first such stop and the rest of the way is lost on relaunch. iOS (CardStore.clampedFolderPath) and the model
-     * keep every stop that still exists. This is what Android restores today; when it starts matching the model,
-     * the check below fails, and this gap and its handling should be deleted.
-     */
-    private fun androidRestoredPath(saved: List<String>): List<String> {
-        val out = mutableListOf<String>()
-        for (id in saved) {
-            val parent = if (id == "b") "a" else null
-            if (out.lastOrNull() != parent && id !in out) break
-            out += id
-        }
-        return out
-    }
-
-    /**
      * navigation_trace.tla. OpenFolder taps the folder cell on the open board; AfterWordOpen, GoHome and GoBack run a
      * word's after-word jump (applyAfterWord); ButtonBack and ButtonHome are the folder bar buttons; Relaunch builds a
      * new BoardSession over the same saved preferences and restores the last board. The saved open-folder path is
@@ -109,7 +92,6 @@ class ModelTraceConformanceTest {
         val all = traces("navigation")
         assertTrue("the TLC trace corpus is missing or truncated", all.size > 100)
         var steps = 0
-        var knownGap = 0
         for ((number, trace) in all.withIndex()) {
             val repo = repository(trace.texts("folders").toSet())
             val homeButton = trace["homeButton"]!!.jsonPrimitive.boolean
@@ -118,7 +100,7 @@ class ModelTraceConformanceTest {
             fun launch() = BoardSession(repository = repo, speaker = RecordingSpeaker(), preferences = preferences, overlays = overlays)
             var session = launch()
             session.restoreLastBoard()
-            replay@ for ((index, step) in trace["steps"]!!.jsonArray.map { it.jsonObject }.withIndex()) {
+            for ((index, step) in trace["steps"]!!.jsonArray.map { it.jsonObject }.withIndex()) {
                 val action = step.text("do")!!
                 val arg = step.text("arg")
                 val at = "navigation trace $number step $index $action(${arg.orEmpty()})"
@@ -143,17 +125,6 @@ class ModelTraceConformanceTest {
                     "Relaunch" -> {
                         session = launch()
                         session.restoreLastBoard()
-                        val android = androidRestoredPath(step.texts("path"))
-                        if (android != step.texts("path")) {
-                            assertEquals(
-                                "$at: known gap no longer matches Android; if Android now keeps the model's path, delete androidRestoredPath",
-                                android,
-                                preferences.read().openFolderPath.map { it.id },
-                            )
-                            assertEquals(at, android.lastOrNull(), session.state.folderId)
-                            knownGap += 1
-                            break@replay // Android and the model now differ, so the rest of this trace cannot be compared
-                        }
                     }
                     else -> fail("$at: no replay for this model action")
                 }
@@ -168,7 +139,7 @@ class ModelTraceConformanceTest {
             }
         }
         assertTrue(steps > 500)
-        println("navigation traces: ${all.size} replayed, $steps steps matched the model, $knownGap stopped at the known relaunch gap")
+        println("navigation traces: ${all.size} replayed, $steps steps matched the model")
     }
 
     // ---------------------------------------------------------------- speech.tla

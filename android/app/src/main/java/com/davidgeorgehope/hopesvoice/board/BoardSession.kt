@@ -478,7 +478,10 @@ class BoardSession(
                 if (document.boards.none { it.id == level.id } || level.id == document.profile.homeBoard) break
                 FolderCard(slug = level.id, name = level.name, targetId = level.id)
             } else {
-                findFolder(level.id) ?: break
+                // Keep every saved stop whose board still exists, as iOS clampedFolderPath and navigation.tla (#195): a
+                // stop an after-word jump made need not be a cell on the board before it.
+                findFolder(level.id)
+                    ?: if (folderBoardExists(level.id)) FolderCard(slug = level.id, name = level.name, targetId = level.id) else break
             }
             if (generation != loadGeneration.get()) return
             folderStack.add(resolvedFolder(folder))
@@ -493,6 +496,14 @@ class BoardSession(
         }
         saveFolderPath()
     }
+
+    private suspend fun folderBoardExists(id: String): Boolean =
+        try {
+            repository.fetchBoard(id)
+            true
+        } catch (_: Exception) {
+            false
+        }
 
     private fun saveFolderPath() {
         val path = folderStack.map { SavedFolder(it.slug, it.name) }
