@@ -158,6 +158,61 @@ final class FolderNavigationTests: XCTestCase {
         XCTAssertEqual(reopened.grouping.folder(id: "food")?.memberSlugs, ["juice", "ice-cream"])
     }
 
+    /// tests/shared/cases/relaunch-restore.json (#195): a relaunch restores every saved folder stop that still exists,
+    /// including stops an after-word jump made. The same data Android checks in RelaunchRestoreCasesTest.
+    func testSharedRelaunchRestoreCases() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/relaunch-restore.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let folderSpecs = shared["folders"] as! [[String: Any?]]
+        func boardFolders(_ listed: Set<String>) -> [BoardFolder] {
+            folderSpecs.compactMap { spec -> BoardFolder? in
+                let id = spec["id"] as! String
+                guard listed.contains(id) else { return nil }
+                return BoardFolder(id: id, name: "Folder \(id)", parentId: spec["parent"] as? String, memberSlugs: ["word-\(id)"])
+            }
+        }
+        let allIds = Set(folderSpecs.map { $0["id"] as! String })
+        let cases = shared["cases"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        for c in cases {
+            let id = c["id"] as! String
+            let root = try freshRoot()
+            var store = CardStore(cache: AssetCache(root: root), player: SpeechPlayer())
+            store.seedLocalBoard(cards: [card("hello"), card("word-a"), card("word-b")], folders: boardFolders(allIds))
+            for folder in allIds {
+                store.setFollowUp(ButtonFollowUp(after: .folder(folder)), for: "jump-\(folder)")
+            }
+            for step in c["steps"] as! [[String: Any]] {
+                if let folder = step["open"] as? String {
+                    let cell = store.currentItems.compactMap { item -> BoardFolder? in
+                        if case .folder(let f) = item, f.id == folder { return f }
+                        return nil
+                    }.first
+                    store.select(.folder(try XCTUnwrap(cell, "\(id): folder \(folder) is not on the open board")))
+                } else if let folder = step["jump"] as? String {
+                    store.applyAfterWord(for: "jump-\(folder)")
+                } else if step["back"] != nil {
+                    store.goBack()
+                } else {
+                    XCTFail("\(id): unknown step \(step)")
+                }
+            }
+            XCTAssertEqual(store.folderPath, c["path"] as? [String], "\(id): open path")
+            DeferredWrites.flush()
+            let cache = AssetCache(root: root)
+            XCTAssertEqual(cache.loadFolderPath(for: store.activeProfile), c["path"] as? [String], "\(id): saved path")
+            let after = (c["folders_after"] as? [String]).map(Set.init) ?? allIds
+            cache.saveGrouping(BoardGrouping(folders: boardFolders(after)))
+            store = CardStore(cache: cache, player: SpeechPlayer())
+            let restored = c["restored"] as! [String]
+            XCTAssertEqual(store.folderPath, restored, "\(id): restored path")
+            XCTAssertEqual(store.isAtRoot, restored.isEmpty, id)
+            XCTAssertEqual(store.currentFolderName, restored.last.map { "Folder \($0)" }, id)
+        }
+    }
+
     // MARK: Counterexamples from docs/models/navigation.tla (#151)
 
     private func freshRoot() throws -> URL {

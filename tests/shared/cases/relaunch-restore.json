@@ -1,0 +1,17 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Relaunch restores every saved folder stop that still exists (#195, #152, docs/models/navigation.tla). Two folders: a on the home board and b inside a, with words that jump (after-word) to a or to b, so a path can hold a stop that is not a folder button on the board before it (b without a first). Each case runs its steps from Home ('open' taps that folder's button on the open board, 'jump' runs a word's after-word jump to that folder, 'back' is the Back button), checks the open path, relaunches over the same saved settings and checks the path again. 'folders_after' is the folders the board still lists at the relaunch (default: both); a stop whose folder is gone ends the restored path there. iOS: BestWishesTests/FolderNavigationTests (testSharedRelaunchRestoreCases). Android: test/RelaunchRestoreCasesTest, and androidTest/RelaunchRestoreCasesTest on an emulator.",
+ "folders": [
+  {"id": "a", "parent": null},
+  {"id": "b", "parent": "a"}
+ ],
+ "cases": [
+  {"id": "after-word-jump-keeps-the-stop", "steps": [{"jump": "b"}], "path": ["b"], "restored": ["b"]},
+  {"id": "jump-after-a-jump", "steps": [{"jump": "b"}, {"jump": "a"}], "path": ["b", "a"], "restored": ["b", "a"]},
+  {"id": "buttons-then-jump", "steps": [{"open": "a"}, {"jump": "b"}], "path": ["a", "b"], "restored": ["a", "b"]},
+  {"id": "buttons-only", "steps": [{"open": "a"}, {"open": "b"}], "path": ["a", "b"], "restored": ["a", "b"]},
+  {"id": "back-after-jump", "steps": [{"jump": "b"}, {"jump": "a"}, {"back": true}], "path": ["b"], "restored": ["b"]},
+  {"id": "removed-folder-ends-the-path", "steps": [{"jump": "b"}, {"jump": "a"}], "path": ["b", "a"], "folders_after": ["a"], "restored": []},
+  {"id": "removed-last-folder-keeps-the-rest", "steps": [{"open": "a"}, {"jump": "b"}], "path": ["a", "b"], "folders_after": ["a"], "restored": ["a"]}
+ ]
+}

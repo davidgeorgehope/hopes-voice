@@ -37,9 +37,7 @@ scripts/model-traces.py          # regenerate traces/*.json after changing a mod
 scripts/model-traces.py --check  # CI: the committed traces are what TLC generates
 ```
 
-Known gap, encoded in `ModelTraceConformanceTest.kt` (`androidRestoredPath`): on relaunch Android reopens a saved stop only
-when it is a folder cell on the board before it (or a stop it already reopened), so a path an after-word jump made is cut
-short. iOS keeps every stop that still exists, as the model does.
+On relaunch both apps keep every saved folder stop whose board still exists, including a stop an after-word jump made (#195); the shared case is `tests/shared/cases/relaunch-restore.json`.
 
 When a rule breaks: replay the counterexample against the real app as a failing test, file an issue, fix the Swift, then
 update the model to the fixed behavior and add the old behavior to `mutants/` so it stays caught.
