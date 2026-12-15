@@ -61,3 +61,52 @@ final class SpeakTraceFileTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: readOnly.path))
     }
 }
+
+
+/// #189: speaking a message bar with two recordings crashed once (EXC_BAD_ACCESS in
+/// objc_msgSend from __NSThreadPerformPerform on the main run loop) right after the second
+/// clip's player replaced the first. This drives the real strip path with real bundled MP3s:
+/// back-to-back two- and three-clip bars, a new Speak while one is playing, and Stop mid-bar.
+/// Run with NSZombieEnabled=YES to turn a freed-player callback into a deterministic failure.
+@MainActor
+final class SpeechSequenceLifetimeTests: XCTestCase {
+    private func clipCache() throws -> (AssetCache, [Card]) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("strip-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let cache = AssetCache(root: root)
+        let pack = try XCTUnwrap(Bundle.main.url(forResource: StarterPack.folderName, withExtension: nil))
+        var cards: [Card] = []
+        for word in ["my", "more", "turn"] {
+            let source = pack.appendingPathComponent("\(word).mp3")
+            try FileManager.default.createDirectory(at: cache.directory(for: word), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: source, to: cache.audioURL(for: word))
+            cards.append(Card(word: word, slug: word, imageURL: "", audioURL: ""))
+        }
+        FileFacts.shared.invalidate()
+        return (cache, cards)
+    }
+
+    func testBackToBackMultiClipBarsNeverMessageAFreedPlayer() async throws {
+        let (cache, cards) = try clipCache()
+        let player = SpeechPlayer()
+        player.playbackVolume = 0
+        let api = APIClient(baseURL: APIClient.unreachableBaseURL)
+        for round in 0..<12 {
+            let bar = round.isMultiple(of: 3) ? cards : Array(cards.prefix(2))
+            player.speakSequence(bar, cache: cache, api: api)
+            // Let every clip play out so each hand-off lands on the previous clip's natural end.
+            try await Task.sleep(for: .seconds(Double(bar.count) * 0.9 + 0.3))
+        }
+        for round in 0..<12 {
+            player.speakSequence(Array(cards.prefix(2)), cache: cache, api: api)
+            // Interrupt at varied points: mid first clip, around the hand-off, mid second clip.
+            try await Task.sleep(for: .milliseconds(150 + (round % 6) * 140))
+            if round.isMultiple(of: 2) { player.stop() }
+        }
+        player.stop()
+        // Callbacks for every player above are delivered on the main run loop after this.
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertEqual(player.lastSpeakSequence, ["my", "more"])
+    }
+}
+
