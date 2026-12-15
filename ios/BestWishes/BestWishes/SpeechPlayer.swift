@@ -15,9 +15,16 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     private var _audioPlayer: AVAudioPlayer?
     private var _streamPlayer: AVPlayer?
     private var _playbackToken = UUID()
+    /// Replacing or clearing the current player retires the old one instead of freeing it (#189).
     private var audioPlayer: AVAudioPlayer? {
         get { stateLock.withLock { _audioPlayer } }
-        set { stateLock.withLock { _audioPlayer = newValue } }
+        set {
+            let old = stateLock.withLock { () -> AVAudioPlayer? in
+                defer { _audioPlayer = newValue }
+                return _audioPlayer
+            }
+            if let old, old !== newValue { PlayerRetirement.retire(old) }
+        }
     }
     private var streamPlayer: AVPlayer? {
         get { stateLock.withLock { _streamPlayer } }
@@ -636,7 +643,8 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         hold(player)
         markWarm(.player)
         warmQueue.asyncAfter(deadline: .now() + 0.3) { [self] in
-            player.stop()
+            // The silent clip has already ended, so its end-of-play perform may be queued (#189).
+            PlayerRetirement.retire(player)
             release(player)
         }
     }
@@ -716,6 +724,32 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
             sessionLock.unlock()
             SpeakTrace.log("audio session failed: \(error)")
         }
+    }
+}
+
+/// An AVAudioPlayer that reaches its end queues a perform on the main thread that messages the
+/// player without retaining it. Freeing the player before that perform runs crashed a two-clip
+/// Speak (#189: -[AVAudioPlayer performSelector:withObject:] sent to a deallocated instance),
+/// because the second clip replaced the first right at its end. A retired player is stopped and
+/// kept alive, then dropped by our own main-thread perform: performs run in order, so any perform
+/// the player had already queued runs while it is still alive.
+nonisolated final class PlayerRetirement: NSObject, @unchecked Sendable {
+    private var player: AVAudioPlayer?
+
+    private init(_ player: AVAudioPlayer) {
+        self.player = player
+    }
+
+    static func retire(_ player: AVAudioPlayer, after delay: TimeInterval = 1) {
+        player.stop()
+        let holder = PlayerRetirement(player)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            holder.performSelector(onMainThread: #selector(drop), with: nil, waitUntilDone: false)
+        }
+    }
+
+    @objc private func drop() {
+        player = nil
     }
 }
 
