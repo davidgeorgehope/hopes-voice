@@ -27,6 +27,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -84,11 +89,11 @@ fun HistorySheet(
         MessageHistory.grouped(state.history, nowMs = System.currentTimeMillis())
     }
     OverlaySheet(tag = "historySheet", onClose = onClose) {
-        Text("Spoken messages", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        Text("Spoken messages", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk)
         if (groups.isEmpty()) {
             Text(
                 "No spoken messages yet. Speak a sentence from the message bar to save it here.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
             )
         } else {
@@ -101,14 +106,14 @@ fun HistorySheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 groups.forEach { section ->
-                    Text(section.group.title, fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 16.sp)
+                    Text(section.group.title, fontWeight = FontWeight.SemiBold, color = sheetInk, fontSize = 16.sp)
                     section.items.forEach { item ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Tile)
-                                .border(2.dp, Outline, RoundedCornerShape(12.dp))
+                                .border(2.dp, sheetOutline, RoundedCornerShape(12.dp))
                                 .clickable { onReplay(item) }
                                 .padding(12.dp)
                                 .testTag("history-${item.id}")
@@ -126,12 +131,12 @@ fun HistorySheet(
         ) {
             if (onClear != null && state.history.isNotEmpty()) {
                 TextButton(onClick = onClear, modifier = Modifier.testTag("clearHistoryButton")) {
-                    Text("Clear history", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                    Text("Clear history", color = sheetDanger, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeHistoryButton")) {
-                Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Done", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
         }
     }
@@ -187,10 +192,10 @@ fun SettingsSheet(
     onClose: () -> Unit,
 ) {
     OverlaySheet(tag = "settingsSheet", onClose = onClose) {
-        Text("Touch and history", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        Text("Touch and history", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk)
         Text(
             "These settings are for this profile on this device.",
-            color = Ink.copy(alpha = 0.7f),
+            color = sheetInk.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
         // Everything but Done scrolls, and the list takes only the room the screen has, so Done stays on a phone.
@@ -217,10 +222,10 @@ fun SettingsSheet(
                 tag = "ignoreRepeat",
                 onPick = onIgnoreRepeat,
             )
-            Text("After a word", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("After a word", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Text(
                 "Where to go after a word is chosen. A button can override this.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -229,20 +234,20 @@ fun SettingsSheet(
                 AfterChoice("Return Home", AfterWord.HOME, state.afterWordDefault, onAfterWord)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Keep spoken message history", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Keep spoken message history", modifier = Modifier.weight(1f), color = sheetInk, fontWeight = FontWeight.SemiBold)
                 TextButton(
                     onClick = { onKeepHistory(!state.keepMessageHistory) },
                     modifier = Modifier.testTag("keepHistoryToggle"),
                 ) {
-                    Text(if (state.keepMessageHistory) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                    Text(if (state.keepMessageHistory) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk)
                 }
             }
             if (state.keepMessageHistory && state.history.isNotEmpty()) {
                 TextButton(onClick = onClearHistory, modifier = Modifier.testTag("settingsClearHistory")) {
-                    Text("Clear history", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                    Text("Clear history", color = sheetDanger, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Text("Return to kid mode", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Return to kid mode", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsAutoLock")) {
                 val current = autoLockMinutes()
                 for (m in com.davidgeorgehope.hopesvoice.caregiver.CaregiverMode.AUTO_LOCK_MINUTE_CHOICES) {
@@ -250,12 +255,12 @@ fun SettingsSheet(
                     ModeChip(label, current == m, "autoLock-$m") { onAutoLockMinutes(m) }
                 }
             }
-            Text("After this long with no touches, the board goes back to kid mode.", color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text("After this long with no touches, the board goes back to kid mode.", color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
             VoiceRows(state.voice, voiceChoices, onVoice, onTryVoice)
-            Text("Button colors", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Button colors", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Text(
                 "Part-of-speech colors on the rim (PECS look) or as a fill. Turn off to use a plain ink rim.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -274,7 +279,7 @@ fun SettingsSheet(
             }
             BoardLookRows(state.boardBackgroundHex, state.messageBarStyle, onBoardBackground, onMessageBarStyle)
             MessageBarSwitchRows(state.messageBar, onMessageBar)
-            Text("Button look", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Button look", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ModeChip("Picture and word", state.display.content == ButtonContentMode.PICTURE_AND_WORD, "content-both") {
                     onContentMode(ButtonContentMode.PICTURE_AND_WORD)
@@ -306,18 +311,18 @@ fun SettingsSheet(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Child can search the board", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Child can search the board", modifier = Modifier.weight(1f), color = sheetInk, fontWeight = FontWeight.SemiBold)
                 TextButton(
                     onClick = { onChildCanSearch(!state.childCanSearch) },
                     modifier = Modifier.testTag("childCanSearchToggle"),
                 ) {
-                    Text(if (state.childCanSearch) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                    Text(if (state.childCanSearch) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk)
                 }
             }
-            Text("Word forms", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Word forms", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Text(
                 "Long-press a word to pick a form such as goes, going, went, or gone. Turn a kind off to leave those words as they are.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             val kinds = state.wordFormKinds
@@ -327,7 +332,7 @@ fun SettingsSheet(
                 ModeChip("Pronouns", kinds.pronouns, "forms-pronouns") { onWordFormKinds(kinds.copy(pronouns = !kinds.pronouns)) }
                 ModeChip("Adjectives", kinds.adjectives, "forms-adjectives") { onWordFormKinds(kinds.copy(adjectives = !kinds.adjectives)) }
             }
-            Text("Verb forms", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Verb forms", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 WordForms.VerbLevel.entries.forEach { level ->
                     ModeChip(level.title, state.verbFormLevel == level, "verbLevel-${level.encode()}") {
@@ -335,10 +340,10 @@ fun SettingsSheet(
                     }
                 }
             }
-            Text("Typing keyboard", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Typing keyboard", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Text(
                 "Speak as you type letters, finished words, or a finished sentence. Punctuation can be spoken by name.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             val typing = state.typingSpeak
@@ -349,20 +354,20 @@ fun SettingsSheet(
                 ModeChip("Punctuation", typing.punctuation, "typing-punctuation") { onTypingSpeak(typing.copy(punctuation = !typing.punctuation)) }
                 ModeChip("Big keys", typing.bigKeys, "typing-bigKeys") { onTypingSpeak(typing.copy(bigKeys = !typing.bigKeys)) }
             }
-            Text("Grid size", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Grid size", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Text(
                 "Columns and rows for folders on this profile. Home core words stay six across. Auto uses three by four on a phone and four by six on a tablet.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
-            Text("Columns", color = Ink, fontSize = 14.sp)
+            Text("Columns", color = sheetInk, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ModeChip("Auto", state.gridColumnsSetting == 0, "gridCols-auto") { onGridColumns(0) }
                 (GridSize.COLUMN_RANGE).forEach { n ->
                     ModeChip("$n", state.gridColumnsSetting == n, "gridCols-$n") { onGridColumns(n) }
                 }
             }
-            Text("Rows", color = Ink, fontSize = 14.sp)
+            Text("Rows", color = sheetInk, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ModeChip("Auto", state.gridRowsSetting == 0, "gridRows-auto") { onGridRows(0) }
                 (GridSize.ROW_RANGE).forEach { n ->
@@ -370,39 +375,39 @@ fun SettingsSheet(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Page buttons (Next / Previous)", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Page buttons (Next / Previous)", modifier = Modifier.weight(1f), color = sheetInk, fontWeight = FontWeight.SemiBold)
                 TextButton(
                     onClick = { onPaging(state.paging.copy(showButtons = !state.paging.showButtons)) },
                     modifier = Modifier.testTag("pageButtonsToggle"),
                 ) {
-                    Text(if (state.paging.showButtons) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                    Text(if (state.paging.showButtons) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Soft / Normal / Loud on the message bar", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Soft / Normal / Loud on the message bar", modifier = Modifier.weight(1f), color = sheetInk, fontWeight = FontWeight.SemiBold)
                 TextButton(
                     onClick = { onShowMessageVolume(!state.showMessageVolume) },
                     modifier = Modifier.testTag("messageVolumeToggle"),
                 ) {
-                    Text(if (state.showMessageVolume) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                    Text(if (state.showMessageVolume) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Show recents", modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Show recents", modifier = Modifier.weight(1f), color = sheetInk, fontWeight = FontWeight.SemiBold)
                 TextButton(
                     onClick = { onShowRecents(!state.showRecents) },
                     modifier = Modifier.testTag("showRecentsToggle"),
                 ) {
-                    Text(if (state.showRecents) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+                    Text(if (state.showRecents) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk)
                 }
             }
             if (!state.usesImportedBoard) {
                 StarterRows(state, onStarterBoard, onShowMoreWords)
             }
-            Text("Switches", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Switches", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Text(
                 "A highlight moves across the board. A switch or the Space bar chooses the highlighted button. A second switch, or Enter, can move the highlight.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -413,7 +418,7 @@ fun SettingsSheet(
                 }
             }
             if (state.switchScan.mode != SwitchScanMode.OFF) {
-                Text("Speed", color = Ink, fontSize = 14.sp)
+                Text("Speed", color = sheetInk, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     SwitchScanSpeed.entries.forEach { speed ->
                         ModeChip(speed.title, state.switchScan.speed == speed, "scanSpeed-${speed.encode()}") {
@@ -429,41 +434,41 @@ fun SettingsSheet(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pause on the first item", modifier = Modifier.weight(1f), color = Ink)
+                    Text("Pause on the first item", modifier = Modifier.weight(1f), color = sheetInk)
                     TextButton(
                         onClick = { onSwitchScan(state.switchScan.copy(pauseOnFirst = !state.switchScan.pauseOnFirst)) },
                         modifier = Modifier.testTag("scanPauseToggle"),
-                    ) { Text(if (state.switchScan.pauseOnFirst) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
+                    ) { Text(if (state.switchScan.pauseOnFirst) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Speak the name of the highlighted button", modifier = Modifier.weight(1f), color = Ink)
+                    Text("Speak the name of the highlighted button", modifier = Modifier.weight(1f), color = sheetInk)
                     TextButton(
                         onClick = { onSwitchScan(state.switchScan.copy(speakName = !state.switchScan.speakName)) },
                         modifier = Modifier.testTag("scanSpeakNameToggle"),
-                    ) { Text(if (state.switchScan.speakName) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
+                    ) { Text(if (state.switchScan.speakName) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk) }
                 }
                 Button(onClick = onOpenScanSetup, modifier = Modifier.heightIn(min = 48.dp).testTag("openScanSetupButton")) {
                     Text("Set up switches")
                 }
             }
-            Text(KioskGuidance.TITLE, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text(KioskGuidance.INTRO, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text(KioskGuidance.TITLE, fontWeight = FontWeight.SemiBold, color = sheetInk)
+            Text(KioskGuidance.INTRO, color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
             KioskGuidance.STEPS.forEachIndexed { index, step ->
-                Text("${index + 1}. $step", color = Ink, fontSize = 14.sp)
+                Text("${index + 1}. $step", color = sheetInk, fontSize = 14.sp)
             }
             Button(onClick = onStartPinning, modifier = Modifier.heightIn(min = 48.dp).testTag("startPinningButton")) {
                 Text(KioskGuidance.START_LABEL)
             }
-            Text(KioskGuidance.START_HELP, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
-            Text(KioskGuidance.TALKBACK_TITLE, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text(KioskGuidance.TALKBACK_INTRO, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text(KioskGuidance.START_HELP, color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text(KioskGuidance.TALKBACK_TITLE, fontWeight = FontWeight.SemiBold, color = sheetInk)
+            Text(KioskGuidance.TALKBACK_INTRO, color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
             Button(onClick = onOpenHelp, modifier = Modifier.heightIn(min = 48.dp).testTag("settingsOpenHelp")) {
                 Text("Open Help")
             }
-            Text("Move a board or folder", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Move a board or folder", fontWeight = FontWeight.SemiBold, color = sheetInk)
             Text(
                 "Share a board or a single folder as a JSON file families can open on an iPad or another Android tablet. Pictures already saved on this device go with a folder share. Importing a full board is only for this profile and can be removed. Pick a board folder to bring its pictures too.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -477,11 +482,11 @@ fun SettingsSheet(
             }
             if (state.usesImportedBoard) {
                 TextButton(onClick = onRemoveImport, modifier = Modifier.testTag("removeImportButton")) {
-                    Text("Remove imported board", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                    Text("Remove imported board", color = sheetDanger, fontWeight = FontWeight.SemiBold)
                 }
             }
             state.importError?.let { message ->
-                Text(message, color = ClearRed, modifier = Modifier.testTag("importError"))
+                Text(message, color = sheetDanger, modifier = Modifier.testTag("importError"))
             }
             SyncSettingsSection(
                 state = state,
@@ -493,7 +498,7 @@ fun SettingsSheet(
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeSettingsButton")) {
-                Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Done", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
         }
     }
@@ -511,14 +516,14 @@ private fun StarterRows(
 ) {
     val board = state.starterBoard ?: com.davidgeorgehope.hopesvoice.data.StarterBoard.CORE_AND_FOLDERS
     val style = state.notReadyStyle
-    Text("Start with", fontWeight = FontWeight.SemiBold, color = Ink)
+    Text("Start with", fontWeight = FontWeight.SemiBold, color = sheetInk)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsStarterBoard")) {
         for (b in com.davidgeorgehope.hopesvoice.data.StarterBoard.entries) {
             ModeChip(b.title, board == b, "starterBoard-${b.raw}") { onStarterBoard(b, style) }
         }
     }
-    Text(board.detail, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
-    Text("Words not ready yet", fontWeight = FontWeight.SemiBold, color = Ink)
+    Text(board.detail, color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
+    Text("Words not ready yet", fontWeight = FontWeight.SemiBold, color = sheetInk)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsNotReadyStyle")) {
         for (st in com.davidgeorgehope.hopesvoice.data.NotReadyStyle.entries) {
             ModeChip(st.title, style == st, "notReady-${st.raw}") { onStarterBoard(board, st) }
@@ -526,12 +531,12 @@ private fun StarterRows(
     }
     Text(
         "Empty spots leave a gap. Coming soon keeps the button, dimmed, so the child can see it is on the way.",
-        color = Ink.copy(alpha = 0.7f),
+        color = sheetInk.copy(alpha = 0.7f),
         fontSize = 14.sp,
     )
     if (state.canShowMoreWords) {
         TextButton(onClick = onShowMoreWords, modifier = Modifier.testTag("settingsShowMoreWords")) {
-            Text("Show a few more words", color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("Show a few more words", color = sheetInk, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -544,8 +549,8 @@ private fun VoiceRows(
     onVoice: (com.davidgeorgehope.hopesvoice.data.VoiceSettings) -> Unit,
     onTry: () -> Unit,
 ) {
-    Text("Voice", fontWeight = FontWeight.SemiBold, color = Ink)
-    Text("Buttons speak with", color = Ink)
+    Text("Voice", fontWeight = FontWeight.SemiBold, color = sheetInk)
+    Text("Buttons speak with", color = sheetInk)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsButtonVoice")) {
         ModeChip("Recorded voice (Eve)", !voice.buttonsUseDeviceVoice, "buttonVoice-recorded") { onVoice(voice.copy(buttonsUseDeviceVoice = false)) }
         ModeChip("A voice on this device", voice.buttonsUseDeviceVoice, "buttonVoice-device") { onVoice(voice.copy(buttonsUseDeviceVoice = true)) }
@@ -553,7 +558,7 @@ private fun VoiceRows(
     Text(
         if (voice.buttonsUseDeviceVoice) "Every button, typed word and phrase uses the device voice, so a whole message sounds like one sentence."
         else "Buttons play their recorded voice. Typed words and phrases use the device voice, rate and pitch.",
-        color = Ink.copy(alpha = 0.7f),
+        color = sheetInk.copy(alpha = 0.7f),
         fontSize = 14.sp,
     )
     val options = remember { choices() }
@@ -566,14 +571,14 @@ private fun VoiceRows(
     StepRow("Rate", voice.rate, "settingsVoiceRate", { onVoice(voice.stepRate(-1)) }, { onVoice(voice.stepRate(+1)) })
     StepRow("Pitch", voice.pitch, "settingsVoicePitch", { onVoice(voice.stepPitch(-1)) }, { onVoice(voice.stepPitch(+1)) })
     TextButton(onClick = onTry, modifier = Modifier.testTag("settingsVoiceTry")) {
-        Text("Try it: “${com.davidgeorgehope.hopesvoice.data.VoiceSettings.SAMPLE}”", color = Ink, fontWeight = FontWeight.SemiBold)
+        Text("Try it: “${com.davidgeorgehope.hopesvoice.data.VoiceSettings.SAMPLE}”", color = sheetInk, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun StepRow(label: String, value: Double, tag: String, onLess: () -> Unit, onMore: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag(tag)) {
-        Text("$label ${"%.2f".format(value)}×", modifier = Modifier.weight(1f), color = Ink)
+        Text("$label ${"%.2f".format(value)}×", modifier = Modifier.weight(1f), color = sheetInk)
         ModeChip("−", false, "$tag-less", onLess)
         androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
         ModeChip("+", false, "$tag-more", onMore)
@@ -589,12 +594,12 @@ private fun WordTypeColorRows(
 ) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = !open }, modifier = Modifier.testTag("settingsWordTypeColorsGroup")) {
-        Text(if (open) "Word type colors ▲" else "Word type colors ▼", color = Ink, fontWeight = FontWeight.SemiBold)
+        Text(if (open) "Word type colors ▲" else "Word type colors ▼", color = sheetInk, fontWeight = FontWeight.SemiBold)
     }
     if (!open) return
     for (wordClass in com.davidgeorgehope.hopesvoice.data.WordClass.entries) {
         val current = com.davidgeorgehope.hopesvoice.data.WordTypeColors.hex(wordClass, colors)
-        Text(wordClass.title, color = Ink, fontSize = 15.sp)
+        Text(wordClass.title, color = sheetInk, fontSize = 15.sp)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("settingsWordTypeColor-${wordClass.importName}"),
@@ -607,7 +612,7 @@ private fun WordTypeColorRows(
                         .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(androidx.compose.ui.graphics.Color(("FF" + hex).toLong(16)))
-                        .border(if (chosen) 4.dp else 1.dp, if (chosen) Ink else Ink.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .border(if (chosen) 4.dp else 1.dp, if (chosen) sheetInk else sheetInk.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
                         .clickable { onPick(wordClass, hex) }
                         .testTag("wordTypeColor-${wordClass.importName}-$hex")
                         .semantics { contentDescription = "${wordClass.title} color $hex" + if (chosen) ", chosen" else "" },
@@ -617,7 +622,7 @@ private fun WordTypeColorRows(
     }
     if (com.davidgeorgehope.hopesvoice.data.WordTypeColors.hasCustomColors(colors)) {
         TextButton(onClick = onStandard, modifier = Modifier.testTag("settingsWordTypeColorsReset")) {
-            Text("Use standard colors", color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("Use standard colors", color = sheetInk, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -643,8 +648,9 @@ fun SearchSheet(
 ) {
     var query by remember { mutableStateOf(state.searchQuery) }
     OverlaySheet(tag = "searchSheet", onClose = onClose) {
-        Text("Find a word", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        Text("Find a word", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk)
         OutlinedTextField(
+            colors = sheetTextFieldColors(),
             value = query,
             onValueChange = {
                 query = it
@@ -658,7 +664,7 @@ fun SearchSheet(
             label = { Text("Search folders and words") },
         )
         if (query.isBlank() && state.recentSearches.isNotEmpty()) {
-            Text("Recent", fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Recent", fontWeight = FontWeight.SemiBold, color = sheetInk)
             state.recentSearches.forEach { recent ->
                 TextButton(
                     onClick = {
@@ -666,7 +672,7 @@ fun SearchSheet(
                         onSearch(recent)
                     },
                     modifier = Modifier.testTag("recentSearch-$recent"),
-                ) { Text(recent, color = Ink) }
+                ) { Text(recent, color = sheetInk) }
             }
         }
         Column(
@@ -684,17 +690,17 @@ fun SearchSheet(
                         .padding(vertical = 8.dp)
                         .testTag("searchHit-${hit.id}"),
                 ) {
-                    Text(hit.label, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text(hit.pathText, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+                    Text(hit.label, fontWeight = FontWeight.SemiBold, color = sheetInk)
+                    Text(hit.pathText, color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
                 }
             }
             if (query.isNotBlank() && state.searchHits.isEmpty()) {
-                Text("No matching words or folders.", color = Ink.copy(alpha = 0.7f))
+                Text("No matching words or folders.", color = sheetInk.copy(alpha = 0.7f))
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeSearchButton")) {
-                Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Done", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
         }
     }
@@ -709,8 +715,8 @@ private fun ChoiceRow(
     tag: String,
     onPick: (Double) -> Unit,
 ) {
-    Text(title, fontWeight = FontWeight.SemiBold, color = Ink)
-    Text(help, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+    Text(title, fontWeight = FontWeight.SemiBold, color = sheetInk)
+    Text(help, color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.horizontalScroll(rememberScrollState()).testTag(tag),
@@ -801,9 +807,10 @@ fun ButtonEditorSheet(
             if (draft.isFolder) "Edit folder" else "Edit button",
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
-            color = Ink,
+            color = sheetInk,
         )
         OutlinedTextField(
+            colors = sheetTextFieldColors(),
             value = label,
             onValueChange = { label = it.take(40) },
             label = { Text("Label") },
@@ -818,14 +825,14 @@ fun ButtonEditorSheet(
             searchPictures = searchPictures,
             onUsePicture = onUsePicture,
         )
-        Text("Button color", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 12.dp))
+        Text("Button color", fontWeight = FontWeight.SemiBold, color = sheetInk, modifier = Modifier.padding(top = 12.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
         ) {
             TextButton(onClick = { onButtonColor(null) }, modifier = Modifier.testTag("editorColorStandard")) {
-                Text("Board colors", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Board colors", color = sheetInk, fontWeight = FontWeight.SemiBold)
             }
             com.davidgeorgehope.hopesvoice.data.WordTypeColors.PALETTE.forEach { hex ->
                 val picked = buttonColorHex.equals(hex, ignoreCase = true)
@@ -834,7 +841,7 @@ fun ButtonEditorSheet(
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")))
-                        .border(if (picked) 4.dp else 1.dp, Ink, RoundedCornerShape(10.dp))
+                        .border(if (picked) 4.dp else 1.dp, sheetInk, RoundedCornerShape(10.dp))
                         .clickable { onButtonColor(hex) }
                         .semantics { contentDescription = if (picked) "Color $hex, chosen" else "Color $hex" }
                         .testTag("editorColor-$hex"),
@@ -843,13 +850,14 @@ fun ButtonEditorSheet(
         }
         if (!draft.isFolder) {
             OutlinedTextField(
+                colors = sheetTextFieldColors(),
                 value = spoken,
                 onValueChange = { spoken = it.take(80) },
                 label = { Text("Spoken text") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("editorSpoken"),
             )
-            Text("After this word", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 12.dp))
+            Text("After this word", fontWeight = FontWeight.SemiBold, color = sheetInk, modifier = Modifier.padding(top = 12.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
@@ -859,10 +867,10 @@ fun ButtonEditorSheet(
                 EditorAfter("Back one folder", "back", after) { after = it }
                 EditorAfter("Return Home", "home", after) { after = it }
             }
-            Text("Recorded voice", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 12.dp))
+            Text("Recorded voice", fontWeight = FontWeight.SemiBold, color = sheetInk, modifier = Modifier.padding(top = 12.dp))
             Text(
                 "Play this recording when the button is chosen, unless spoken text is set. Up to 30 seconds. If no recording is kept, the spoken word is used.",
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 fontSize = 14.sp,
             )
             Row(
@@ -872,11 +880,11 @@ fun ButtonEditorSheet(
                 if (recording) {
                     Button(
                         onClick = { stopRecording() },
-                        colors = ButtonDefaults.buttonColors(containerColor = ClearRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = sheetDanger),
                         modifier = Modifier.heightIn(min = 52.dp).testTag("stopRecordingButton"),
                     ) { Text("Stop and keep") }
                     TextButton(onClick = { recorder.cancel(); recording = false }, modifier = Modifier.testTag("cancelRecordingButton")) {
-                        Text("Cancel", color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text("Cancel", color = sheetInk, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     Button(
@@ -886,47 +894,47 @@ fun ButtonEditorSheet(
                     ) { Text(if (draft.hasRecordedVoice) "Record again" else "Record voice") }
                     if (draft.hasRecordedVoice) {
                         TextButton(onClick = onPlayRecording, modifier = Modifier.testTag("playRecordingButton")) {
-                            Text("Play", color = Ink, fontWeight = FontWeight.SemiBold)
+                            Text("Play", color = sheetInk, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = onClearRecording, modifier = Modifier.testTag("removeRecordingButton")) {
-                            Text("Remove recording", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                            Text("Remove recording", color = sheetDanger, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
-            recordError?.let { Text(it, color = ClearRed, modifier = Modifier.testTag("recordError")) }
+            recordError?.let { Text(it, color = sheetDanger, modifier = Modifier.testTag("recordError")) }
         }
         Row(
             modifier = Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TextButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("editorMoveEarlier")) {
-                Text("Move earlier", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Move earlier", color = sheetInk, fontWeight = FontWeight.SemiBold)
             }
             TextButton(onClick = { onMove(1) }, modifier = Modifier.testTag("editorMoveLater")) {
-                Text("Move later", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Move later", color = sheetInk, fontWeight = FontWeight.SemiBold)
             }
             if (draft.isFolder) {
                 TextButton(onClick = onOpenFolder, modifier = Modifier.testTag("editorOpenFolder")) {
-                    Text("Open folder", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Open folder", color = sheetInk, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
         if (confirmDelete) {
-            Text("Remove this from the board on this device? This does not change the shared server board.", color = ClearRed, modifier = Modifier.padding(top = 8.dp))
+            Text("Remove this from the board on this device? This does not change the shared server board.", color = sheetDanger, modifier = Modifier.padding(top = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onDelete, modifier = Modifier.testTag("confirmDeleteButton")) {
-                    Text("Remove", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                    Text("Remove", color = sheetDanger, fontWeight = FontWeight.SemiBold)
                 }
-                TextButton(onClick = { confirmDelete = false }) { Text("Keep", color = Ink) }
+                TextButton(onClick = { confirmDelete = false }) { Text("Keep", color = sheetInk) }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 TextButton(onClick = onHide, modifier = Modifier.testTag("editorHide")) {
-                    Text("Hide", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Hide", color = sheetInk, fontWeight = FontWeight.SemiBold)
                 }
                 TextButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("editorDelete")) {
-                    Text("Remove", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                    Text("Remove", color = sheetDanger, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -937,7 +945,7 @@ fun ButtonEditorSheet(
                 modifier = Modifier.heightIn(min = 52.dp).testTag("editorSave"),
             ) { Text("Save", fontWeight = FontWeight.SemiBold) }
             TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp).testTag("editorCancel")) {
-                Text("Cancel", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Cancel", color = sheetInk, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -969,8 +977,9 @@ fun AddItemSheet(
     var text by remember { mutableStateOf("") }
     var link by remember { mutableStateOf<String?>(null) }
     OverlaySheet(tag = "addItemSheet", onClose = onClose) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk)
         OutlinedTextField(
+            colors = sheetTextFieldColors(),
             value = text,
             onValueChange = { text = it.take(40) },
             label = { Text(label) },
@@ -981,7 +990,7 @@ fun AddItemSheet(
             Text(
                 com.davidgeorgehope.hopesvoice.data.FolderLinks.HEADING,
                 fontWeight = FontWeight.SemiBold,
-                color = Ink.copy(alpha = 0.7f),
+                color = sheetInk.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 12.dp),
             )
             Column(
@@ -1007,7 +1016,7 @@ fun AddItemSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = SpeakGreen),
                 modifier = Modifier.heightIn(min = 52.dp).testTag("addItemConfirm"),
             ) { Text("Add", fontWeight = FontWeight.SemiBold) }
-            TextButton(onClick = onClose) { Text("Cancel", color = Ink, fontWeight = FontWeight.SemiBold) }
+            TextButton(onClick = onClose) { Text("Cancel", color = sheetInk, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -1023,7 +1032,7 @@ private fun FolderLinkRow(name: String, selected: Boolean, tag: String, onPick: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.RadioButton(selected = selected, onClick = null)
-        Text(name, color = Ink, modifier = Modifier.padding(start = 8.dp))
+        Text(name, color = sheetInk, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -1042,7 +1051,9 @@ fun OverlaySheet(tag: String, onClose: () -> Unit, content: @Composable androidx
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                .background(Paper)
+                // Keep the sheet above the navigation bar (3-button or gesture) and clear of side bars (#199).
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .background(sheetBackground)
                 .clickable(enabled = false, onClick = {})
                 .padding(16.dp)
                 .testTag(tag),
@@ -1061,13 +1072,14 @@ private fun SyncSettingsSection(
     onSyncsHistory: (Boolean) -> Unit,
 ) {
     var tokenDraft by remember { mutableStateOf("") }
-    Text("Board sync", fontWeight = FontWeight.SemiBold, color = Ink)
+    Text("Board sync", fontWeight = FontWeight.SemiBold, color = sheetInk)
     Text(
         "Paste the family sync token to share this profile's board, pictures, and recorded voices with another device. The board on this tablet still works when you're offline.",
-        color = Ink.copy(alpha = 0.7f),
+        color = sheetInk.copy(alpha = 0.7f),
         fontSize = 14.sp,
     )
     OutlinedTextField(
+        colors = sheetTextFieldColors(),
         value = tokenDraft,
         onValueChange = { tokenDraft = it },
         modifier = Modifier.fillMaxWidth().testTag("syncTokenField"),
@@ -1083,7 +1095,7 @@ private fun SyncSettingsSection(
         ) { Text("Save token") }
         if (state.hasSyncToken) {
             TextButton(onClick = onClearToken, modifier = Modifier.heightIn(min = 48.dp).testTag("clearSyncTokenButton")) {
-                Text("Turn sync off", color = ClearRed, fontWeight = FontWeight.SemiBold)
+                Text("Turn sync off", color = sheetDanger, fontWeight = FontWeight.SemiBold)
             }
         }
         Button(
@@ -1092,13 +1104,13 @@ private fun SyncSettingsSection(
             modifier = Modifier.heightIn(min = 48.dp).testTag("syncNowButton"),
         ) { Text("Sync now") }
     }
-    Text(state.syncStatus, color = Ink, fontSize = 14.sp, modifier = Modifier.testTag("syncStatusText"))
+    Text(state.syncStatus, color = sheetInk, fontSize = 14.sp, modifier = Modifier.testTag("syncStatusText"))
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text("Also sync spoken-message history", modifier = Modifier.weight(1f), color = Ink)
+        Text("Also sync spoken-message history", modifier = Modifier.weight(1f), color = sheetInk)
         TextButton(
             onClick = { onSyncsHistory(!state.syncsMessageHistory) },
             modifier = Modifier.testTag("syncHistoryToggle"),
-        ) { Text(if (state.syncsMessageHistory) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink) }
+        ) { Text(if (state.syncsMessageHistory) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk) }
     }
 }
 
@@ -1119,12 +1131,12 @@ private fun MessageBarSwitchRows(
 @Composable
 private fun OnOffRow(title: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(title, modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+        Text(title, modifier = Modifier.weight(1f), color = sheetInk, fontWeight = FontWeight.SemiBold)
         TextButton(
             onClick = { onChange(!on) },
             modifier = Modifier.heightIn(min = 48.dp).testTag(tag).semantics { stateDescription = if (on) "On" else "Off" },
         ) {
-            Text(if (on) "On" else "Off", fontWeight = FontWeight.Bold, color = Ink)
+            Text(if (on) "On" else "Off", fontWeight = FontWeight.Bold, color = sheetInk)
         }
     }
 }
@@ -1140,7 +1152,7 @@ private fun BoardLookRows(
     var typed by remember(backgroundHex) { mutableStateOf(backgroundHex) }
     var typo by remember(backgroundHex) { mutableStateOf(false) }
     Column(modifier = Modifier.testTag("settingsBoardLook")) {
-        Text("Board background", fontWeight = FontWeight.SemiBold, color = Ink)
+        Text("Board background", fontWeight = FontWeight.SemiBold, color = sheetInk)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp)) {
             com.davidgeorgehope.hopesvoice.data.BoardLook.SWATCHES.forEach { (hex, name) ->
                 val picked = backgroundHex == hex
@@ -1158,6 +1170,7 @@ private fun BoardLookRows(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
             OutlinedTextField(
+                colors = sheetTextFieldColors(),
                 value = typed,
                 onValueChange = { typed = it.take(9); typo = false },
                 label = { Text("Color code") },
@@ -1165,11 +1178,11 @@ private fun BoardLookRows(
                 modifier = Modifier.widthIn(max = 200.dp).testTag("settingsBackground"),
             )
             TextButton(onClick = { typo = !onBackground(typed) }, modifier = Modifier.testTag("settingsBackgroundApply")) {
-                Text("Use", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Use", color = sheetInk, fontWeight = FontWeight.SemiBold)
             }
         }
-        if (typo) Text("That is not a color code; the board keeps its color.", color = ClearRed, modifier = Modifier.testTag("settingsBackgroundTypo"))
-        Text("Message bar", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+        if (typo) Text("That is not a color code; the board keeps its color.", color = sheetDanger, modifier = Modifier.testTag("settingsBackgroundTypo"))
+        Text("Message bar", fontWeight = FontWeight.SemiBold, color = sheetInk, modifier = Modifier.padding(top = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             ModeChip("Standard", barStyle == com.davidgeorgehope.hopesvoice.data.MessageBarStyle.STANDARD, "settingsMessageBarStyle-standard") {
                 onBarStyle(com.davidgeorgehope.hopesvoice.data.MessageBarStyle.STANDARD)

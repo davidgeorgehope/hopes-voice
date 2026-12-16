@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,10 +32,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -199,24 +204,72 @@ fun PecsBoardTile(
     }
 }
 
+/** Share of the measured room a label may use, so rounding never pushes its last letter out (#200). */
+private const val LABEL_FIT_MARGIN = 0.94
+
+/** Smallest share of the requested size a label shrinks to so the whole word still fits its tile. */
+private const val LABEL_MIN_HEIGHT_SCALE = 0.25
+
 @Composable
 private fun TileLabel(item: BoardItem, display: ButtonDisplay, phoneCellWidth: Double? = null) {
     val name = item.displayName
-    // Phone: 15 sp, shrunk so the longest piece of the word fits before it is cut, two lines, slim padding (iOS compact, #181).
+    // 15 sp on a phone, 16 sp elsewhere, times the text-size setting.
     val base = if (phoneCellWidth != null) TileLayout.TITLE_SIZE else 16.0
-    val size = base * display.textSize.scale * (phoneCellWidth?.let { TileLayout.labelScale(name, it, base * display.textSize.scale) } ?: 1.0)
-    Text(
-        text = name,
-        color = Ink,
-        fontWeight = FontWeight.Black,
-        fontSize = size.sp,
-        textAlign = TextAlign.Center,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 5.dp, vertical = if (phoneCellWidth != null) TileLayout.LABEL_VERTICAL_PADDING.dp else 6.dp),
-    )
+    val requested = base * display.textSize.scale
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val pad = if (phoneCellWidth != null) TileLayout.LABEL_HORIZONTAL_PADDING else 5.0
+    val vpad = if (phoneCellWidth != null) TileLayout.LABEL_VERTICAL_PADDING else 6.0
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val roomPx = with(density) { maxWidth.toPx() - (pad * 2).dp.toPx() }
+        val roomHeightPx = if (constraints.hasBoundedHeight) with(density) { maxHeight.toPx() - (vpad * 2).dp.toPx() } else Float.POSITIVE_INFINITY
+        // Shrink so the longest piece that cannot wrap (words break only at spaces, hyphens and slashes) fits on one
+        // line, measured with the real font. Otherwise Compose breaks a word between letters, e.g. "dow" / "n" (#200).
+        // Phones used an estimate (#181); measuring is exact on phones, tablets and recents tiles alike.
+        // A big text size on a small tablet tile can also leave the label less height than one line; Compose then draws
+        // the line as "do..." even when it fits the width, so the label shrinks to the height it has too.
+        val scale = remember(name, requested, roomPx, roomHeightPx, density.fontScale) {
+            val pieces = name.split(' ', '-', '/').filter { it.isNotEmpty() }
+            fun fits(s: Double): Boolean {
+                val style = TextStyle(fontWeight = FontWeight.Black, fontSize = (requested * s).sp)
+                val widest = pieces.maxOfOrNull { piece ->
+                    measurer.measure(text = piece, style = style, softWrap = false, maxLines = 1).size.width.toDouble()
+                } ?: 0.0
+                val lineHeight = measurer.measure(text = name, style = style, softWrap = false, maxLines = 1).size.height.toDouble()
+                val widthOk = widest <= 0.0 || roomPx <= 0f || widest <= roomPx * LABEL_FIT_MARGIN
+                val heightOk = lineHeight <= 0.0 || roomHeightPx <= 0f || lineHeight <= roomHeightPx
+                return widthOk && heightOk
+            }
+            when {
+                fits(1.0) -> 1.0
+                else -> {
+                    // Measure at each candidate size instead of scaling the full-size width: with Android's nonlinear
+                    // font scaling, small text is drawn wider than a linear shrink predicts, which left "do..." (#200).
+                    var lo = LABEL_MIN_HEIGHT_SCALE
+                    var hi = 1.0
+                    if (fits(lo)) {
+                        repeat(8) {
+                            val mid = (lo + hi) / 2
+                            if (fits(mid)) lo = mid else hi = mid
+                        }
+                    }
+                    lo
+                }
+            }
+        }
+        Text(
+            text = name,
+            color = Ink,
+            fontWeight = FontWeight.Black,
+            fontSize = (requested * scale).sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 5.dp, vertical = if (phoneCellWidth != null) TileLayout.LABEL_VERTICAL_PADDING.dp else 6.dp),
+        )
+    }
 }
 
 @Composable

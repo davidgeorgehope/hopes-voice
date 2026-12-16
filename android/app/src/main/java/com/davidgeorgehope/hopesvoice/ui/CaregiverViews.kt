@@ -155,8 +155,8 @@ fun PinPadOverlay(
                 .widthIn(max = 360.dp)
                 .fillMaxWidth(0.92f)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Paper)
-                .border(2.dp, Outline, RoundedCornerShape(16.dp))
+                .background(sheetBackground)
+                .border(2.dp, sheetOutline, RoundedCornerShape(16.dp))
                 .clickable(enabled = false, onClick = {})
                 .padding(16.dp)
                 .testTag("pinPad"),
@@ -166,12 +166,12 @@ fun PinPadOverlay(
                 text = title,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
-                color = Ink,
+                color = sheetInk,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = prompt,
-                color = Ink.copy(alpha = 0.75f),
+                color = sheetInk.copy(alpha = 0.75f),
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -191,8 +191,8 @@ fun PinPadOverlay(
                             .height(18.dp)
                             .padding(horizontal = 2.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(if (filled) Ink else Tile)
-                            .border(2.dp, Outline, RoundedCornerShape(9.dp))
+                            .background(if (filled) sheetInk else Tile)
+                            .border(2.dp, sheetOutline, RoundedCornerShape(9.dp))
                             .padding(9.dp),
                     )
                 }
@@ -266,7 +266,7 @@ fun PinPadOverlay(
                     .testTag("pinCancel")
                     .semantics { contentDescription = "Cancel" },
             ) {
-                Text("Cancel", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Cancel", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
         }
     }
@@ -416,6 +416,7 @@ private fun ProfileCard(
         )
         if (renaming) {
             OutlinedTextField(
+                colors = sheetTextFieldColors(),
                 value = renameText,
                 onValueChange = { onRenameText(it.take(24)) },
                 singleLine = true,

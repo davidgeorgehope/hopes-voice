@@ -58,10 +58,10 @@ fun ChecklistSheet(
     onOpenHelp: () -> Unit,
 ) {
     OverlaySheet(tag = "checklistSheet", onClose = onSkip) {
-        Text("Getting started", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        Text("Getting started", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk)
         Text(
             "A short list for caregivers. Kid mode never shows this.",
-            color = Ink.copy(alpha = 0.7f),
+            color = sheetInk.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
         Column(
@@ -91,13 +91,13 @@ fun ChecklistSheet(
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onOpenHelp, modifier = Modifier.testTag("checklistOpenHelp")) {
-                Text("Open Help", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Open Help", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
             TextButton(onClick = onSkip, modifier = Modifier.testTag("checklistSkip")) {
-                Text("Skip for now", color = Ink)
+                Text("Skip for now", color = sheetInk)
             }
             TextButton(onClick = onDismissForGood, modifier = Modifier.testTag("checklistDismiss")) {
-                Text("Don't show again", color = Ink)
+                Text("Don't show again", color = sheetInk)
             }
         }
     }
@@ -106,10 +106,10 @@ fun ChecklistSheet(
 @Composable
 fun HelpSheet(onClose: () -> Unit) {
     OverlaySheet(tag = "helpSheet", onClose = onClose) {
-        Text("Help", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        Text("Help", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk)
         Text(
             "Short steps for caregivers. The board stays simple in kid mode.",
-            color = Ink.copy(alpha = 0.7f),
+            color = sheetInk.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
         Column(
@@ -118,17 +118,17 @@ fun HelpSheet(onClose: () -> Unit) {
         ) {
             HelpTopics.ALL.forEach { topic ->
                 Column(modifier = Modifier.testTag("helpTopic-${topic.id}").semantics { contentDescription = topic.title }) {
-                    Text(topic.title, fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 18.sp)
+                    Text(topic.title, fontWeight = FontWeight.SemiBold, color = sheetInk, fontSize = 18.sp)
                     topic.steps.forEachIndexed { index, step ->
-                        Text("${index + 1}. $step", color = Ink, modifier = Modifier.padding(top = 4.dp))
+                        Text("${index + 1}. $step", color = sheetInk, modifier = Modifier.padding(top = 4.dp))
                     }
-                    Text(topic.caption, color = Ink.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(topic.caption, color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeHelpButton")) {
-                Text("Done", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Done", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
         }
     }
@@ -142,15 +142,15 @@ fun HintBanner(text: String, onDismiss: () -> Unit, onDontShow: () -> Unit) {
             .padding(bottom = 8.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(Paper)
-            .border(2.dp, Outline, RoundedCornerShape(12.dp))
+            .border(2.dp, sheetOutline, RoundedCornerShape(12.dp))
             .padding(12.dp)
             .testTag("helpHintBanner")
             .semantics { contentDescription = text },
     ) {
-        Text(text, color = Ink, fontWeight = FontWeight.SemiBold)
+        Text(text, color = sheetInk, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("hintDismiss")) { Text("OK", color = Ink, fontWeight = FontWeight.Bold) }
-            TextButton(onClick = onDontShow, modifier = Modifier.testTag("hintDontShow")) { Text("Don't show again", color = Ink) }
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("hintDismiss")) { Text("OK", color = sheetInk, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDontShow, modifier = Modifier.testTag("hintDontShow")) { Text("Don't show again", color = sheetInk) }
         }
     }
 }
@@ -169,7 +169,7 @@ fun RecentsRow(
             .testTag("recentsRow")
             .semantics { contentDescription = "Recents" },
     ) {
-        Text("Recents", fontWeight = FontWeight.Bold, color = Ink, fontSize = 16.sp, modifier = Modifier.padding(bottom = 4.dp))
+        Text("Recents", fontWeight = FontWeight.Bold, color = sheetInk, fontSize = 16.sp, modifier = Modifier.padding(bottom = 4.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()).heightIn(min = 48.dp),
@@ -207,10 +207,10 @@ fun SwitchScanSetupSheet(
     OverlaySheet(tag = "switchScanSetup", onClose = onClose) {
         when (step) {
             0 -> {
-                Text("Press your switch now", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink, modifier = Modifier.testTag("scanSetupTitle"))
-                Text("Any switch or keyboard key works. If you cannot press one right now, you can use the Space bar.", color = Ink.copy(alpha = 0.7f))
+                Text("Press your switch now", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk, modifier = Modifier.testTag("scanSetupTitle"))
+                Text("Any switch or keyboard key works. If you cannot press one right now, you can use the Space bar.", color = sheetInk.copy(alpha = 0.7f))
                 if (heard.isNotEmpty()) {
-                    Text("Heard: ${displayKey(heard)}", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.testTag("scanSetupHeard").padding(top = 8.dp))
+                    Text("Heard: ${displayKey(heard)}", fontWeight = FontWeight.SemiBold, color = sheetInk, modifier = Modifier.testTag("scanSetupHeard").padding(top = 8.dp))
                 }
                 Button(
                     onClick = { draft = draft.copy(selectKey = "space"); heard = "space"; step = 1 },
@@ -225,10 +225,10 @@ fun SwitchScanSetupSheet(
                 }
             }
             1 -> {
-                Text("If you have a second switch, press it now", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink, modifier = Modifier.testTag("scanSetupTitle"))
-                Text("A second switch moves the highlight. If you have only one, the highlight can move by itself.", color = Ink.copy(alpha = 0.7f))
+                Text("If you have a second switch, press it now", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk, modifier = Modifier.testTag("scanSetupTitle"))
+                Text("A second switch moves the highlight. If you have only one, the highlight can move by itself.", color = sheetInk.copy(alpha = 0.7f))
                 if (heard.isNotEmpty()) {
-                    Text("Heard: ${displayKey(heard)}", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.testTag("scanSetupHeard").padding(top = 8.dp))
+                    Text("Heard: ${displayKey(heard)}", fontWeight = FontWeight.SemiBold, color = sheetInk, modifier = Modifier.testTag("scanSetupHeard").padding(top = 8.dp))
                 }
                 Button(
                     onClick = { draft = draft.copy(nextKey = "return", mode = SwitchScanMode.AUTO); onSave(draft.copy(mode = SwitchScanMode.AUTO, nextKey = "return")); },
@@ -247,8 +247,8 @@ fun SwitchScanSetupSheet(
                 }
             }
             else -> {
-                Text("How should the highlight move?", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink, modifier = Modifier.testTag("scanSetupTitle"))
-                Text("You can change this later in Settings.", color = Ink.copy(alpha = 0.7f))
+                Text("How should the highlight move?", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk, modifier = Modifier.testTag("scanSetupTitle"))
+                Text("You can change this later in Settings.", color = sheetInk.copy(alpha = 0.7f))
                 Button(
                     onClick = { onSave(draft.copy(mode = SwitchScanMode.AUTO)) },
                     colors = ButtonDefaults.buttonColors(containerColor = SpeakGreen),
@@ -261,7 +261,7 @@ fun SwitchScanSetupSheet(
             }
         }
         TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("scanSetupCancel")) {
-            Text("Cancel", color = Ink)
+            Text("Cancel", color = sheetInk)
         }
     }
 }

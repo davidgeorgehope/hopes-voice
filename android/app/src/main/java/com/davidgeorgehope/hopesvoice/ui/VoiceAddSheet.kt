@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.davidgeorgehope.hopesvoice.board.BoardUiState
-import com.davidgeorgehope.hopesvoice.ui.theme.Ink
 import java.util.Locale
+import com.davidgeorgehope.hopesvoice.ui.theme.Ink
 
 @Composable
 fun VoiceConfirmSheet(
@@ -46,13 +46,14 @@ fun VoiceConfirmSheet(
     onClose: () -> Unit,
 ) {
     OverlaySheet(tag = "voiceConfirmSheet", onClose = onClose) {
-        Text("Add a word", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink)
+        Text("Add a word", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk)
         Text(
             "Check the word, change it if you need to, then add it to this board.",
-            color = Ink.copy(alpha = 0.7f),
+            color = sheetInk.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
         OutlinedTextField(
+            colors = sheetTextFieldColors(),
             value = state.voiceConfirmWord,
             onValueChange = onWordChange,
             modifier = Modifier.fillMaxWidth().testTag("voiceConfirmField"),
@@ -64,7 +65,7 @@ fun VoiceConfirmSheet(
             horizontalArrangement = Arrangement.End,
         ) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("cancelVoiceAddButton")) {
-                Text("Cancel", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Cancel", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
             Button(
                 onClick = onAdd,
@@ -115,7 +116,7 @@ fun VoiceMicButton(
             .testTag("voiceAddButton")
             .semantics { contentDescription = if (listening) "Stop listening" else "Add a word by voice" },
     ) {
-        Text(if (listening) "Listening…" else "Mic", fontWeight = FontWeight.SemiBold, color = Ink)
+        Text(if (listening) "Listening…" else "Mic", fontWeight = FontWeight.SemiBold, color = sheetInk)
     }
 }
 

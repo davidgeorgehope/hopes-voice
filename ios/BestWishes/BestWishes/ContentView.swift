@@ -381,7 +381,7 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: caregiverHelpPresented) {
-            CaregiverHelpSheet { help.showingHelp = false }
+            CaregiverHelpSheet(onClose: { help.showingHelp = false }, boardBackgroundHex: store.settings.backgroundHex)
         }
         .sheet(isPresented: $scanner.showingSetup) {
             SwitchScanSetupSheet(

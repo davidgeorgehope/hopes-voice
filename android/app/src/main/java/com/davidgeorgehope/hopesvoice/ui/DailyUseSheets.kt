@@ -36,7 +36,7 @@ fun WordFormsSheet(
             text = "Word forms for ${card.word}",
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
-            color = Ink,
+            color = sheetInk,
             modifier = Modifier.testTag("wordFormsTitle"),
         )
         Column(
@@ -49,7 +49,7 @@ fun WordFormsSheet(
         ) {
             state.formsRows.forEach { row ->
                 row.title?.let { title ->
-                    Text(title, fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 16.sp)
+                    Text(title, fontWeight = FontWeight.SemiBold, color = sheetInk, fontSize = 16.sp)
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -71,7 +71,7 @@ fun WordFormsSheet(
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose, modifier = Modifier.testTag("closeFormsButton")) {
-                Text("Cancel", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Cancel", fontWeight = FontWeight.SemiBold, color = sheetInk)
             }
         }
     }
@@ -96,11 +96,11 @@ fun PageButtonsRow(
             enabled = state.page > 0,
             colors = ButtonDefaults.buttonColors(containerColor = Tile, contentColor = Ink),
             modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("previousPageButton"),
-        ) { Text("Previous", fontWeight = FontWeight.Bold, color = Ink) }
+        ) { Text("Previous", fontWeight = FontWeight.Bold, color = sheetInk) }
         Text(
             text = state.pageLabel,
             fontWeight = FontWeight.SemiBold,
-            color = Ink,
+            color = sheetInk,
             modifier = Modifier.padding(top = 14.dp).testTag("pageLabel"),
         )
         Button(
@@ -108,6 +108,6 @@ fun PageButtonsRow(
             enabled = state.page + 1 < state.pageCount,
             colors = ButtonDefaults.buttonColors(containerColor = Tile, contentColor = Ink),
             modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("nextPageButton"),
-        ) { Text("Next", fontWeight = FontWeight.Bold, color = Ink) }
+        ) { Text("Next", fontWeight = FontWeight.Bold, color = sheetInk) }
     }
 }

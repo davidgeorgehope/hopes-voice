@@ -76,6 +76,8 @@ struct FirstRunChecklistSheet: View {
 /// Offline Help. Same steps as docs/getting-started.md.
 struct CaregiverHelpSheet: View {
     var onClose: () -> Void = {}
+    /// The board background behind the sheet; a dark board gets a dark Help sheet (#201).
+    var boardBackgroundHex: String = "000000"
 
     var body: some View {
         NavigationStack {
@@ -130,6 +132,8 @@ struct CaregiverHelpSheet: View {
                 }
             }
         }
+        .sheetFollowsBoard(boardBackgroundHex)
+        .presentationBackground(Theme.boardIsDark(boardBackgroundHex) ? Theme.sheetDark : Color(uiColor: .systemBackground))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("caregiverHelp")
     }
