@@ -246,6 +246,7 @@ fun BoardScreen(
     val canvas = androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#${state.boardBackgroundHex}"))
     val onCanvas = if (canvas.luminance() < 0.4f) androidx.compose.ui.graphics.Color.White else Ink
     Box(modifier = Modifier.fillMaxSize().background(canvas)) {
+    ProvideSheetLook(SheetLook.forBoard(state.boardBackgroundHex)) {
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides onCanvas) {
     Column(
         modifier = Modifier
@@ -635,6 +636,7 @@ fun BoardScreen(
             },
             onClose = { adding = null },
         )
+    }
     }
     }
     }

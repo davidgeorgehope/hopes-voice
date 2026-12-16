@@ -59,8 +59,8 @@ fun PhrasesSheet(
     var justSaved by remember { mutableStateOf(false) }
     OverlaySheet(tag = "phrasesSheet", onClose = onClose) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Phrases", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Ink, modifier = Modifier.weight(1f))
-            TextButton(onClick = onClose, modifier = Modifier.testTag("phrasesClose")) { Text("Done", color = Ink) }
+            Text("Phrases", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = sheetInk, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose, modifier = Modifier.testTag("phrasesClose")) { Text("Done", color = sheetInk) }
         }
         if (canEdit && barText.isNotEmpty()) {
             Button(onClick = { justSaved = onSave(barText) || justSaved }, modifier = Modifier.fillMaxWidth().testTag("phrasesSaveBar")) {
@@ -72,7 +72,7 @@ fun PhrasesSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.quickPhrases.isEmpty()) {
-                Text("No phrases yet. Build a sentence on the message bar, then save it here.", color = Ink.copy(alpha = 0.7f))
+                Text("No phrases yet. Build a sentence on the message bar, then save it here.", color = sheetInk.copy(alpha = 0.7f))
             }
             state.quickPhrases.forEachIndexed { index, phrase ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,7 +82,7 @@ fun PhrasesSheet(
                             .heightIn(min = 64.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Tile)
-                            .border(3.dp, Outline, RoundedCornerShape(16.dp))
+                            .border(3.dp, sheetOutline, RoundedCornerShape(16.dp))
                             .clickable { onSay(phrase) }
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                             .testTag("phrase-$index")
@@ -109,7 +109,7 @@ fun PhrasesSheet(
                         TextButton(
                             onClick = { onDelete(phrase) },
                             modifier = Modifier.testTag("phraseDelete-$index").semantics { contentDescription = "Delete $phrase" },
-                        ) { Text("Delete", color = Ink) }
+                        ) { Text("Delete", color = sheetInk) }
                     }
                 }
             }
@@ -117,6 +117,7 @@ fun PhrasesSheet(
         if (canEdit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 OutlinedTextField(
+                    colors = sheetTextFieldColors(),
                     value = draft,
                     onValueChange = { draft = it },
                     placeholder = { Text("Type a new phrase") },

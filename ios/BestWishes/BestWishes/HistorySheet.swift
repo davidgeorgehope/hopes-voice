@@ -9,6 +9,9 @@ struct HistorySheet: View {
     @State private var confirmClear = false
     @State private var savedPhraseID: UUID?
 
+    /// History is painted in the light board tan; on a dark board it turns dark so it does not flash light (#201).
+    private var darkBoard: Bool { Theme.boardIsDark(store.settings.backgroundHex) }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -16,7 +19,7 @@ struct HistorySheet: View {
                     if store.messageHistory.isEmpty {
                         Text("Nothing has been spoken yet. Messages appear here when someone uses Speak on the message bar.")
                             .font(.system(size: 17, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Theme.muted)
+                            .foregroundStyle(darkBoard ? Theme.cream.opacity(0.75) : Theme.muted)
                             .multilineTextAlignment(.center)
                             .padding(.top, 24)
                             .frame(maxWidth: .infinity)
@@ -28,7 +31,8 @@ struct HistorySheet: View {
                 }
                 .padding(16)
             }
-            .background(Theme.board)
+            .background(darkBoard ? Theme.sheetDark : Theme.board)
+            .environment(\.colorScheme, darkBoard ? .dark : .light)
             .navigationTitle("History")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -57,7 +61,7 @@ struct HistorySheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(group.title)
                 .font(.system(size: 15, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(darkBoard ? Theme.cream.opacity(0.75) : Theme.muted)
                 .accessibilityAddTraits(.isHeader)
             ForEach(items) { item in
                 row(item, group: group)

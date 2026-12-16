@@ -808,13 +808,14 @@ struct BoardSettingsSheet: View {
             .focusable(false)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetFollowsBoard(store.settings.backgroundHex)
             .sheet(item: $pinPurpose) { purpose in
                 CaregiverPINPad(mode: mode, purpose: purpose) { _ in
                     pinPurpose = nil
                 }
             }
             .sheet(isPresented: $showingHelp) {
-                CaregiverHelpSheet { showingHelp = false }
+                CaregiverHelpSheet(onClose: { showingHelp = false }, boardBackgroundHex: store.settings.backgroundHex)
             }
             .sheet(isPresented: $showingScanSetup) {
                 SwitchScanSetupSheet(settings: scanSettingsBinding, onClose: { showingScanSetup = false })

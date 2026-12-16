@@ -136,7 +136,7 @@ fun EditorPictureSection(
         if (taken) startFraming(cameraUri)
     }
 
-    Text("Picture", fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 12.dp))
+    Text("Picture", fontWeight = FontWeight.SemiBold, color = sheetInk, modifier = Modifier.padding(top = 12.dp))
     val image = framing
     if (image != null) {
         val preview = remember(image, crop) { PhotoBitmaps.square(image, crop, side = 360) }
@@ -145,7 +145,7 @@ fun EditorPictureSection(
                 modifier = Modifier
                     .size(220.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .border(2.dp, Ink, RoundedCornerShape(12.dp))
+                    .border(2.dp, sheetInk, RoundedCornerShape(12.dp))
                     .testTag("photoCropWell")
                     .pointerInput(image) {
                         detectDragGestures { change, drag ->
@@ -163,7 +163,7 @@ fun EditorPictureSection(
             ) {
                 Image(bitmap = preview.asImageBitmap(), contentDescription = "Framed photo", modifier = Modifier.size(220.dp))
             }
-            Text("Drag to move. Slide to zoom.", color = Ink.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text("Drag to move. Slide to zoom.", color = sheetInk.copy(alpha = 0.7f), fontSize = 14.sp)
             Slider(
                 value = crop.zoom.toFloat(),
                 onValueChange = { crop = PhotoPrep.clamped(crop.copy(zoom = it.toDouble()), image.width, image.height) },
@@ -177,7 +177,7 @@ fun EditorPictureSection(
                     modifier = Modifier.heightIn(min = 52.dp).testTag("photoUse"),
                 ) { Text("Use photo") }
                 TextButton(onClick = { framing = null }, modifier = Modifier.testTag("photoCancel")) {
-                    Text("Cancel", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Cancel", color = sheetInk, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -210,9 +210,10 @@ fun EditorPictureSection(
             modifier = Modifier.heightIn(min = 52.dp).testTag("editorFindPicture"),
         ) { Text(if (finding) "Close search" else "Find a picture") }
     }
-    error?.let { Text(it, color = ClearRed, modifier = Modifier.testTag("pictureError")) }
+    error?.let { Text(it, color = sheetDanger, modifier = Modifier.testTag("pictureError")) }
     if (finding) {
         OutlinedTextField(
+            colors = sheetTextFieldColors(),
             value = query,
             onValueChange = { query = it.take(40) },
             label = { Text("Search pictures") },
@@ -220,7 +221,7 @@ fun EditorPictureSection(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("pictureSearchField"),
         )
         val results = remember(query) { searchPictures(query) }
-        if (results.isEmpty()) Text("No pictures match.", color = Ink.copy(alpha = 0.7f))
+        if (results.isEmpty()) Text("No pictures match.", color = sheetInk.copy(alpha = 0.7f))
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
@@ -231,13 +232,13 @@ fun EditorPictureSection(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(androidx.compose.ui.graphics.Color.White)
-                        .border(1.dp, Ink.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .border(1.dp, sheetInk.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
                         .clickable { onUsePicture(card); finding = false }
                         .padding(6.dp)
                         .testTag("pictureResult-${card.slug}"),
                 ) {
                     CachedPecsImage(path = path, label = card.word, modifier = Modifier.size(72.dp))
-                    Text(card.word, color = Ink, fontSize = 14.sp)
+                    Text(card.word, color = sheetInk, fontSize = 14.sp)
                 }
             }
         }

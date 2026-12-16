@@ -13,6 +13,20 @@ enum Theme {
     static let slate = Color(red: 0.12, green: 0.16, blue: 0.22)
     static let muted = Color(red: 0.42, green: 0.38, blue: 0.33)
 
+    /// Sheet card on a dark board (#201): near-black, a little lighter than the default black board.
+    static let sheetDark = Color(red: 0.118, green: 0.118, blue: 0.118)
+
+    /// True when the board background is dark, the same cut contrastingInk uses for light text.
+    static func boardIsDark(_ hex: String) -> Bool {
+        var raw = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if raw.hasPrefix("#") { raw.removeFirst() }
+        guard raw.count == 6, let value = Int(raw, radix: 16) else { return false }
+        let r = Double((value >> 16) & 0xFF) / 255
+        let g = Double((value >> 8) & 0xFF) / 255
+        let b = Double(value & 0xFF) / 255
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45
+    }
+
     /// Readable ink on a board background: cream on dark canvases, dark ink on cream.
     static func contrastingInk(forBackgroundHex hex: String) -> Color {
         var raw = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -26,6 +40,19 @@ enum Theme {
     }
 }
 
+
+extension View {
+    /// Settings and Help use the system sheet colors, which are white in Light Mode even over the default black board
+    /// (#201). On a dark board they use the dark appearance instead; on a light board nothing changes.
+    @ViewBuilder
+    func sheetFollowsBoard(_ backgroundHex: String) -> some View {
+        if Theme.boardIsDark(backgroundHex) {
+            environment(\.colorScheme, .dark)
+        } else {
+            self
+        }
+    }
+}
 
 extension Color {
     init?(hex: String) {
