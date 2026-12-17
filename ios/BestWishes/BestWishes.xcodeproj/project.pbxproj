@@ -17,6 +17,7 @@
 		A10000000000000000000001 /* BestWishesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* BestWishesApp.swift */; };
 		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ContentView.swift */; };
 		A10000000000000000000003 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* Theme.swift */; };
+		D104204204204204204204B1 /* UpsideDownPortrait.swift in Sources */ = {isa = PBXBuildFile; fileRef = D204204204204204204204B1 /* UpsideDownPortrait.swift */; };
 		A10000000000000000000004 /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* Card.swift */; };
 		A10000000000000000000005 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* APIClient.swift */; };
 		A10000000000000000000006 /* AssetCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* AssetCache.swift */; };
@@ -250,6 +251,7 @@
 		A20000000000000000000001 /* BestWishesApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BestWishesApp.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		D204204204204204204204B1 /* UpsideDownPortrait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpsideDownPortrait.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		A20000000000000000000005 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		A20000000000000000000006 /* AssetCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetCache.swift; sourceTree = "<group>"; };
@@ -509,6 +511,7 @@
 				A20000000000000000000001 /* BestWishesApp.swift */,
 				A20000000000000000000002 /* ContentView.swift */,
 				A20000000000000000000003 /* Theme.swift */,
+				D204204204204204204204B1 /* UpsideDownPortrait.swift */,
 				B20000000000000000000011 /* ThumbnailCache.swift */,
 				A20000000000000000000023 /* PecsImage.swift */,
 				C24857EE3F779695BE782EE5 /* PecsCard.swift */,
@@ -895,6 +898,7 @@
 				A10000000000000000000001 /* BestWishesApp.swift in Sources */,
 				A10000000000000000000002 /* ContentView.swift in Sources */,
 				A10000000000000000000003 /* Theme.swift in Sources */,
+				D104204204204204204204B1 /* UpsideDownPortrait.swift in Sources */,
 				B10000000000000000000011 /* ThumbnailCache.swift in Sources */,
 				A10000000000000000000023 /* PecsImage.swift in Sources */,
 				C14857EE3F779695BE782EE5 /* PecsCard.swift in Sources */,
