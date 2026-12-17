@@ -102,8 +102,8 @@ final class OrientationSupportTests: XCTestCase {
         let project = try projectFile()
         let regex = try NSRegularExpression(pattern: #"INFOPLIST_KEY_UIRequiresFullScreen = (\w+);"#)
         let range = NSRange(project.startIndex..., in: project)
-        let values = regex.matches(in: project, range: range).compactMap { m in
-            Range(m.range(at: 1), in: project).map { String(project[$0]) }
+        let values = regex.matches(in: project, range: range).compactMap { match in
+            Range(match.range(at: 1), in: project).map { String(project[$0]) }
         }
         for value in values {
             XCTAssertEqual(value, "NO", "UIRequiresFullScreen must be NO, got \(value)")
