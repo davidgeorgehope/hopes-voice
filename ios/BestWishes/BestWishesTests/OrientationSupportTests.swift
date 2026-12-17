@@ -61,4 +61,30 @@ final class OrientationSupportTests: XCTestCase {
         }
         XCTAssertTrue(list.contains(Self.upsideDown), "built app must allow upside-down portrait, got \(list)")
     }
+
+    /// Upside-down portrait comes from the Info.plist alone, as in the apps that rotate
+    /// correctly on the real foldable iPhone (#204). No app code may rotate windows or views,
+    /// or restrict the orientations a view controller supports.
+    func testNoCodeRotatesOrRestrictsOrientation() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("BestWishes")
+        let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" } ?? []
+        XCTAssertFalse(files.isEmpty, "no app sources found at \(sources.path)")
+        let banned = ["supportedInterfaceOrientations", "window.transform", ".transform = CGAffineTransform(rotationAngle"]
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for needle in banned {
+                XCTAssertFalse(text.contains(needle), "\(file.lastPathComponent) contains \(needle); orientation must be left to the Info.plist")
+            }
+        }
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: sources.appendingPathComponent("UpsideDownPortrait.swift").path),
+            "the window-rotation workaround must stay removed"
+        )
+    }
+
 }
