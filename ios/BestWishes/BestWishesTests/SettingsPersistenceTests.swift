@@ -498,4 +498,87 @@ final class SettingsPersistenceTests: XCTestCase {
             XCTAssertEqual(imported.messageBar.style, expect["bar"], id)
         }
     }
+
+    /// tests/shared/cases/settings-persistence.json (#1): caregiver settings changed in Settings, then a relaunch
+    /// with fresh stores over the same saved state. The same data Android SettingsPersistenceCasesTest checks.
+    func testSharedSettingsPersistenceCases() throws {
+        let shared = try sharedCases("settings-persistence")
+        let cases = shared["cases"] as! [[String: Any]]
+        XCTAssertFalse(cases.isEmpty)
+        let profilesById: [String: KidProfile] = ["child1": .child1, "child2": .child2]
+        for c in cases {
+            let id = c["id"] as! String
+            DeferredWrites.flush()
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: cacheRoot)
+            try? FileManager.default.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
+            cache = AssetCache(root: cacheRoot)
+            profiles = ProfileStore(defaults: defaults)
+            store = CardStore(cache: cache, player: SpeechPlayer(), profile: profiles.active)
+            grid = GridLayout(defaults: defaults, profile: profiles.active)
+            let byProfile = c["profiles"] as! [String: [String: Any]]
+
+            for (pid, entry) in byProfile.sorted(by: { $0.key < $1.key }) {
+                let profile = profilesById[pid]!
+                if profiles.active != profile {
+                    profiles.switchTo(profile, overlay: store, grid: grid)
+                }
+                XCTAssertEqual(store.activeProfile, profile, id)
+                let set = entry["set"] as! [String: Any]
+                var draft = BoardSettingsSheet.initialDraft(store: store, grid: grid)
+                if let v = set["gridColumns"] as? Int { draft.viewportCols = v }
+                if let v = set["gridRows"] as? Int { draft.viewportRows = v }
+                if let v = set["background"] as? String { draft.backgroundHex = v }
+                if let w = set["wordTypeColor"] as? [String: String] {
+                    draft.colors = WordTypeColors.setting(w["hex"]!, for: WordClass(importName: w["type"]!)!, in: draft.colors)
+                }
+                if let v = set["voiceRate"] as? Double { draft.voice.rate = v }
+                if let v = set["voicePitch"] as? Double { draft.voice.pitch = v }
+                if let m = set["messageBar"] as? [String: Bool] {
+                    if let v = m["speakOnTap"] { draft.messageBar.speakOnTap = v }
+                    if let v = m["speakOnBarTap"] { draft.messageBar.speakOnBarTap = v }
+                    if let v = m["clearAfterSpeak"] { draft.messageBar.clearAfterSpeak = v }
+                }
+                let name = (set["displayName"] as? String) ?? profiles.displayName(for: profile)
+                BoardSettingsSheet.apply(draft, store: store, grid: grid, profiles: profiles, displayName: name)
+            }
+
+            for (pid, entry) in byProfile.sorted(by: { $0.key < $1.key }) {
+                let profile = profilesById[pid]!
+                let again = relaunch(profile: profile)
+                let expect = entry["expect"] as! [String: Any]
+                let tag = "\(id) \(pid)"
+                for (key, want) in expect {
+                    switch key {
+                    case "gridColumns":
+                        XCTAssertEqual(again.grid.columnCount, want as! Int, "\(tag) gridColumns")
+                    case "gridRows":
+                        XCTAssertEqual(again.grid.rowCount, want as! Int, "\(tag) gridRows")
+                    case "background":
+                        XCTAssertEqual(again.store.settings.backgroundHex, want as! String, "\(tag) background")
+                    case "wordTypeColor", "wordTypeStandard":
+                        let w = want as! [String: String]
+                        XCTAssertEqual(
+                            WordTypeColors.hex(for: WordClass(importName: w["type"]!)!, in: again.store.settings.colors),
+                            w["hex"]!, "\(tag) \(key)"
+                        )
+                    case "voiceRate":
+                        XCTAssertEqual(again.store.settings.voice.rate, want as! Double, accuracy: 0.0001, "\(tag) voiceRate")
+                    case "voicePitch":
+                        XCTAssertEqual(again.store.settings.voice.pitch, want as! Double, accuracy: 0.0001, "\(tag) voicePitch")
+                    case "messageBar":
+                        let m = want as! [String: Bool]
+                        let bar = again.store.settings.messageBar
+                        XCTAssertEqual(bar.speakOnTap, m["speakOnTap"]!, "\(tag) speakOnTap")
+                        XCTAssertEqual(bar.speakOnBarTap, m["speakOnBarTap"]!, "\(tag) speakOnBarTap")
+                        XCTAssertEqual(bar.clearAfterSpeak, m["clearAfterSpeak"]!, "\(tag) clearAfterSpeak")
+                    case "displayName":
+                        XCTAssertEqual(again.profiles.displayName(for: profile), want as! String, "\(tag) displayName")
+                    default:
+                        XCTFail("unknown expect key \(key) in \(tag)")
+                    }
+                }
+            }
+        }
+    }
 }
