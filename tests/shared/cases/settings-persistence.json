@@ -1,0 +1,108 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Caregiver settings kept after a relaunch, per profile (#1), as data both apps check. profiles: for each profile, set lists what a caregiver changes in Settings (only the keys listed are changed): gridColumns and gridRows (the board grid size), background (Settings > Board background), wordTypeColor ({type, hex}: one word type's color), voiceRate and voicePitch (Settings > Voice), messageBar (the Speak on tap, Tap bar to speak and Clear after speak switches), displayName (the profile's name). A profile with an empty set is left alone. Then the app relaunches (fresh stores over the same saved state). expect: what that profile has after the relaunch; every key is checked. Defaults are a new profile's values, the same on both apps. iOS: BestWishesTests/SettingsPersistenceTests (testSharedSettingsPersistenceCases, through BoardSettingsSheet.apply). Android: test/SettingsPersistenceCasesTest and androidTest/SettingsPersistenceCasesTest (on a device or emulator).",
+ "cases": [
+  {
+   "id": "every-setting-survives-relaunch",
+   "profiles": {
+    "child1": {
+     "set": {
+      "gridColumns": 3,
+      "gridRows": 5,
+      "background": "112233",
+      "wordTypeColor": {"type": "verb", "hex": "12AB34"},
+      "voiceRate": 0.75,
+      "voicePitch": 1.25,
+      "messageBar": {"speakOnTap": false, "speakOnBarTap": false, "clearAfterSpeak": false},
+      "displayName": "Child A"
+     },
+     "expect": {
+      "gridColumns": 3,
+      "gridRows": 5,
+      "background": "112233",
+      "wordTypeColor": {"type": "verb", "hex": "12AB34"},
+      "voiceRate": 0.75,
+      "voicePitch": 1.25,
+      "messageBar": {"speakOnTap": false, "speakOnBarTap": false, "clearAfterSpeak": false},
+      "displayName": "Child A"
+     }
+    },
+    "child2": {
+     "set": {},
+     "expect": {
+      "background": "000000",
+      "wordTypeColor": {"type": "verb", "hex": "93C47D"},
+      "voiceRate": 1.0,
+      "voicePitch": 1.0,
+      "messageBar": {"speakOnTap": true, "speakOnBarTap": true, "clearAfterSpeak": true},
+      "displayName": "Child 2"
+     }
+    }
+   }
+  },
+  {
+   "id": "profiles-keep-separate-settings",
+   "profiles": {
+    "child1": {
+     "set": {
+      "gridColumns": 4,
+      "gridRows": 6,
+      "background": "E8F1FB",
+      "wordTypeColor": {"type": "noun", "hex": "123456"},
+      "voiceRate": 1.25,
+      "voicePitch": 0.8,
+      "messageBar": {"speakOnTap": false},
+      "displayName": "Child A"
+     },
+     "expect": {
+      "gridColumns": 4,
+      "gridRows": 6,
+      "background": "E8F1FB",
+      "wordTypeColor": {"type": "noun", "hex": "123456"},
+      "wordTypeStandard": {"type": "verb", "hex": "93C47D"},
+      "voiceRate": 1.25,
+      "voicePitch": 0.8,
+      "messageBar": {"speakOnTap": false, "speakOnBarTap": true, "clearAfterSpeak": true},
+      "displayName": "Child A"
+     }
+    },
+    "child2": {
+     "set": {
+      "gridColumns": 2,
+      "gridRows": 8,
+      "background": "FFF6D6",
+      "wordTypeColor": {"type": "verb", "hex": "654321"},
+      "voiceRate": 0.6,
+      "voicePitch": 1.1,
+      "messageBar": {"clearAfterSpeak": false, "speakOnBarTap": false},
+      "displayName": "Child B"
+     },
+     "expect": {
+      "gridColumns": 2,
+      "gridRows": 8,
+      "background": "FFF6D6",
+      "wordTypeColor": {"type": "verb", "hex": "654321"},
+      "wordTypeStandard": {"type": "noun", "hex": "FFD966"},
+      "voiceRate": 0.6,
+      "voicePitch": 1.1,
+      "messageBar": {"speakOnTap": true, "speakOnBarTap": false, "clearAfterSpeak": false},
+      "displayName": "Child B"
+     }
+    }
+   }
+  },
+  {
+   "id": "grid-size-alone-survives-relaunch",
+   "profiles": {
+    "child1": {
+     "set": {"gridColumns": 5, "gridRows": 3},
+     "expect": {"gridColumns": 5, "gridRows": 3, "displayName": "Child 1"}
+    },
+    "child2": {
+     "set": {"gridRows": 2},
+     "expect": {"gridRows": 2, "displayName": "Child 2"}
+    }
+   }
+  }
+ ]
+}
