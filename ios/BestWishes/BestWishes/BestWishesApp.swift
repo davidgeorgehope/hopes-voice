@@ -28,7 +28,6 @@ struct BestWishesApp: App {
         WindowGroup {
             ContentView(store: store, profiles: profiles, sync: sync)
                 .statusBarHidden(true)
-                .onAppear { UpsideDownPortrait.start() }
         }
     }
 }
