@@ -104,6 +104,7 @@
 		C13BDCEACA7766F68045B84A /* StarterVocabTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23BDCEACA7766F68045B84A /* StarterVocabTests.swift */; };
 		C1431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift */; };
 		C14528BFD7D77AE6935A3DE8 /* InstallIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24528BFD7D77AE6935A3DE8 /* InstallIdentityTests.swift */; };
+		D104204204204204204204A1 /* OrientationSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D204204204204204204204A1 /* OrientationSupportTests.swift */; };
 		C14857EE3F779695BE782EE5 /* PecsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24857EE3F779695BE782EE5 /* PecsCard.swift */; };
 		C15F8C6DF5331FB8937EA3B1 /* CoreWordsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25F8C6DF5331FB8937EA3B1 /* CoreWordsTests.swift */; };
 		C162AF89D64C419B9AE6B6CF /* WordPredictor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C262AF89D64C419B9AE6B6CF /* WordPredictor.swift */; };
@@ -340,6 +341,7 @@
 		C23BDCEACA7766F68045B84A /* StarterVocabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarterVocabTests.swift; sourceTree = "<group>"; };
 		C2431B1E4B966483F01C4EBC /* ButtonDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonDisplayTests.swift; sourceTree = "<group>"; };
 		C24528BFD7D77AE6935A3DE8 /* InstallIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallIdentityTests.swift; sourceTree = "<group>"; };
+		D204204204204204204204A1 /* OrientationSupportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrientationSupportTests.swift; sourceTree = "<group>"; };
 		C24857EE3F779695BE782EE5 /* PecsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PecsCard.swift; sourceTree = "<group>"; };
 		C25F8C6DF5331FB8937EA3B1 /* CoreWordsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreWordsTests.swift; sourceTree = "<group>"; };
 		C262AF89D64C419B9AE6B6CF /* WordPredictor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordPredictor.swift; sourceTree = "<group>"; };
@@ -645,6 +647,7 @@
 				C294E6727168A6E1974ED709 /* WordClassTests.swift */,
 				C25F8C6DF5331FB8937EA3B1 /* CoreWordsTests.swift */,
 				C24528BFD7D77AE6935A3DE8 /* InstallIdentityTests.swift */,
+				D204204204204204204204A1 /* OrientationSupportTests.swift */,
 				C2E96B5F5BD881846AAB92B9 /* WordFormsTests.swift */,
 				C227B322A7ED1B68275B4C88 /* VocabularyBackupTests.swift */,
 				C28BDA1EE2ADCC95C1C4A451 /* HideShowTests.swift */,
@@ -1018,6 +1021,7 @@
 				C194E6727168A6E1974ED709 /* WordClassTests.swift in Sources */,
 				C15F8C6DF5331FB8937EA3B1 /* CoreWordsTests.swift in Sources */,
 				C14528BFD7D77AE6935A3DE8 /* InstallIdentityTests.swift in Sources */,
+				D104204204204204204204A1 /* OrientationSupportTests.swift in Sources */,
 				C1E96B5F5BD881846AAB92B9 /* WordFormsTests.swift in Sources */,
 				C127B322A7ED1B68275B4C88 /* VocabularyBackupTests.swift in Sources */,
 				C18BDA1EE2ADCC95C1C4A451 /* HideShowTests.swift in Sources */,
@@ -1262,7 +1266,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1318,7 +1322,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
