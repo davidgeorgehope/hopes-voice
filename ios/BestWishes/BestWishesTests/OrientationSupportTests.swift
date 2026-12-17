@@ -87,4 +87,27 @@ final class OrientationSupportTests: XCTestCase {
         )
     }
 
+    /// The unfolded inner screen of the foldable iPhone behaves like iPad, where
+    /// UIRequiresFullScreen applies; the apps that rotate upside down there leave it off (#204).
+    func testBuiltInfoPlistDoesNotRequireFullScreen() {
+        let value = Bundle.main.infoDictionary?["UIRequiresFullScreen"]
+        if let flag = value as? Bool {
+            XCTAssertFalse(flag, "built app must not require full screen")
+        } else if let number = value as? NSNumber {
+            XCTAssertFalse(number.boolValue, "built app must not require full screen")
+        }
+    }
+
+    func testProjectDoesNotRequireFullScreenInEveryConfiguration() throws {
+        let project = try projectFile()
+        let regex = try NSRegularExpression(pattern: #"INFOPLIST_KEY_UIRequiresFullScreen = (\w+);"#)
+        let range = NSRange(project.startIndex..., in: project)
+        let values = regex.matches(in: project, range: range).compactMap { match in
+            Range(match.range(at: 1), in: project).map { String(project[$0]) }
+        }
+        for value in values {
+            XCTAssertEqual(value, "NO", "UIRequiresFullScreen must be NO, got \(value)")
+        }
+    }
+
 }
