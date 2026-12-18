@@ -994,7 +994,7 @@ class BoardSession(
      */
     private fun clipFor(slug: String, word: String): ByteArray? {
         val store = assetStore ?: return null
-        if (isTypedSlug(slug) || word.trim() == "I" || state.usesImportedBoard) return null
+        if (isTypedSlug(slug) || com.davidgeorgehope.hopesvoice.speech.AndroidTtsSpeaker.isLonePronounI(word) || state.usesImportedBoard) return null
         if (preferences.read().voice.buttonsUseDeviceVoice) return null
         val o = overlays.read()
         if (!o.labels[slug].isNullOrBlank() || !o.speak[slug].isNullOrBlank()) return null

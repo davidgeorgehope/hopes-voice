@@ -24,6 +24,10 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
 
     @Volatile private var voiceSettings = com.davidgeorgehope.hopesvoice.data.VoiceSettings.DEFAULT
 
+    /** Exact string last handed to Android TextToSpeech, for tests and diagnostics (#136). */
+    @Volatile var lastUtteranceSpeechString: String? = null
+        private set
+
     private sealed class Queued {
         data class Text(val value: String, val volume: Float) : Queued()
         data class Recording(val bytes: ByteArray, val volume: Float) : Queued()
@@ -87,11 +91,13 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
 
     override fun speak(text: String, volume: Float, flush: Boolean) {
         if (text.isBlank()) return
+        val spoken = spokenText(text)
+        lastUtteranceSpeechString = spoken
         val clamped = MessageVolume.clamped(volume)
         if (ready.get()) {
-            enqueue(Queued.Text(text, clamped), flush = flush)
+            enqueue(Queued.Text(spoken, clamped), flush = flush)
         } else {
-            synchronized(pending) { pending += text to clamped }
+            synchronized(pending) { pending += spoken to clamped }
         }
     }
 
@@ -142,13 +148,15 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
         playing = true
         when (item) {
             is Queued.Text -> {
+                val spoken = spokenText(item.value)
+                lastUtteranceSpeechString = spoken
                 if (!ready.get()) {
                     playing = false
                     return
                 }
                 val params = Bundle()
                 params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, item.volume)
-                tts.speak(item.value, TextToSpeech.QUEUE_FLUSH, params, item.value)
+                tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, params, item.value)
             }
             is Queued.Recording -> playBytes(item.bytes, item.volume)
         }
@@ -191,5 +199,18 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
             playing = false
             playNext()
         }
+    }
+
+    companion object {
+        /**
+         * Text sent to TextToSpeech for a lone pronoun I (#136). A bare capital "I" is
+         * otherwise announced as "capital I" by device voices. The tile and message bar
+         * still display "I"; longer phrases containing "I" are left unchanged.
+         */
+        const val SPOKEN_PRONOUN_I = "eye"
+
+        fun isLonePronounI(text: String): Boolean = text.trim() == "I"
+
+        fun spokenText(text: String): String = if (isLonePronounI(text)) SPOKEN_PRONOUN_I else text
     }
 }

@@ -1,0 +1,129 @@
+{
+  "about": "Shared cases for Issue #136: a lone capital 'I' is sent to the speech engine as the phonetic substitute 'eye' on every speech path (tile tap, message bar, typed speech, and server TTS), while the tile and message bar still display 'I'. A bundled or cached MP3 clip for 'I' is skipped in favor of the device voice unless the caregiver recorded their own voice. Longer phrases containing 'I' are left unchanged.",
+  "substitute": "eye",
+  "utterances": [
+    {
+      "input": "I",
+      "expected": "eye",
+      "is_lone_pronoun_i": true,
+      "why": "bare pronoun I"
+    },
+    {
+      "input": "  I  ",
+      "expected": "eye",
+      "is_lone_pronoun_i": true,
+      "why": "padded lone pronoun I"
+    },
+    {
+      "input": "\nI\t",
+      "expected": "eye",
+      "is_lone_pronoun_i": true,
+      "why": "whitespace-wrapped lone pronoun I"
+    },
+    {
+      "input": "I want pizza",
+      "expected": "I want pizza",
+      "is_lone_pronoun_i": false,
+      "why": "sentence containing I already reads naturally"
+    },
+    {
+      "input": "I want more",
+      "expected": "I want more",
+      "is_lone_pronoun_i": false,
+      "why": "starter phrase containing I"
+    },
+    {
+      "input": "Can I go",
+      "expected": "Can I go",
+      "is_lone_pronoun_i": false,
+      "why": "I inside a sentence"
+    },
+    {
+      "input": "eye",
+      "expected": "eye",
+      "is_lone_pronoun_i": false,
+      "why": "word eye stays eye"
+    },
+    {
+      "input": "ice",
+      "expected": "ice",
+      "is_lone_pronoun_i": false,
+      "why": "word starting with i"
+    },
+    {
+      "input": "want",
+      "expected": "want",
+      "is_lone_pronoun_i": false,
+      "why": "ordinary word"
+    }
+  ],
+  "strip_scenarios": [
+    {
+      "name": "lone_i_button",
+      "words": [
+        "I"
+      ],
+      "device_voice": false,
+      "expected_display": [
+        "I"
+      ],
+      "expected_utterances": [
+        "eye"
+      ],
+      "expected_clips": []
+    },
+    {
+      "name": "lone_i_device_voice",
+      "words": [
+        "I"
+      ],
+      "device_voice": true,
+      "expected_display": [
+        "I"
+      ],
+      "expected_utterances": [
+        "eye"
+      ],
+      "expected_clips": []
+    },
+    {
+      "name": "i_followed_by_starter_clips",
+      "words": [
+        "I",
+        "want",
+        "more"
+      ],
+      "device_voice": false,
+      "expected_display": [
+        "I",
+        "want",
+        "more"
+      ],
+      "expected_utterances": [
+        "eye"
+      ],
+      "expected_clips": [
+        "want",
+        "more"
+      ]
+    },
+    {
+      "name": "sentence_with_device_voice",
+      "words": [
+        "I",
+        "want",
+        "pizza"
+      ],
+      "device_voice": true,
+      "expected_display": [
+        "I",
+        "want",
+        "pizza"
+      ],
+      "expected_utterances": [
+        "I want pizza"
+      ],
+      "expected_clips": []
+    }
+  ]
+}

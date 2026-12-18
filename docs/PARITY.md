@@ -52,6 +52,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Per-message volume | yes | yes |  |
 | Choose the device voice, rate and pitch | yes | yes | Same ranges and steps (rate 0.5-1.5, pitch 0.7-1.3, 0.05); an imported rate or pitch is clamped and snapped the same way. Shared cases: tests/shared/cases/voice-settings.json. Voice lists differ: each platform lists its own installed voices. |
 | Offline neural voices | yes | no ([#173](https://github.com/davidgeorgehope/hopes-voice/issues/173)) |  |
+| Lone pronoun I speaks as the pronoun (phonetic 'eye'), never 'capital I', while displaying I | yes | yes | Shared cases: tests/shared/cases/pronoun-i.json (#136). Bundled/cached I clip is skipped so the speech engine speaks 'eye'; longer phrases containing I stay unchanged; backend server TTS uses the same substitution. |
 
 ### Edit mode and caregivers
 
