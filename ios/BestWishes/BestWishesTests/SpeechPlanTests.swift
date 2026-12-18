@@ -140,4 +140,62 @@ final class SpeechPlanTests: XCTestCase {
         XCTAssertEqual(player.lastUtteranceSpeechString, "eye")
         XCTAssertEqual(player.lastSpeechRoute, .deviceUtterance)
     }
+
+    /// tests/shared/cases/pronoun-i.json (#136), the same data Android PronounICasesTest checks:
+    /// a lone capital "I" reaches every speech engine as "eye", while longer phrases stay unchanged.
+    func testSharedPronounICases() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let url = root.appendingPathComponent("tests/shared/cases/pronoun-i.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let substitute = shared["substitute"] as! String
+        XCTAssertEqual(SpeechPlayer.spokenPronounI, substitute)
+
+        let utterances = shared["utterances"] as! [[String: Any]]
+        XCTAssertFalse(utterances.isEmpty)
+        for item in utterances {
+            let input = item["input"] as! String
+            let expected = item["expected"] as! String
+            let isLone = item["is_lone_pronoun_i"] as! Bool
+            let why = item["why"] as! String
+            XCTAssertEqual(SpeechPlayer.isLonePronounI(input), isLone, why)
+            XCTAssertEqual(SpeechPlayer.spokenText(for: input), expected, why)
+            XCTAssertEqual(SpeechPlayer.makeUtterance(input, settings: .default).speechString, expected, why)
+            XCTAssertEqual(SpeechClipCache.spokenText(for: input), expected, why)
+        }
+
+        let scenarios = shared["strip_scenarios"] as! [[String: Any]]
+        XCTAssertFalse(scenarios.isEmpty)
+        for scenario in scenarios {
+            let name = scenario["name"] as! String
+            let words = scenario["words"] as! [String]
+            let deviceVoice = scenario["device_voice"] as! Bool
+            let expectedDisplay = scenario["expected_display"] as! [String]
+            let expectedUtterances = scenario["expected_utterances"] as! [String]
+            let expectedClips = scenario["expected_clips"] as! [String]
+
+            let cards = words.map { card($0, slug: $0.lowercased()) }
+            XCTAssertEqual(cards.map(\.word), expectedDisplay, name)
+            let steps = SpeechPlayer.speechPlan(cards, spokenTexts: words, deviceVoice: deviceVoice)
+            var actualUtterances: [String] = []
+            var actualClips: [String] = []
+            for step in steps {
+                switch step {
+                case .utterance(let text):
+                    actualUtterances.append(text)
+                case .recording(let c):
+                    if SpeechPlayer.isLonePronounI(c.word) {
+                        actualUtterances.append(SpeechPlayer.spokenPronounI)
+                    } else {
+                        actualClips.append(c.word)
+                    }
+                }
+            }
+            XCTAssertEqual(actualUtterances, expectedUtterances, name)
+            XCTAssertEqual(actualClips, expectedClips, name)
+        }
+    }
 }

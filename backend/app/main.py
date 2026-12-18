@@ -527,11 +527,17 @@ async def generate_image(
     return {"bytes": dest.stat().st_size, "prompt": prompt, "model": IMAGE_MODEL}
 
 
+def tts_spoken_text(word: str) -> str:
+    """Text sent to server TTS. A lone pronoun I becomes 'eye' so TTS does not say 'capital I' (#136)."""
+    stripped = word.strip()
+    return "eye" if stripped == "I" else stripped
+
+
 async def generate_tts(client: httpx.AsyncClient, word: str, dest: Path) -> dict[str, Any]:
     """Call xAI TTS; save MP3 to dest."""
     api_key = load_xai_api_key()
     payload = {
-        "text": word.strip(),
+        "text": tts_spoken_text(word),
         "voice_id": TTS_VOICE,
         "language": TTS_LANGUAGE,
     }
@@ -691,7 +697,7 @@ def _check_text(word: str, hint: str | None, actor: Actor | None) -> None:
 
 
 def tts_cache_path(text: str) -> Path:
-    key = f"{normalize_word(text)}|{TTS_VOICE}|{TTS_LANGUAGE}"
+    key = f"{normalize_word(tts_spoken_text(text))}|{TTS_VOICE}|{TTS_LANGUAGE}"
     return TTS_DIR / f"{hashlib.sha256(key.encode()).hexdigest()[:32]}.mp3"
 
 
@@ -705,7 +711,10 @@ def seed_tts_cache() -> int:
         meta = read_meta(slug) or {}
         if (meta.get("tts_voice") or TTS_VOICE) != TTS_VOICE:
             continue
-        dest = tts_cache_path(str(meta.get("word") or slug))
+        word_text = str(meta.get("word") or slug)
+        if word_text.strip() == "I":
+            continue
+        dest = tts_cache_path(word_text)
         if not dest.is_file():
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(audio, dest)
