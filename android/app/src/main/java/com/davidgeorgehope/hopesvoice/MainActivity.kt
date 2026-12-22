@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
                     onGoBack = viewModel::goBack,
                     onToggleEditing = viewModel::toggleEditing,
                     onMultiEdit = viewModel::multiEdit,
+                    onCopyToProfile = viewModel::copyItemsToProfile,
                     onOpenHistory = viewModel::openHistory,
                     onOpenPhrases = viewModel::openPhrases,
                     folderGridSize = viewModel::folderGridSize,

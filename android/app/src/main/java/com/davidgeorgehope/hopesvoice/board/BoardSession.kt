@@ -113,6 +113,9 @@ data class BoardUiState(
     val selecting: Boolean = false,
     val selected: Set<String> = emptySet(),
     val canUndoMultiEdit: Boolean = false,
+    /** Multi-edit Copy/Paste (#175): whether something copied can be pasted, and the folders Move can use. */
+    val canPasteMultiEdit: Boolean = false,
+    val moveFolders: List<Pair<String, String>> = emptyList(),
     /** Hidden buttons, shown dimmed while editing. */
     val hiddenIds: Set<String> = emptySet(),
     val canGoBack: Boolean = false,
@@ -243,6 +246,14 @@ class BoardSession(
     private val actions = mutableMapOf<String, String>()
     private val folderAddsToMessage = mutableSetOf<String>()
     private val folderContents = LinkedHashMap<String, List<BoardItem>>()
+    /** Cards and folders seen on any board, so multi-edit (#175) can show a moved or pasted button elsewhere. */
+    private val seenWords = LinkedHashMap<String, WordCard>()
+    private val seenFolders = LinkedHashMap<String, FolderCard>()
+    /** Folders opened by slug, to learn the base members of folders a move takes words out of. */
+    private val baseMembers = HashMap<String, List<String>>()
+    private val baseParents = HashMap<String, String>()
+    /** Buttons copied with multi-edit Copy (#175); kept across folder and profile switches in this session. */
+
 
     init {
         if (settings != MessageBarSettings.DEFAULT) {
@@ -264,7 +275,7 @@ class BoardSession(
         )
     }
 
-    private data class MultiEditSnapshot(val hidden: Set<String>, val styles: Map<String, CellStyle>)
+    private data class MultiEditSnapshot(val hidden: Set<String>, val styles: Map<String, CellStyle>, val overlays: BoardOverlays)
     private val multiEditUndo = ArrayDeque<MultiEditSnapshot>()
 
     fun setSelecting(on: Boolean) {
@@ -280,7 +291,7 @@ class BoardSession(
     }
 
     private fun rememberForUndo() {
-        multiEditUndo.addLast(MultiEditSnapshot(overlays.read().hidden, preferences.read().colors.styles))
+        multiEditUndo.addLast(MultiEditSnapshot(overlays.read().hidden, preferences.read().colors.styles, overlays.read()))
         while (multiEditUndo.size > 20) multiEditUndo.removeFirst()
         state = state.copy(canUndoMultiEdit = true)
     }
@@ -320,8 +331,297 @@ class BoardSession(
         applyMultiEdit(overlays.read().hidden, styles)
     }
 
+
+    // ---- Multi-edit Move, Copy and Paste (#175) ----
+
+    private fun key(folderId: String?) = folderId ?: ""
+
+    private fun effectiveParent(folderSlug: String, overlays: BoardOverlays): String =
+        overlays.folderParents[folderSlug] ?: baseParents[folderSlug] ?: ""
+
+    /** Multi-edit ids: folders may arrive as "folder:<slug>" (the shared iOS ids) or as the plain slug. */
+    private fun plainId(id: String): String =
+        if (id.startsWith("folder:") && isFolderSlug(id.removePrefix("folder:"))) id.removePrefix("folder:") else id
+
+    private fun isFolderSlug(slug: String): Boolean =
+        slug in seenFolders || overlays.read().addedFolders.any { it.slug == slug }
+
+    private fun wordCard(slug: String): WordCard? {
+        seenWords[slug]?.let { return it }
+        overlays.read().addedWords.firstOrNull { it.slug == slug }?.let { return it.asCard() }
+        val saved = overlays.read().membershipCards[slug] ?: return null
+        if (saved.firstOrNull() != "word") return null
+        return WordCard(word = saved.getOrElse(1) { slug }, slug = slug, imageUrl = saved.getOrElse(2) { "" }, audioUrl = saved.getOrElse(3) { "" })
+    }
+
+    private fun folderCard(slug: String): FolderCard? {
+        seenFolders[slug]?.let { return it }
+        overlays.read().addedFolders.firstOrNull { it.slug == slug }?.let { return it.asCard() }
+        val saved = overlays.read().membershipCards[slug] ?: return null
+        if (saved.firstOrNull() != "folder") return null
+        return FolderCard(slug = slug, name = saved.getOrElse(1) { slug }, imageUrl = saved.getOrElse(2) { "" }.ifEmpty { null })
+    }
+
+    private fun rememberCards(o: BoardOverlays, slugs: Collection<String>): BoardOverlays {
+        val cards = o.membershipCards.toMutableMap()
+        for (slug in slugs) {
+            if (isFolderSlug(slug)) {
+                val f = folderCard(slug) ?: continue
+                cards[slug] = listOf("folder", f.name, f.imageUrl.orEmpty())
+            } else {
+                val w = wordCard(slug) ?: continue
+                cards[slug] = listOf("word", w.word, w.imageUrl, w.audioUrl)
+            }
+        }
+        return o.copy(membershipCards = cards)
+    }
+
+    /** Folders a Move can send buttons to: every folder seen so far, plus added folders. */
+    fun moveDestinations(): List<Pair<String, String>> {
+        indexOverlays()
+        val o = overlays.read()
+        val ids = LinkedHashMap<String, String>()
+        for ((slug, f) in seenFolders) if (slug !in o.deleted) ids[slug] = o.labelFor(slug, f.name)
+        for (f in o.addedFolders) if (f.targetId == null && f.slug !in o.deleted) ids[f.slug] = o.labelFor(f.slug, f.name)
+        return ids.entries.map { it.key to it.value }.sortedBy { it.second.lowercase() }
+    }
+
+    private fun descendantsBlocked(folder: String, dest: String?, o: BoardOverlays): Boolean {
+        if (dest == null) return false
+        if (dest == folder) return true
+        var current: String? = dest
+        val seen = mutableSetOf(folder)
+        while (!current.isNullOrEmpty() && seen.add(current)) {
+            if (current == folder) return true
+            current = effectiveParent(current, o).ifEmpty { null }
+        }
+        return current == folder
+    }
+
+    private fun addMember(o: BoardOverlays, board: String, slug: String): BoardOverlays {
+        val added = o.membershipAdded.toMutableMap()
+        val removed = o.membershipRemoved.toMutableMap()
+        removed[board] = removed[board].orEmpty() - slug
+        if (removed[board].isNullOrEmpty()) removed.remove(board)
+        val list = added[board].orEmpty()
+        if (slug !in list) added[board] = list + slug
+        return o.copy(membershipAdded = added, membershipRemoved = removed)
+    }
+
+    private fun removeMember(o: BoardOverlays, board: String, slug: String): BoardOverlays {
+        val added = o.membershipAdded.toMutableMap()
+        val removed = o.membershipRemoved.toMutableMap()
+        added[board] = added[board].orEmpty() - slug
+        if (added[board].isNullOrEmpty()) added.remove(board)
+        val list = removed[board].orEmpty()
+        if (slug !in list) removed[board] = list + slug
+        return o.copy(membershipAdded = added, membershipRemoved = removed)
+    }
+
+    /** Boards a word is known to be on: base members recorded from fetched folders, plus deltas. */
+    private fun boardsContaining(slug: String, o: BoardOverlays): Set<String> {
+        val out = mutableSetOf<String>()
+        for ((folder, members) in baseMembers) if (slug in members) out.add(folder)
+        // Words and folders a caregiver added live on the board they were added to.
+        o.addedWords.firstOrNull { it.slug == slug }?.let { out.add(key(it.folderId)) }
+        for ((board, list) in o.membershipAdded) if (slug in list) out.add(board)
+        for ((board, list) in o.membershipRemoved) if (slug in list) out.remove(board)
+        return out
+    }
+
+    private suspend fun ensureFolderKnown(folder: String) {
+        if (folder in baseMembers) return
+        try {
+            val board = repository.fetchBoard(folder)
+            baseMembers[folder] = board.items.filter { it.kind == BoardItemKind.WORD }.map { it.slug }
+            for (item in board.items) {
+                if (item.kind == BoardItemKind.WORD) seenWords.putIfAbsent(item.slug, item.asWord())
+                else {
+                    seenFolders.putIfAbsent(item.slug, item.asFolder())
+                    baseParents.putIfAbsent(item.slug, folder)
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Learn which folders hold [slug] by checking every known folder once. */
+    private suspend fun learnMemberships() {
+        indexOverlays()
+        for (slug in seenFolders.keys.toList()) ensureFolderKnown(slug)
+        for (f in overlays.read().addedFolders) baseMembers.putIfAbsent(f.slug, emptyList())
+    }
+
+    private fun appendOrder(o: BoardOverlays, board: String, slugs: List<String>): BoardOverlays {
+        if (slugs.isEmpty()) return o
+        val order = o.order.toMutableMap()
+        order[board] = order[board].orEmpty() + slugs.filter { it !in order[board].orEmpty() }
+        return o.copy(order = order)
+    }
+
+    /**
+     * Move chosen words into [folderId] (null = Home) and chosen folders under it. A word leaves every
+     * board it was on; core-word Home tiles keep their fixed spots. A folder never moves into itself
+     * or one of its own folders. Undo restores the boards as they were.
+     */
+    suspend fun moveItems(slugs: Collection<String>, folderId: String?) {
+        if (slugs.isEmpty() || state.usesImportedBoard) return
+        learnMemberships()
+        val ids = slugs.map { plainId(it) }
+        if (folderId != null && folderId in ids) return
+        rememberForUndo()
+        var o = overlays.read()
+        val dest = key(folderId)
+        val placed = mutableListOf<String>()
+        for (slug in ids) {
+            if (isFolderSlug(slug)) {
+                if (!descendantsBlocked(slug, folderId, o)) {
+                    o = o.copy(folderParents = o.folderParents + (slug to dest))
+                }
+            } else {
+                for (board in boardsContaining(slug, o)) o = removeMember(o, board, slug)
+                o = removeMember(o, "", slug)
+                if (folderId != null) {
+                    o = addMember(o, dest, slug)
+                    placed.add(slug)
+                } else {
+                    o = addMember(o, "", slug)
+                    placed.add(slug)
+                }
+            }
+        }
+        o = appendOrder(o, dest, placed)
+        o = rememberCards(o, ids)
+        overlays.write(o)
+        state = state.copy(selected = emptySet())
+        reloadVisibleBoard()
+        state = state.copy(canUndoMultiEdit = multiEditUndo.isNotEmpty())
+    }
+
+    fun copyItems(ids: Collection<String>): List<ClipboardItem> {
+        if (ids.isEmpty()) return emptyList()
+        val slugs = ids.map { plainId(it) }
+        val styles = preferences.read().colors.styles
+        val o = overlays.read()
+        return slugs.mapNotNull { slug ->
+            if (isFolderSlug(slug)) {
+                val f = folderCard(slug) ?: return@mapNotNull null
+                ClipboardItem(slug = slug, isFolder = true, word = f.name, imageUrl = f.imageUrl.orEmpty(), style = styles[slug], label = o.labels[slug])
+            } else {
+                val w = wordCard(slug) ?: return@mapNotNull null
+                ClipboardItem(
+                    slug = slug, isFolder = false, word = w.word, imageUrl = w.imageUrl, audioUrl = w.audioUrl,
+                    style = styles[slug], label = o.labels[slug], speak = o.speak[slug], followUp = o.followUps[slug],
+                )
+            }
+        }
+    }
+
+    /**
+     * Paste the copied buttons into the open board, after the buttons already there. Inside a folder a
+     * pasted word joins that folder and stays wherever it was; on Home it leaves its folders. Pasted
+     * buttons are shown, with the copied colors, labels and spoken text.
+     */
+    suspend fun pasteClipboard(items: List<ClipboardItem>): Int {
+        if (items.isEmpty() || state.usesImportedBoard) return 0
+        learnMemberships()
+        rememberForUndo()
+        var o = overlays.read()
+        val destId = state.folderId
+        val dest = key(destId)
+        val placed = mutableListOf<String>()
+        var styles = preferences.read().colors.styles
+        var hidden = o.hidden
+        val labels = o.labels.toMutableMap()
+        val speak = o.speak.toMutableMap()
+        val follows = o.followUps.toMutableMap()
+        for (item in items) {
+            if (item.isFolder) {
+                if (!descendantsBlocked(item.slug, destId, o)) o = o.copy(folderParents = o.folderParents + (item.slug to dest))
+            } else if (destId != null) {
+                o = addMember(o, dest, item.slug)
+            } else {
+                for (board in boardsContaining(item.slug, o)) o = removeMember(o, board, item.slug)
+                o = addMember(o, "", item.slug)
+            }
+            hidden = hidden - item.slug
+            if (item.style != null) styles = styles + (item.slug to item.style)
+            if (!item.label.isNullOrEmpty()) labels[item.slug] = item.label
+            if (!item.speak.isNullOrEmpty()) speak[item.slug] = item.speak
+            if (item.followUp != null && !item.isFolder) follows[item.slug] = item.followUp
+            placed.add(item.slug)
+        }
+        o = o.copy(hidden = hidden, labels = labels, speak = speak, followUps = follows)
+        o = appendOrder(o, dest, placed)
+        o = rememberCards(o, items.map { it.slug })
+        overlays.write(o)
+        val prefs = preferences.read()
+        if (prefs.colors.styles != styles) preferences.write(prefs.copy(colors = prefs.colors.copy(styles = styles)))
+        state = state.copy(selected = emptySet())
+        reloadVisibleBoard()
+        state = state.copy(canUndoMultiEdit = multiEditUndo.isNotEmpty())
+        return items.size
+    }
+
+    /** Apply membership deltas (#175) to the buttons a default board shows. */
+    private fun applyMembership(items: List<BoardItem>, home: Boolean, boardKey: String): List<BoardItem> {
+        val o = overlays.read()
+        if (o.membershipAdded.isEmpty() && o.membershipRemoved.isEmpty() && o.folderParents.isEmpty()) return items
+        val removed = o.membershipRemoved[boardKey].orEmpty().toSet()
+        val coreSlugs = if (home) items.filterIsInstance<BoardItem.Word>().filter { w -> CoreWords.WORDS.any { it.equals(w.card.word, ignoreCase = true) } }.map { it.slug }.toSet() else emptySet()
+        val kept = items.filter { item ->
+            when (item) {
+                is BoardItem.Word -> item.slug !in removed || (home && item.slug in coreSlugs)
+                is BoardItem.Folder -> effectiveParent(item.slug, o) == boardKey
+            }
+        }.toMutableList()
+        val present = kept.map { it.slug }.toMutableSet()
+        // Folders moved onto this board.
+        for ((slug, parent) in o.folderParents) {
+            if (parent == boardKey && slug !in present) {
+                val card = folderCard(slug) ?: continue
+                if (slug in o.deleted) continue
+                kept.add(BoardItem.Folder(card))
+                present.add(slug)
+            }
+        }
+        for (slug in o.membershipAdded[boardKey].orEmpty()) {
+            if (slug in present) continue
+            val card = wordCard(slug) ?: continue
+            if (slug in o.deleted) continue
+            if (slug in o.hidden && !state.isEditing) continue
+            kept.add(BoardItem.Word(card))
+            present.add(slug)
+        }
+        val order = o.order[boardKey].orEmpty()
+        if (order.isEmpty()) return kept
+        val bySlug = kept.associateBy { it.slug }
+        val result = ArrayList<BoardItem>()
+        val seen = mutableSetOf<String>()
+        if (home) {
+            for (item in kept) if (item.slug in coreSlugs && seen.add(item.slug)) result.add(item)
+        }
+        for (slug in order) {
+            val item = bySlug[slug] ?: continue
+            if (seen.add(slug)) result.add(item)
+        }
+        for (item in kept) if (seen.add(item.slug)) result.add(item)
+        return result
+    }
+
     suspend fun undoMultiEdit(): Boolean {
         val last = multiEditUndo.removeLastOrNull() ?: return false
+        val now = overlays.read()
+        overlays.write(
+            now.copy(
+                hidden = last.hidden,
+                membershipAdded = last.overlays.membershipAdded,
+                membershipRemoved = last.overlays.membershipRemoved,
+                folderParents = last.overlays.folderParents,
+                membershipCards = last.overlays.membershipCards,
+                order = last.overlays.order,
+            ),
+        )
         applyMultiEdit(last.hidden, last.styles)
         return true
     }
@@ -438,13 +738,14 @@ class BoardSession(
                 coreSlugs = coreSlugs,
                 includeHidden = state.isEditing,
             )
-            indexItems(folderId = null, items = items)
-            folderContents[""] = items
+            val arranged = applyMembership(items, home = true, boardKey = "")
+            indexItems(folderId = null, items = arranged)
+            folderContents[""] = arranged
             state = state.copy(
                 title = "Hope's Voice",
                 folderId = null,
                 folderName = null,
-                items = items,
+                items = arranged,
                 loading = false,
                 source = currentSource(),
                 error = null,
@@ -827,13 +1128,15 @@ class BoardSession(
                 overlays = overlays.read(),
                 includeHidden = state.isEditing,
             )
-            indexItems(folderId = folder.slug, items = items)
-            folderContents[folder.slug] = items
+            baseMembers[folder.slug] = fetched.filterIsInstance<BoardItem.Word>().map { it.slug }
+            val arranged = applyMembership(items, home = false, boardKey = folder.slug)
+            indexItems(folderId = folder.slug, items = arranged)
+            folderContents[folder.slug] = arranged
             state = state.copy(
                 title = overlays.read().labelFor(folder.slug, folder.name),
                 folderId = folder.slug,
                 folderName = overlays.read().labelFor(folder.slug, folder.name),
-                items = items,
+                items = arranged,
                 loading = false,
                 source = if (board != null) currentSource() else state.source,
                 error = null,
@@ -1711,13 +2014,20 @@ class BoardSession(
     private fun indexItems(folderId: String?, items: List<BoardItem>) {
         for (item in items) {
             when (item) {
-                is BoardItem.Word -> knownWords[item.slug] = SearchableWord(slug = item.slug, word = item.displayName, folderId = folderId)
-                is BoardItem.Folder -> knownFolders[item.slug] = SearchableFolder(
+                is BoardItem.Word -> {
+                    knownWords[item.slug] = SearchableWord(slug = item.slug, word = item.displayName, folderId = folderId)
+                    seenWords[item.slug] = item.card
+                }
+                is BoardItem.Folder -> {
+                    seenFolders[item.slug] = item.folder
+                    baseParents.putIfAbsent(item.slug, folderId ?: "")
+                    knownFolders[item.slug] = SearchableFolder(
                     id = item.folder.targetId ?: item.slug,
                     name = item.displayName,
                     parentId = folderId,
                     canonical = item.folder.targetId.isNullOrBlank() || item.folder.targetId == item.slug,
-                )
+                    )
+                }
             }
         }
         indexOverlays()

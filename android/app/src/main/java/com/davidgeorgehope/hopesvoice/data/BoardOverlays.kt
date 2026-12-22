@@ -31,6 +31,20 @@ data class BoardOverlays(
      * same ids as iOS, so sync carries them both ways.
      */
     val comingSoon: Set<String> = emptySet(),
+    /**
+     * Folder membership changed by multi-edit Move / Paste (#175), as deltas on top of the fetched boards.
+     * Keys are folder ids, or "" for Home. Words added to a folder show there; words removed from a board
+     * no longer show there. A word can be in several folders (a copy keeps the original membership).
+     */
+    val membershipAdded: Map<String, List<String>> = emptyMap(),
+    val membershipRemoved: Map<String, List<String>> = emptyMap(),
+    /** Folder buttons moved by multi-edit (#175): folder slug -> its new parent folder id, or "" for Home. */
+    val folderParents: Map<String, String> = emptyMap(),
+    /**
+     * Buttons moved or pasted by multi-edit (#175), so they can be drawn on their new board after a
+     * relaunch, before the board they came from has been opened: slug -> [word, imageUrl, audioUrl].
+     */
+    val membershipCards: Map<String, List<String>> = emptyMap(),
 ) {
     fun isRemoved(slug: String): Boolean = slug in hidden || slug in deleted
 
@@ -249,6 +263,10 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
                     "addedWords" to addedWords,
                     "addedFolders" to addedFolders,
                     "comingSoon" to stringList(value.comingSoon.sorted()),
+                    "membershipAdded" to JsonObject(value.membershipAdded.mapValues { stringList(it.value) }),
+                    "membershipRemoved" to JsonObject(value.membershipRemoved.mapValues { stringList(it.value) }),
+                    "folderParents" to mapStrings(value.folderParents),
+                    "membershipCards" to JsonObject(value.membershipCards.mapValues { stringList(it.value) }),
                 ),
             ).toString()
         }
@@ -266,6 +284,10 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
             fun stringSet(key: String): Set<String> {
                 val raw = obj[key]?.jsonArray ?: return emptySet()
                 return raw.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
+            }
+            fun stringLists(key: String): Map<String, List<String>> {
+                val raw = obj[key] as? JsonObject ?: return emptyMap()
+                return raw.mapValues { (_, v) -> (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty() }
             }
             val order = (obj["order"] as? JsonObject)?.mapValues { (_, v) ->
                 v.jsonArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
@@ -310,6 +332,10 @@ class FileBoardOverlayStore(private val file: File) : BoardOverlayStore {
                 addedWords = addedWords,
                 addedFolders = addedFolders,
                 comingSoon = stringSet("comingSoon"),
+                membershipAdded = stringLists("membershipAdded"),
+                membershipRemoved = stringLists("membershipRemoved"),
+                folderParents = stringMap("folderParents"),
+                membershipCards = stringLists("membershipCards"),
             )
         }
     }
