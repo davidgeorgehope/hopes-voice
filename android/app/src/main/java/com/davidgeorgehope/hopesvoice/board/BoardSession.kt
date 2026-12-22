@@ -252,8 +252,6 @@ class BoardSession(
     /** Folders opened by slug, to learn the base members of folders a move takes words out of. */
     private val baseMembers = HashMap<String, List<String>>()
     private val baseParents = HashMap<String, String>()
-    /** Buttons copied with multi-edit Copy (#175); kept across folder and profile switches in this session. */
-
 
     init {
         if (settings != MessageBarSettings.DEFAULT) {
@@ -330,7 +328,6 @@ class BoardSession(
         }
         applyMultiEdit(overlays.read().hidden, styles)
     }
-
 
     // ---- Multi-edit Move, Copy and Paste (#175) ----
 
