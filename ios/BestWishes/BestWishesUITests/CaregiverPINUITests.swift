@@ -16,7 +16,6 @@ final class CaregiverPINUITests: XCTestCase {
 
         let keyboardSwitch = app.descendants(matching: .any)["settingsKidKeyboard"]
         XCTAssertTrue(keyboardSwitch.waitForExistence(timeout: 30), "the Kid mode section should be near the top of Settings")
-        let form = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
         for ident in [
             "settingsKidKeyboard",
             "settingsKidPhrases",
@@ -24,13 +23,9 @@ final class CaregiverPINUITests: XCTestCase {
             "settingsKidHome",
             "settingsKidSettingsAccess",
         ] {
-            var control = app.descendants(matching: .any)[ident]
+            let control = app.descendants(matching: .any)[ident]
             if !control.exists || !control.isHittable {
-                for _ in 0..<8 {
-                    form.swipeUp()
-                    control = app.descendants(matching: .any)[ident]
-                    if control.exists, control.isHittable { break }
-                }
+                app.scrollSettings(to: control)
             }
             XCTAssertTrue(
                 control.exists,
@@ -41,26 +36,13 @@ final class CaregiverPINUITests: XCTestCase {
         // builds rows near the screen. Resolve it like the switches (any element type), then
         // scroll down and, if a swipe overshot, back up, until it is on screen (#134).
         let addPIN = app.descendants(matching: .any)["settingsAddPIN"].firstMatch
-        let found = scrollUntilHittable(addPIN, in: form)
+        let found = app.scrollSettings(to: addPIN)
         XCTAssertTrue(found, "Add a PIN should be offered when none is set")
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "caregiver-kid-mode-settings"
         shot.lifetime = .keepAlways
         add(shot)
-    }
-
-    /// Swipe the form up (then down, in case a swipe went past it) until `element` exists and is
-    /// hittable. Waits briefly after each swipe so the list can build the newly visible rows.
-    private func scrollUntilHittable(_ element: XCUIElement, in form: XCUIElement) -> Bool {
-        if element.waitForExistence(timeout: 3), element.isHittable { return true }
-        for direction in [true, false] {
-            for _ in 0..<12 {
-                if direction { form.swipeUp() } else { form.swipeDown() }
-                if element.waitForExistence(timeout: 1.5), element.isHittable { return true }
-            }
-        }
-        return element.waitForExistence(timeout: 5) && element.isHittable
     }
 
     func testCaregiverIndicatorIsVisible() {

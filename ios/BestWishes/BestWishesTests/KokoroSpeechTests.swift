@@ -117,7 +117,11 @@ final class KokoroSpeechTests: XCTestCase {
         let result = clip(service, "help me please")
         XCTAssertNil(result.0, "over the deadline: the caller speaks with the Apple voice")
         XCTAssertEqual(result.1, .timedOut)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 0.45)
+        // Wall-clock time from the call to the callback. A loaded hosted runner can hold the test
+        // thread for seconds after the deadline fired (4.4 s seen on CI, #198), so allow that stall.
+        // The real check is the outcome above: if the deadline had not answered first, the engine's
+        // clip would have come back as .synthesized once its 0.5 s delay ended.
+        XCTAssertLessThan(Date().timeIntervalSince(started), 10)
         let deadline = Date().addingTimeInterval(3)
         while service.cache.fileCount == 0, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
         XCTAssertEqual(service.cache.fileCount, 1, "the slow synthesis still lands in the cache")

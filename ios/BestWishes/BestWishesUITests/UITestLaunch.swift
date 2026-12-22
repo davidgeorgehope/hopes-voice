@@ -44,3 +44,18 @@ extension XCUIApplication {
         return element.exists && element.isHittable
     }
 }
+
+extension XCUIApplication {
+    /// Waits for a board button such as card-car after launch. On a fresh install the demo board comes
+    /// from the server, and on a slow hosted runner that download can still be running when the usual
+    /// 20 s wait ends, so this waits longer. If the button is still missing, it relaunches once with the
+    /// same arguments (a download that finished after the wait is then on disk) and waits again.
+    /// Returns whether the button showed up; the caller keeps its own assertion.
+    @discardableResult
+    func waitForBoardButton(_ element: XCUIElement, timeout: TimeInterval = 45) -> Bool {
+        if element.waitForExistence(timeout: timeout) { return true }
+        terminate()
+        launch()
+        return element.waitForExistence(timeout: timeout)
+    }
+}
