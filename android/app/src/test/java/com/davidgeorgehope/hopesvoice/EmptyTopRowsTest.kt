@@ -17,7 +17,7 @@ class EmptyTopRowsTest {
                 val key = row to col
                 when {
                     key in hidden -> BoardSlot(row, col, item = null, hidden = true)
-                    key in filled -> BoardSlot(row, col, item = BoardItem.Word(WordCard(word = "r${row}c$col", slug = "r${row}c$col", imageUrl = "", audioUrl = null)))
+                    key in filled -> BoardSlot(row, col, item = BoardItem.Word(WordCard(word = "r${row}c$col", slug = "r${row}c$col", imageUrl = "", audioUrl = "")))
                     else -> BoardSlot(row, col, item = null)
                 }
             }
