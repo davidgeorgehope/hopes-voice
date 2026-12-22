@@ -181,4 +181,61 @@ final class BoardChromeTests: XCTestCase {
             XCTAssertEqual(chrome.rowsThatFit(available: available, cellHeight: h, verticalPadding: verticalPadding, spacing: chrome.gridSpacing), c["rowsThatFit"] as! Int, id)
         }
     }
+
+    /// Landscape imported boards allow wider-than-tall cells so all 4 viewport rows fit
+    /// on wide and foldable screens without clipping (#213).
+    func testLandscapeImportedBoardFitsAllViewportRows() {
+        struct LandscapeCase {
+            let name: String
+            let sizeClass: UserInterfaceSizeClass
+            let width: CGFloat
+            let height: CGFloat
+            let usableHeight: CGFloat
+            let cols: Int
+            let rows: Int
+            let expectedVisible: Int
+        }
+        let cases: [LandscapeCase] = [
+            .init(name: "folded-landscape", sizeClass: .compact, width: 678, height: 466, usableHeight: 313,
+                  cols: 6, rows: 4, expectedVisible: 4),
+            .init(name: "unfolded-landscape", sizeClass: .regular, width: 951, height: 669, usableHeight: 519,
+                  cols: 6, rows: 4, expectedVisible: 4),
+            .init(name: "unfolded-with-core", sizeClass: .regular, width: 951, height: 669, usableHeight: 420,
+                  cols: 6, rows: 4, expectedVisible: 4),
+            .init(name: "ipad-mini-landscape", sizeClass: .regular, width: 1133, height: 744, usableHeight: 580,
+                  cols: 6, rows: 4, expectedVisible: 4),
+            .init(name: "ipad-11-landscape", sizeClass: .regular, width: 1194, height: 834, usableHeight: 660,
+                  cols: 6, rows: 4, expectedVisible: 4),
+            .init(name: "phone-max-landscape", sizeClass: .compact, width: 956, height: 440, usableHeight: 295,
+                  cols: 6, rows: 4, expectedVisible: 4)
+        ]
+        for item in cases {
+            let chrome = BoardChrome.make(
+                horizontalSizeClass: item.sizeClass,
+                availableWidth: item.width,
+                columnCount: item.cols,
+                availableHeight: item.height
+            )
+            let verticalPadding = chrome.gridPadding + chrome.highlightStroke
+            let cellWidth = chrome.cellWidth(columns: item.cols)
+            let cellHeight = chrome.boardCellHeight(
+                available: item.usableHeight,
+                rows: item.rows,
+                cellWidth: cellWidth,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing,
+                allowWideCells: true
+            )
+            let fit = chrome.rowsThatFit(
+                available: item.usableHeight,
+                cellHeight: cellHeight,
+                verticalPadding: verticalPadding,
+                spacing: chrome.gridSpacing
+            )
+            XCTAssertEqual(fit, item.expectedVisible, "\(item.name): got \(fit) rows (h=\(cellHeight))")
+            XCTAssertGreaterThanOrEqual(cellHeight, chrome.minimumLandscapeCellHeight, item.name)
+            let used = cellHeight * CGFloat(fit) + chrome.gridSpacing * CGFloat(fit - 1) + verticalPadding * 2
+            XCTAssertLessThanOrEqual(used, item.usableHeight + 0.5, "\(item.name): overflows height")
+        }
+    }
 }

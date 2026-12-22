@@ -29,7 +29,7 @@ final class IPadFillUITests: XCTestCase {
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
-    private func check(_ name: String, args: [String], orientation: UIDeviceOrientation) {
+    private func check(_ name: String, args: [String], orientation: UIDeviceOrientation, allowWideLandscape: Bool = false) {
         XCUIDevice.shared.orientation = orientation
         let app = XCUIApplication.hopesVoice()
         app.launchArguments = args
@@ -58,9 +58,15 @@ final class IPadFillUITests: XCTestCase {
         let median = ratios[ratios.count / 2]
         let shortest = onScreen.map(\.height).min() ?? 0
         print("FILL \(name) cells=\(onScreen.count) medianHeightToWidth=\(String(format: "%.2f", median)) minHeight=\(Int(shortest))")
-        // Square or slightly portrait, tall enough for a large picture (classic PECS card).
-        XCTAssertGreaterThanOrEqual(median, 0.98, "\(name): buttons should be at least as tall as they are wide (height/width \(median))")
-        XCTAssertGreaterThanOrEqual(shortest, isPad ? 100 : 70, "\(name): buttons too short for a picture (\(shortest) pt)")
+        if allowWideLandscape {
+            // Landscape imported boards may go wider than tall so all viewport rows fit (#213).
+            XCTAssertGreaterThanOrEqual(median, 0.35, "\(name): landscape buttons too flat (height/width \(median))")
+            XCTAssertGreaterThanOrEqual(shortest, isPad ? 68 : 54, "\(name): landscape buttons too short for a picture (\(shortest) pt)")
+        } else {
+            // Square or slightly portrait, tall enough for a large picture (classic PECS card).
+            XCTAssertGreaterThanOrEqual(median, 0.98, "\(name): buttons should be at least as tall as they are wide (height/width \(median))")
+            XCTAssertGreaterThanOrEqual(shortest, isPad ? 100 : 70, "\(name): buttons too short for a picture (\(shortest) pt)")
+        }
         app.terminate()
     }
 
@@ -71,7 +77,7 @@ final class IPadFillUITests: XCTestCase {
 
     func testImportedBoardPortraitAndLandscape() {
         check("imported-portrait", args: ["-KidMode", "-ImportBoard", Self.importBoard], orientation: .portrait)
-        check("imported-landscape", args: ["-KidMode", "-ImportBoard", Self.importBoard], orientation: .landscapeLeft)
+        check("imported-landscape", args: ["-KidMode", "-ImportBoard", Self.importBoard], orientation: .landscapeLeft, allowWideLandscape: true)
         // Leave the next test with the default board.
         let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard"]

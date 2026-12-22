@@ -842,11 +842,29 @@ private fun BoardGrid(
             maxOf(fitHeight, 88.dp)
         } else null
         // Phone: the cell is as wide as its column and as tall as iOS's compact rules make it (#181).
+        val isImportedLandscape = (state.usesImportedBoard || state.slots.isNotEmpty()) && maxWidth > maxHeight
         val phoneCell = if (!wide) TileLayout.cellWidth(maxWidth.value + TileLayout.GRID_PADDING * 2, columns) else null
-        val phoneHeight = phoneCell?.let { cw ->
-            val occupied = slots.filter { it.item != null }.map { it.row }.distinct().size
-            val rowsForSize = if (state.isEditing) maxOf(rowsPerPage, occupied) else maxOf(occupied, 1)
-            TileLayout.cellHeight(maxHeight.value.toDouble(), rowsForSize, cw).dp
+        val occupied = slots.filter { it.item != null }.map { it.row }.distinct().size
+        val totalSlotRows = (slots.maxOfOrNull { it.row } ?: 0) + 1
+        val targetRows = if (totalSlotRows > rowsPerPage) rowsPerPage else if (state.isEditing) maxOf(rowsPerPage, occupied) else maxOf(occupied, 1)
+        val fixedTileHeight = when {
+            isImportedLandscape -> {
+                val vp = if (phoneCell != null) TileLayout.GRID_PADDING + TileLayout.HIGHLIGHT_STROKE else 0.0
+                val cw = phoneCell ?: cellWidth.value.toDouble()
+                TileLayout.landscapeImportedCellHeight(
+                    available = maxHeight.value.toDouble(),
+                    rows = targetRows,
+                    cellWidth = cw,
+                    verticalPadding = vp,
+                    spacing = 8.0,
+                    compact = !wide,
+                ).dp
+            }
+            phoneCell != null -> {
+                val rowsForSize = if (state.isEditing) maxOf(rowsPerPage, occupied) else maxOf(occupied, 1)
+                TileLayout.cellHeight(maxHeight.value.toDouble(), rowsForSize, phoneCell).dp
+            }
+            else -> null
         }
         val density = androidx.compose.ui.platform.LocalDensity.current.density
         val imageEdge = BoundedCache.tileEdge(phoneCell ?: (cellWidth.value.toDouble()), density.toDouble())
@@ -863,11 +881,11 @@ private fun BoardGrid(
             ) { _, slot ->
                 val item = slot.item
                 if (item == null) {
-                    Spacer(fitCore?.let { Modifier.fillMaxWidth().height(it) } ?: phoneHeight?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier.aspectRatio(1f))
+                    Spacer(fitCore?.let { Modifier.fillMaxWidth().height(it) } ?: fixedTileHeight?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier.aspectRatio(1f))
                 } else {
                     key(item.slug) {
                         val sized = fitCore?.let { Modifier.fillMaxWidth().height(it).wrapContentWidth().width(it) }
-                            ?: phoneHeight?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier
+                            ?: fixedTileHeight?.let { Modifier.fillMaxWidth().height(it) } ?: Modifier
                         PecsBoardTile(
                             modifier = if (state.isEditing) sized.multiEditMarks(item.slug in state.selected, item.slug in state.hiddenIds) else sized,
                             item = item,
@@ -888,6 +906,7 @@ private fun BoardGrid(
                                 state.scanHighlightId == "coreWord-${item.slug}",
                             comingSoon = item.slug in state.comingSoon || "folder:${item.slug}" in state.comingSoon,
                             phoneCellWidth = phoneCell,
+                            hasFixedHeight = fixedTileHeight != null,
                             imageEdge = imageEdge,
                         )
                     }

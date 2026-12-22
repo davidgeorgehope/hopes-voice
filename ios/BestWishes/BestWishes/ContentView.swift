@@ -404,6 +404,7 @@ struct ContentView: View {
         .environment(\.pictureUnderLabel, store.settings.resolvedButtonDisplay.wordAbovePicture)
         .task {
             await store.bootstrap()
+            applyPagingLaunchArguments()
             applyStarterLaunchHookIfNeeded()
             await BurstDriver.runIfRequested(store)
         }
@@ -1566,49 +1567,27 @@ struct ContentView: View {
         // A Grid of flexible cells has no intrinsic height. Take the size the
         // VStack offers and pass it down so empty rows still fill the page.
         GeometryReader { geo in
-            Group {
-                if store.importedPageCount > 1 {
-                    pagedBoard
-                } else {
-                    filledImportGrid(
-                        slots: boardSlots,
-                        rowStart: 0,
-                        rows: max(store.importedBoardRows ?? viewportRows, 1),
-                        cols: max(store.importedBoardCols ?? viewportCols, 1)
-                    )
-                }
-            }
+            filledImportGrid(
+                slots: boardSlots,
+                rows: max(store.importedBoardRows ?? viewportRows, 1),
+                cols: max(store.importedBoardCols ?? viewportCols, 1)
+            )
             .frame(width: geo.size.width, height: geo.size.height)
         }
-    }
-
-    private var pagedBoard: some View {
-        let pages = store.importedPageCount
-        let rowsPerPage = viewportRows
-        return TabView(selection: $boardPage) {
-            ForEach(0..<pages, id: \.self) { page in
-                filledImportGrid(
-                    slots: boardSlots,
-                    rowStart: page * rowsPerPage,
-                    rows: rowsPerPage,
-                    cols: max(store.importedBoardCols ?? viewportCols, 1)
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .tag(page)
-            }
+        .onChange(of: store.folderPath) { old, new in
+            if old != new { boardPage = 0 }
         }
-        .tabViewStyle(.page(indexDisplayMode: store.settings.showsPageButtons ? .never : .automatic))
-        .preference(key: BoardPageCountKey.self, value: max(pages, 1))
-        .onChange(of: store.folderPath) { old, new in if old != new { boardPage = 0 } }
     }
 
-    /// Equal-sized cells that fill the board area, including empty rows.
-    private func filledImportGrid(slots: [BoardSlot], rowStart: Int, rows: Int, cols: Int) -> some View {
+    /// Equal-sized cells that fill the board area, including empty rows, with vertical scrolling
+    /// across all rows of multi-page imported boards.
+    private func filledImportGrid(slots: [BoardSlot], rows: Int, cols: Int) -> some View {
         let rows = max(rows, 1)
         let cols = max(cols, 1)
         let verticalPadding = chrome.gridPadding + chrome.highlightStroke
         return GeometryReader { geo in
             let usableHeight = max(geo.size.height - geo.safeAreaInsets.bottom, 1)
+            let isLandscape = geo.size.width > geo.size.height
             let alphabet = isAlphabetBoard
                 ? LetterBoard.pageGrid(
                     cellCount: max(slots.filter { $0.item != nil }.count, 1),
@@ -1623,27 +1602,33 @@ struct ContentView: View {
             let displayLookup = Dictionary(uniqueKeysWithValues: displaySlots.map { ($0.coord, $0) })
             let gridCols = alphabet?.cols ?? cols
             let gridRows = alphabet?.rows ?? rows
-            let gridRowStart = alphabet == nil ? rowStart : 0
             let cellWidth = alphabet?.cellWidth ?? chrome.cellWidth(columns: cols)
-            let occupied = (0..<gridRows).filter { row in
-                (0..<gridCols).contains { col in
-                    displayLookup[GridCoord(row: gridRowStart + row, col: col)]?.item != nil
+            let targetRows: Int = {
+                if gridRows > viewportRows {
+                    return viewportRows
                 }
-            }.count
-            let rowsForSize = mode.isEditing ? gridRows : max(occupied, 1)
+                let occupied = (0..<gridRows).filter { row in
+                    (0..<gridCols).contains { col in
+                        displayLookup[GridCoord(row: row, col: col)]?.item != nil
+                    }
+                }.count
+                return mode.isEditing ? gridRows : max(occupied, 1)
+            }()
             let cellHeight = alphabet?.cellHeight ?? chrome.boardCellHeight(
                 available: usableHeight,
-                rows: rowsForSize,
+                rows: targetRows,
                 cellWidth: cellWidth,
                 verticalPadding: verticalPadding,
-                spacing: chrome.gridSpacing
+                spacing: chrome.gridSpacing,
+                allowWideCells: isLandscape
             )
-            let visibleRows = alphabet?.rows ?? chrome.rowsThatFit(
+            let fittingRows = chrome.rowsThatFit(
                 available: usableHeight,
                 cellHeight: cellHeight,
                 verticalPadding: verticalPadding,
                 spacing: chrome.gridSpacing
             )
+            let visibleRows = alphabet?.rows ?? min(fittingRows, viewportRows)
             let rowsPerPage = alphabet?.rows ?? max(forceRowsPerPage ?? visibleRows, 1)
             let pageCount = alphabet != nil ? 1 : BoardPaging.pageCount(totalRows: gridRows, rowsPerPage: rowsPerPage)
             let pageHeight = geo.size.height
@@ -1657,11 +1642,11 @@ struct ContentView: View {
                                 spacing: chrome.gridSpacing
                             ) {
                                 ForEach(0..<(rowsPerPage * gridCols), id: \.self) { index in
-                                    let row = gridRowStart + page * rowsPerPage + index / gridCols
+                                    let row = page * rowsPerPage + index / gridCols
                                     let col = index % gridCols
                                     let coord = GridCoord(row: row, col: col)
                                     Group {
-                                        if row < gridRowStart + gridRows {
+                                        if row < gridRows {
                                             boardSlotCell(displayLookup[coord] ?? .empty(coord))
                                         } else {
                                             Color.clear
@@ -2732,6 +2717,7 @@ struct ContentView: View {
                 return
             }
             try await store.importBoard(from: url)
+            applyPagingLaunchArguments()
             if let cols = store.importedBoardCols {
                 grid.setColumnCount(cols)
             }
@@ -2745,6 +2731,19 @@ struct ContentView: View {
     }
 
 
+    private func applyPagingLaunchArguments(_ args: [String] = ProcessInfo.processInfo.arguments) {
+        if args.contains("-PageButtons") {
+            store.settings.showPageButtons = true
+        }
+        if let idx = args.firstIndex(of: "-ScrollByPage"), args.indices.contains(idx + 1) {
+            switch args[idx + 1].lowercased() {
+            case "0", "false", "off", "no": store.settings.scrollByPage = false
+            case "1", "true", "on", "yes": store.settings.scrollByPage = true
+            default: break
+            }
+        }
+    }
+
     @MainActor
     private func applyBoardPageLaunchHook(_ page: Int) async {
         for _ in 0..<40 {
@@ -2752,7 +2751,7 @@ struct ContentView: View {
             try? await Task.sleep(for: .milliseconds(100))
         }
         boardPage = max(page, 0)
-        // TabView may not exist yet on the first assignment; set it again once the pager is on screen.
+        // The vertical scroll view may not exist yet on the first assignment; set it again once on screen.
         try? await Task.sleep(for: .milliseconds(800))
         boardPage = max(page, 0)
     }
@@ -2864,16 +2863,7 @@ struct ContentView: View {
             try? store.makeBackupData().write(to: URL(fileURLWithPath: args[idx + 1]), options: .atomic)
         }
         if args.contains("-OpenSettings") { showingSettings = true }
-        if args.contains("-PageButtons") {
-            store.settings.showPageButtons = true
-        }
-        if let idx = args.firstIndex(of: "-ScrollByPage"), args.indices.contains(idx + 1) {
-            switch args[idx + 1].lowercased() {
-            case "0", "false", "off", "no": store.settings.scrollByPage = false
-            case "1", "true", "on", "yes": store.settings.scrollByPage = true
-            default: break
-            }
-        }
+        applyPagingLaunchArguments(args)
         if let idx = args.firstIndex(of: "-ForceRowsPerPage"), args.indices.contains(idx + 1),
            let rows = Int(args[idx + 1]) {
             forceRowsPerPage = max(rows, 1)

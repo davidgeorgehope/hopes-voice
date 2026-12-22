@@ -123,6 +123,7 @@ fun PecsBoardTile(
     onLongClick: (() -> Unit)? = null,
     comingSoon: Boolean = false,
     phoneCellWidth: Double? = null,
+    hasFixedHeight: Boolean = phoneCellWidth != null,
     imageEdge: Int = BoundedCache.DEFAULT_MAX_EDGE,
 ) {
     val isFolder = item is BoardItem.Folder
@@ -154,8 +155,8 @@ fun PecsBoardTile(
     Column(
         modifier = modifier
             .then(
-                // On a phone the grid gives the cell its height (iOS compact rules, #181); elsewhere it stays square.
-                if (phoneCellWidth != null) Modifier else Modifier.aspectRatio(1f, matchHeightConstraintsFirst = false).heightIn(min = 88.dp),
+                // On a phone (#181) or landscape imported board (#213) the grid gives the cell its height; elsewhere it stays square.
+                if (hasFixedHeight) Modifier else Modifier.aspectRatio(1f, matchHeightConstraintsFirst = false).heightIn(min = 88.dp),
             )
             .then(if (comingSoon) Modifier.alpha(0.45f) else Modifier)
             .clip(shape)

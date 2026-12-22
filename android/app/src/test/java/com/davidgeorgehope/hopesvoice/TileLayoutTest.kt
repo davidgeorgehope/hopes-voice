@@ -66,4 +66,40 @@ class TileLayoutTest {
         assertEquals(TileLayout.LABEL_MIN_SCALE, TileLayout.labelScale("Extraordinarily", 57.0, base), 0.0)
         assertTrue(TileLayout.labelScale("trick-or-treat", 57.0, base) > TileLayout.labelScale("trickortreat", 57.0, base))
     }
+
+    @Test
+    fun landscapeImportedBoardFitsAllViewportRows() {
+        val folded = TileLayout.landscapeImportedCellHeight(
+            available = 313.0,
+            rows = 4,
+            cellWidth = 103.0,
+            verticalPadding = 15.0,
+            spacing = 8.0,
+            compact = true,
+        )
+        assertEquals(4, TileLayout.rowsThatFit(313.0, folded, 15.0, 8.0))
+        assertTrue(folded >= TileLayout.MIN_LANDSCAPE_CELL_HEIGHT_COMPACT)
+
+        val unfolded = TileLayout.landscapeImportedCellHeight(
+            available = 519.0,
+            rows = 4,
+            cellWidth = 143.0,
+            verticalPadding = 0.0,
+            spacing = 8.0,
+            compact = false,
+        )
+        assertEquals(4, TileLayout.rowsThatFit(519.0, unfolded, 0.0, 8.0))
+        assertTrue(unfolded >= TileLayout.MIN_LANDSCAPE_CELL_HEIGHT_REGULAR)
+
+        val tablet = TileLayout.landscapeImportedCellHeight(
+            available = 580.0,
+            rows = 4,
+            cellWidth = 173.0,
+            verticalPadding = 0.0,
+            spacing = 8.0,
+            compact = false,
+        )
+        assertEquals(4, TileLayout.rowsThatFit(580.0, tablet, 0.0, 8.0))
+        assertTrue(tablet >= TileLayout.MIN_LANDSCAPE_CELL_HEIGHT_REGULAR)
+    }
 }
