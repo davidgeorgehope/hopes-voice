@@ -818,9 +818,16 @@ private fun BoardGrid(
                 )
             }
         }
+        // Kid and caregiver viewing: empty rows at the top slide away so the buttons start at the
+        // top (#213). Edit keeps every saved seat so moves save real positions.
+        val displaySlots = if (state.usesImportedBoard && !state.isEditing) {
+            com.davidgeorgehope.hopesvoice.data.dropEmptyTopRows(allSlots)
+        } else {
+            allSlots
+        }
         val rowsPerPage = state.folderGridSize?.rows ?: GridSize.resolveRows(state.gridRowsSetting, wide)
         val slots = if (state.paging.showButtons) {
-            if (state.slots.isNotEmpty()) BoardPaging.sliceSlots(allSlots, rowsPerPage, state.page)
+            if (state.slots.isNotEmpty()) BoardPaging.sliceSlots(displaySlots, rowsPerPage, state.page)
             else {
                 val packed = BoardPaging.slicePacked(state.items, columns, rowsPerPage, state.page)
                 packed.mapIndexed { index, item ->
@@ -833,7 +840,7 @@ private fun BoardGrid(
                 }
             }
         } else {
-            allSlots
+            displaySlots
         }
         // Core-word home on a wide, short screen (landscape tablet): square tiles sized so all six core rows fit on the
         // first screen, as on iPad (#162). Elsewhere tiles stay as wide as their column.

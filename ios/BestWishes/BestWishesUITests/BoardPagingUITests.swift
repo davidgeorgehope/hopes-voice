@@ -189,8 +189,19 @@ final class BoardPagingUITests: XCTestCase {
         add(landscapeShot)
 
         let scrollFrame = scroll.frame
+        // Rows keep a readable button size; rows that do not fit scroll vertically instead of
+        // being flattened (#213). Every fully visible row must be whole, and at least two show.
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let expectedRows = isPad || scrollFrame.height >= 270 ? 4 : 3
+        var expectedRows = 0
+        for row in 0..<4 {
+            let cell = app.descendants(matching: .any)["card-r\(row)c0"]
+            guard cell.exists, cell.frame.maxY <= scrollFrame.maxY + 2, cell.frame.minY >= scrollFrame.minY - 2 else { break }
+            expectedRows += 1
+        }
+        XCTAssertGreaterThanOrEqual(expectedRows, 2, "at least two readable rows should show in landscape (scroll=\(scrollFrame))")
+        if isPad || scrollFrame.height >= 270 {
+            XCTAssertEqual(expectedRows, 4, "boards tall enough for 4 readable rows show all viewport rows")
+        }
         var rowFrames: [CGRect] = []
         for row in 0..<expectedRows {
             let cell = app.descendants(matching: .any)["card-r\(row)c0"]
@@ -202,6 +213,7 @@ final class BoardPagingUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(f.minY, prev.maxY - 1, "row \(row) overlaps previous row")
             }
             rowFrames.append(f)
+            XCTAssertGreaterThanOrEqual(f.height, isPad ? 68 : 54, "row \(row) stays a readable height, not a thin strip (\(f.height) pt)")
         }
 
         app.terminate()

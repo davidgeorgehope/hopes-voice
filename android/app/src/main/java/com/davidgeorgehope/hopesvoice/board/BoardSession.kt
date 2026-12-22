@@ -1351,7 +1351,13 @@ class BoardSession(
         if (!prefs.paging.showButtons) return 1
         val cols = currentColumns(prefs)
         val per = GridSize.resolveRows(prefs.gridRows, wide = viewportWide)
-        val totalRows = if (state.slots.isNotEmpty()) state.slots.maxOf { it.row } + 1
+        // Viewing an imported board drops empty top rows for display, so count the rows shown (#213).
+        val pageSlots = if (state.usesImportedBoard && !state.isEditing) {
+            com.davidgeorgehope.hopesvoice.data.dropEmptyTopRows(state.slots)
+        } else {
+            state.slots
+        }
+        val totalRows = if (pageSlots.isNotEmpty()) pageSlots.maxOf { it.row } + 1
         else maxOf(1, (state.items.size + maxOf(cols, 1) - 1) / maxOf(cols, 1))
         return BoardPaging.pageCount(totalRows, per)
     }
