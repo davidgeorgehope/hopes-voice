@@ -28,14 +28,11 @@ final class BackupUITests: XCTestCase {
         app.launchArguments = ["-ClearImportedBoard", "-EditMode", "-OpenSettings"]
         app.launch()
         let save = app.buttons["settingsBackupSave"]
-        let list = app.collectionViews.firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 15), "settings did not open")
-        for _ in 0..<20 where !save.waitForExistence(timeout: 0.4) || !save.isHittable { list.swipeUp() }
-        XCTAssertTrue(save.isHittable)
+        XCTAssertTrue(app.collectionViews.firstMatch.waitForExistence(timeout: 15), "settings did not open")
+        XCTAssertTrue(app.scrollSettings(to: save), "Save a backup should be in Settings")
         // Rows below the fold aren't built until they scroll into view.
         let restore = app.buttons["settingsBackupRestore"]
-        for _ in 0..<8 where !restore.waitForExistence(timeout: 0.4) || !restore.isHittable { list.swipeUp() }
-        XCTAssertTrue(restore.isHittable)
+        XCTAssertTrue(app.scrollSettings(to: restore), "Restore from a backup should be in Settings")
         keep(app, "settings-backup")
     }
 
@@ -44,7 +41,7 @@ final class BackupUITests: XCTestCase {
         app.launchArguments = ["-ClearImportedBoard", "-RestoreBackup", Self.fixture("sample")]
         app.launch()
         let renamed = app.descendants(matching: .any)["card-car"]
-        XCTAssertTrue(renamed.waitForExistence(timeout: 20), "car button missing")
+        XCTAssertTrue(app.waitForBoardButton(renamed), "car button missing")
         XCTAssertTrue(renamed.label.contains("truck"), "label is \(renamed.label)")
         XCTAssertFalse(app.descendants(matching: .any)["card-door"].exists, "door should be hidden")
         keep(app, "restored-board")

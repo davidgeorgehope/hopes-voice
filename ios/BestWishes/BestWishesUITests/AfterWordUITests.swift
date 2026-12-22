@@ -12,7 +12,7 @@ final class AfterWordUITests: XCTestCase {
         app.launchArguments = ["-ClearImportedBoard", "-EditMode"]
         app.launch()
         let car = app.descendants(matching: .any)["card-car"]
-        XCTAssertTrue(car.waitForExistence(timeout: 20), "no car button")
+        XCTAssertTrue(app.waitForBoardButton(car), "no car button")
         car.tap()
         XCTAssertTrue(app.buttons["editorSave"].waitForExistence(timeout: 8), "editor didn't open")
         let help = app.staticTexts["editorAfterWordHelp"]

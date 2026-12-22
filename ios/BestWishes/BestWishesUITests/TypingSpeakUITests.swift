@@ -14,26 +14,6 @@ final class TypingSpeakUITests: XCTestCase {
         add(shot)
     }
 
-    private func settingsForm(_ app: XCUIApplication) -> XCUIElement {
-        if app.collectionViews.firstMatch.exists { return app.collectionViews.firstMatch }
-        return app.scrollViews.firstMatch
-    }
-
-    /// Settings is a long form. Swipe until `id` is actually on screen, not just in the tree.
-    @discardableResult
-    private func scrollTo(_ app: XCUIApplication, id: String) -> XCUIElement {
-        let form = settingsForm(app)
-        var found = app.descendants(matching: .any)[id]
-        if !found.waitForExistence(timeout: 4) || !found.isHittable {
-            for _ in 0..<16 {
-                form.swipeUp()
-                found = app.descendants(matching: .any)[id]
-                if found.exists, found.isHittable { break }
-            }
-        }
-        return app.descendants(matching: .any)[id]
-    }
-
     func testSettingsTypingDefaults() {
         let app = XCUIApplication.hopesVoice()
         app.launchArguments = ["-ClearImportedBoard", "-CaregiverMode", "-OpenSettings"]
@@ -49,7 +29,10 @@ final class TypingSpeakUITests: XCTestCase {
             ("settingsBigKeys", "Big keys", "1"),
         ]
         for item in expected {
-            let toggle = scrollTo(app, id: item.id)
+            // Slow, held drags that come back up if a row went past: full swipes could fling past a
+            // switch, and a lazy form drops rows that scroll off, so it was never found again (#198).
+            let toggle = app.descendants(matching: .any)[item.id]
+            app.scrollSettings(to: toggle)
             XCTAssertTrue(toggle.waitForExistence(timeout: 5), "Typing settings should include \(item.name)")
             XCTAssertEqual(toggle.value as? String, item.value, "\(item.name) default")
         }
