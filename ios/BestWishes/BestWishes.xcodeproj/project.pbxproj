@@ -119,6 +119,7 @@
 		5CB8258E79164BD0A3D3E4E1 /* SystemAppDriverUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EBBBECD52C454C9CA99A99 /* SystemAppDriverUITests.swift */; };
 		F57B814740594A98A10F211E /* InstalledAppCheckUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 247BFFD827C641B29002F38D /* InstalledAppCheckUITests.swift */; };
 		D1AB3C7B78FD550353983A01 /* BehaviorGateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2AB3C7B78FD550353983A01 /* BehaviorGateUITests.swift */; };
+		A1C0DE002026122200000L01 /* LandscapeLayoutGateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE002026122200000L02 /* LandscapeLayoutGateUITests.swift */; };
 		D10195FC8E963DFD7E8B5BC5 /* PerfDriveUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20195FC8E963DFD7E8B5BC5 /* PerfDriveUITests.swift */; };
 		D1430EB5E264EC826E30C3D9 /* BurstTapUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2430EB5E264EC826E30C3D9 /* BurstTapUITests.swift */; };
 		239D2C97FB4A852CF4718B5D /* SharedSpecUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F26FE91D2824757301F7A94 /* SharedSpecUITests.swift */; };
@@ -357,6 +358,7 @@
 		70EBBBECD52C454C9CA99A99 /* SystemAppDriverUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAppDriverUITests.swift; sourceTree = "<group>"; };
 		247BFFD827C641B29002F38D /* InstalledAppCheckUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstalledAppCheckUITests.swift; sourceTree = "<group>"; };
 		D2AB3C7B78FD550353983A01 /* BehaviorGateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BehaviorGateUITests.swift; sourceTree = "<group>"; };
+		A1C0DE002026122200000L02 /* LandscapeLayoutGateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandscapeLayoutGateUITests.swift; sourceTree = "<group>"; };
 		D20195FC8E963DFD7E8B5BC5 /* PerfDriveUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfDriveUITests.swift; sourceTree = "<group>"; };
 		D2430EB5E264EC826E30C3D9 /* BurstTapUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BurstTapUITests.swift; sourceTree = "<group>"; };
 		9F26FE91D2824757301F7A94 /* SharedSpecUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedSpecUITests.swift; sourceTree = "<group>"; };
@@ -719,6 +721,7 @@
 				70EBBBECD52C454C9CA99A99 /* SystemAppDriverUITests.swift */,
 				247BFFD827C641B29002F38D /* InstalledAppCheckUITests.swift */,
 				D2AB3C7B78FD550353983A01 /* BehaviorGateUITests.swift */,
+				A1C0DE002026122200000L02 /* LandscapeLayoutGateUITests.swift */,
 				D20195FC8E963DFD7E8B5BC5 /* PerfDriveUITests.swift */,
 				D2430EB5E264EC826E30C3D9 /* BurstTapUITests.swift */,
 				9F26FE91D2824757301F7A94 /* SharedSpecUITests.swift */,
@@ -1090,6 +1093,7 @@
 				5CB8258E79164BD0A3D3E4E1 /* SystemAppDriverUITests.swift in Sources */,
 				F57B814740594A98A10F211E /* InstalledAppCheckUITests.swift in Sources */,
 				D1AB3C7B78FD550353983A01 /* BehaviorGateUITests.swift in Sources */,
+				A1C0DE002026122200000L01 /* LandscapeLayoutGateUITests.swift in Sources */,
 				D10195FC8E963DFD7E8B5BC5 /* PerfDriveUITests.swift in Sources */,
 				D1430EB5E264EC826E30C3D9 /* BurstTapUITests.swift in Sources */,
 				239D2C97FB4A852CF4718B5D /* SharedSpecUITests.swift in Sources */,
