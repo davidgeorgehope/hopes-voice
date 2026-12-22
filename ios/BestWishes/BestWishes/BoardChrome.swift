@@ -63,6 +63,10 @@ struct BoardChrome: Equatable {
     /// Shortest a board cell may get before the board scrolls vertically instead.
     var minimumCellHeight: CGFloat { isCompact ? 64 : 80 }
 
+    /// Shortest a cell may get on a landscape imported board so all viewport rows fit
+    /// on screen without crushing the picture and label.
+    var minimumLandscapeCellHeight: CGFloat { isCompact ? 54 : 68 }
+
     /// Largest a button may grow when a small board has room to spare. Bigger than this
     /// and a handful of words look lost on a large iPad; smaller and the picture shrinks.
     var maxCellSide: CGFloat { isCompact ? 200 : 280 }
@@ -84,6 +88,8 @@ struct BoardChrome: Equatable {
 
     /// Buttons stay square or slightly portrait (never landscape): the picture is the hero.
     static let minimumCellAspect: CGFloat = 1.0
+    /// Flattest aspect ratio (height / width) allowed on a landscape imported board.
+    static let minimumLandscapeCellAspect: CGFloat = 0.35
     /// A small board may grow taller than wide to fill the screen, but not into a poster.
     static let maximumCellAspect: CGFloat = 1.6
     /// Never go shorter than square; leftover space is empty at the bottom of the page.
@@ -111,30 +117,34 @@ struct BoardChrome: Equatable {
         return max(refit, flattest)
     }
 
-    /// Square-to-slightly-portrait cell height: show as many whole rows as fit, then
-    /// stretch them so the page fills `available` and the next row starts on the fold
-    /// (no peek, no leftover sliver).
+    /// Cell height for a board page: show as many whole rows as fit, then stretch them so
+    /// the page fills `available` and the next row starts on the fold (no peek, no leftover sliver).
+    /// When `allowWideCells` is true (landscape imported boards), cells may go wider than tall
+    /// down to `minimumLandscapeCellHeight` / `minimumLandscapeCellAspect` so all viewport rows fit.
     func boardCellHeight(
         available: CGFloat,
         rows: Int,
         cellWidth: CGFloat,
         verticalPadding: CGFloat,
-        spacing: CGFloat
+        spacing: CGFloat,
+        allowWideCells: Bool = false
     ) -> CGFloat {
         let width = min(max(cellWidth, 1), maxCellSide)
         let requested = max(rows, 1)
-        let square = max(minimumCellHeight, (width * Self.minimumCellAspect))
+        let floorHeight = allowWideCells
+            ? max(minimumLandscapeCellHeight, width * Self.minimumLandscapeCellAspect)
+            : max(minimumCellHeight, width * Self.minimumCellAspect)
         let cap = width * Self.maximumCellAspect
         var visible = min(
             requested,
-            rowsThatFit(available: available, cellHeight: square, verticalPadding: verticalPadding, spacing: spacing)
+            rowsThatFit(available: available, cellHeight: floorHeight, verticalPadding: verticalPadding, spacing: spacing)
         )
         visible = max(visible, 1)
         let inner = available - verticalPadding * 2 - spacing * CGFloat(max(visible - 1, 0))
         // Exact division so the page meets the fold; rounding down left a sliver
         // that let the next row start on-screen in UI tests.
         let exact = inner / CGFloat(visible)
-        return min(max(exact, square), cap)
+        return min(max(exact, floorHeight), cap)
     }
 
     /// How many whole rows of `cellHeight` fit in `available` (with padding and gaps).
@@ -185,7 +195,7 @@ struct BoardChrome: Equatable {
         availableHeight: CGFloat = 1_000
     ) -> BoardChrome {
         let width = max(availableWidth, 1)
-        let compact = horizontalSizeClass == .compact || width < 600
+        let compact = horizontalSizeClass == .compact || width < 600 || availableHeight < 500
         // A short iPad screen (iPad mini in landscape) gets a slimmer message bar and core
         // row so the board keeps most of the height. Widths stay iPad-sized.
         let short = !compact && availableHeight < 900
