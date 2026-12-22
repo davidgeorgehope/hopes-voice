@@ -1569,7 +1569,7 @@ struct ContentView: View {
         GeometryReader { geo in
             filledImportGrid(
                 slots: boardSlots,
-                rows: max(store.importedBoardRows ?? viewportRows, 1),
+                rows: importedDisplayRows,
                 cols: max(store.importedBoardCols ?? viewportCols, 1)
             )
             .frame(width: geo.size.width, height: geo.size.height)
@@ -1679,11 +1679,22 @@ struct ContentView: View {
 
     /// Fixed row × column slots. Empty cells stay put so buttons never slide.
     private var boardSlots: [BoardSlot] {
-        store.slots(
+        let slots = store.slots(
             rows: store.importedBoardRows ?? defaultBoardRows,
             columns: store.importedBoardCols ?? defaultBoardColumns,
             editing: mode.isEditing
         )
+        // Kid and caregiver viewing: empty rows at the top slide away so the buttons start
+        // at the top (#213). Edit keeps every saved seat so moves save real positions.
+        guard store.hasImportedBoard, !mode.isEditing, !isAlphabetBoard else { return slots }
+        return BoardSlot.droppingEmptyTopRows(slots)
+    }
+
+    /// Rows the imported grid draws: the saved row count, less any empty top rows dropped for display.
+    private var importedDisplayRows: Int {
+        let saved = max(store.importedBoardRows ?? viewportRows, 1)
+        guard !mode.isEditing, !isAlphabetBoard else { return saved }
+        return max((boardSlots.map(\.coord.row).max() ?? -1) + 1, 1)
     }
 
     private var viewportRows: Int {

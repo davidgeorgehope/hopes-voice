@@ -298,3 +298,14 @@ class FileImportedBoardStore(private val file: File) : ImportedBoardStore {
         if (file.exists()) file.delete()
     }
 }
+
+/**
+ * Display-only: drop fully empty rows at the top of an imported board so the first row with a
+ * button becomes the top row (#213). Columns, empty rows between used rows and empty rows below
+ * the content stay as saved. The saved board is never changed.
+ */
+fun dropEmptyTopRows(slots: List<BoardSlot>): List<BoardSlot> {
+    val firstUsed = slots.filter { it.item != null && !it.hidden }.minOfOrNull { it.row } ?: return slots
+    if (firstUsed <= 0) return slots
+    return slots.filter { it.row >= firstUsed }.map { it.copy(row = it.row - firstUsed) }
+}

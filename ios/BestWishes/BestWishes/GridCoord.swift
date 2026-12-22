@@ -20,6 +20,32 @@ struct GridCoord: Hashable, Codable, Sendable {
     }
 }
 
+extension BoardSlot {
+    /// Display-only: drop fully empty rows at the top of an imported board so the first row
+    /// with a button becomes the top row (#213). Columns, empty rows between used rows and
+    /// empty rows below the content stay as saved. The saved board is never changed.
+    static func droppingEmptyTopRows(_ slots: [BoardSlot]) -> [BoardSlot] {
+        guard let firstUsed = slots.filter({ $0.item != nil }).map({ $0.coord.row }).min(), firstUsed > 0 else {
+            return slots
+        }
+        return slots.compactMap { slot in
+            let row = slot.coord.row - firstUsed
+            guard row >= 0 else { return nil }
+            let coord = GridCoord(row: row, col: slot.coord.col)
+            switch slot {
+            case .empty:
+                return .empty(coord)
+            case .hidden(let item, _):
+                return .hidden(item, coord)
+            case .comingSoon(let item, _):
+                return .comingSoon(item, coord)
+            case .item(let item, _):
+                return .item(item, coord)
+            }
+        }
+    }
+}
+
 /// One cell in the fixed board grid. Empty cells keep their position so buttons never slide.
 enum BoardSlot: Identifiable, Hashable {
     case empty(GridCoord)

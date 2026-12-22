@@ -38,6 +38,7 @@
 		A10000000000000000000013 /* OfflineBoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* OfflineBoardTests.swift */; };
 		A10000000000000000000014 /* GridLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000015 /* GridLayout.swift */; };
 		A10000000000000000000015 /* GridLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016 /* GridLayoutTests.swift */; };
+		A10000000000AAC650000001 /* EmptyTopRowsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000AAC650000001 /* EmptyTopRowsTests.swift */; };
 		A10000000000000000000017 /* BoardContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* BoardContractTests.swift */; };
 		A10000000000000000000018 /* CoreVocabulary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* CoreVocabulary.swift */; };
 		A10000000000000000000019 /* CoreVocabularyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019 /* CoreVocabularyTests.swift */; };
@@ -273,6 +274,7 @@
 		A20000000000000000000014 /* OfflineBoardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineBoardTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000015 /* GridLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridLayout.swift; sourceTree = "<group>"; };
 		A20000000000000000000016 /* GridLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridLayoutTests.swift; sourceTree = "<group>"; };
+		A20000000000AAC650000001 /* EmptyTopRowsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyTopRowsTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000017 /* BoardContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardContractTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000018 /* CoreVocabulary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabulary.swift; sourceTree = "<group>"; };
 		A20000000000000000000019 /* CoreVocabularyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreVocabularyTests.swift; sourceTree = "<group>"; };
@@ -644,6 +646,7 @@
 				A20000000000000000000013 /* EditBoardTests.swift */,
 				A20000000000000000000014 /* OfflineBoardTests.swift */,
 				A20000000000000000000016 /* GridLayoutTests.swift */,
+				A20000000000AAC650000001 /* EmptyTopRowsTests.swift */,
 				C294E6727168A6E1974ED709 /* WordClassTests.swift */,
 				C25F8C6DF5331FB8937EA3B1 /* CoreWordsTests.swift */,
 				C24528BFD7D77AE6935A3DE8 /* InstallIdentityTests.swift */,
@@ -1018,6 +1021,7 @@
 				A10000000000000000000012 /* EditBoardTests.swift in Sources */,
 				A10000000000000000000013 /* OfflineBoardTests.swift in Sources */,
 				A10000000000000000000015 /* GridLayoutTests.swift in Sources */,
+				A10000000000AAC650000001 /* EmptyTopRowsTests.swift in Sources */,
 				C194E6727168A6E1974ED709 /* WordClassTests.swift in Sources */,
 				C15F8C6DF5331FB8937EA3B1 /* CoreWordsTests.swift in Sources */,
 				C14528BFD7D77AE6935A3DE8 /* InstallIdentityTests.swift in Sources */,
