@@ -1,0 +1,53 @@
+{
+ "format": "hopesvoice.cases/v1",
+ "about": "Multi-edit Move, Copy and Paste (#175). In Edit, a caregiver selects buttons and moves them into a folder or back to Home, with Undo; copies buttons and pastes them into another folder, where a pasted word joins that folder and stays in the one it came from; pasting on Home takes the word out of its folders; a folder never moves into itself. Each case starts from the app's default board with an added folder named Drinks. Boards are named home, food (the Food folder) or drinks (the added folder). Android always shows the 36 core words on Home, so Home checks only name words that are not core words. iOS: BestWishesTests/BoardMultiEditTests (testSharedMultiEditMoveCopyCases). Android: test/MultiEditMoveCopyCasesTest.",
+ "add_folder": "Drinks",
+ "cases": [
+  {
+   "id": "copy-into-another-folder-keeps-both",
+   "steps": [
+    {"do": "open", "board": "food"},
+    {"do": "copy", "ids": ["juice"]},
+    {"do": "open", "board": "drinks"},
+    {"do": "paste"}
+   ],
+   "expect": {"drinks": {"present": ["juice"]}, "food": {"present": ["juice", "ice-cream"]}}
+  },
+  {
+   "id": "move-between-folders-then-undo",
+   "steps": [
+    {"do": "open", "board": "food"},
+    {"do": "move", "ids": ["juice"], "to": "drinks"}
+   ],
+   "expect": {"drinks": {"present": ["juice"]}, "food": {"absent": ["juice"], "present": ["ice-cream"]}},
+   "undo_expect": {"drinks": {"absent": ["juice"]}, "food": {"present": ["juice", "ice-cream"]}}
+  },
+  {
+   "id": "move-to-home-then-undo",
+   "steps": [
+    {"do": "open", "board": "food"},
+    {"do": "move", "ids": ["ice-cream"], "to": "home"}
+   ],
+   "expect": {"home": {"present": ["ice-cream"]}, "food": {"absent": ["ice-cream"], "present": ["juice"]}},
+   "undo_expect": {"home": {"absent": ["ice-cream"]}, "food": {"present": ["juice", "ice-cream"]}}
+  },
+  {
+   "id": "paste-on-home-leaves-folder",
+   "steps": [
+    {"do": "open", "board": "food"},
+    {"do": "copy", "ids": ["ice-cream"]},
+    {"do": "open", "board": "home"},
+    {"do": "paste"}
+   ],
+   "expect": {"home": {"present": ["ice-cream"]}, "food": {"absent": ["ice-cream"], "present": ["juice"]}}
+  },
+  {
+   "id": "folder-cannot-move-into-itself",
+   "steps": [
+    {"do": "open", "board": "home"},
+    {"do": "move", "ids": ["folder:food"], "to": "food"}
+   ],
+   "expect": {"home": {"present": ["folder:food"]}, "food": {"present": ["juice", "ice-cream"]}}
+  }
+ ]
+}

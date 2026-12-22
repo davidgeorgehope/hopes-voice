@@ -131,3 +131,60 @@ final class BoardMultiEditTests: XCTestCase {
         XCTAssertFalse(coords.contains(GridCoord(row: 0, col: 1)))
     }
 }
+
+/// tests/shared/cases/multi-edit-move-copy.json (#175): the same cases Android MultiEditMoveCopyCasesTest checks.
+extension BoardMultiEditTests {
+    private func ids(_ store: CardStore) -> [String] { store.currentItemIDs }
+
+    func testSharedMultiEditMoveCopyCases() async throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/shared/cases/multi-edit-move-copy.json")
+        let shared = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let cases = shared["cases"] as! [[String: Any]]
+        XCTAssertFalse(cases.isEmpty)
+        for c in cases {
+            let id = c["id"] as! String
+            let store = try makeStore()
+            store.seedLocalBoard(
+                cards: [card("juice"), card("ice-cream"), card("want")],
+                folders: [
+                    BoardFolder(id: "food", name: "Food", parentId: nil, memberSlugs: ["juice", "ice-cream"]),
+                    BoardFolder(id: "drinks", name: "Drinks", parentId: nil, memberSlugs: []),
+                ]
+            )
+            func go(_ board: String) {
+                store.goHome()
+                if board != "home" { store.openFolder(id: board) }
+            }
+            for step in c["steps"] as! [[String: Any]] {
+                switch step["do"] as! String {
+                case "open": go(step["board"] as! String)
+                case "copy": store.copyItems(step["ids"] as! [String])
+                case "paste": _ = store.pasteClipboard(rows: 4, columns: 6)
+                case "move":
+                    let to = step["to"] as! String
+                    store.moveItems(step["ids"] as! [String], toFolder: to == "home" ? nil : to)
+                default: XCTFail("\(id): unknown step")
+                }
+            }
+            func check(_ expect: [String: [String: [String]]], _ phase: String) {
+                for (board, rules) in expect {
+                    go(board)
+                    let shown = ids(store)
+                    for want in rules["present"] ?? [] {
+                        XCTAssertTrue(shown.contains(want), "\(id) \(phase): \(board) should show \(want), shows \(shown)")
+                    }
+                    for unwanted in rules["absent"] ?? [] {
+                        XCTAssertFalse(shown.contains(unwanted), "\(id) \(phase): \(board) should not show \(unwanted), shows \(shown)")
+                    }
+                }
+            }
+            check(c["expect"] as! [String: [String: [String]]], "after")
+            if let undo = c["undo_expect"] as? [String: [String: [String]]] {
+                store.undoMultiEdit()
+                check(undo, "after undo")
+            }
+        }
+    }
+}

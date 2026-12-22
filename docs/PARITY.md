@@ -65,7 +65,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | Button editor: a new folder button can open an existing folder | yes | yes | Shared cases: tests/shared/cases/editor-folder-link.json. Android offers the choice in Add folder. The new button keeps its own label; iOS also gives the linked folder that label. |
 | Button editor: make a new picture for a button | yes | no ([#174](https://github.com/davidgeorgehope/hopes-voice/issues/174)) | New pictures call the paid picture service, so Android waits for the owner's go-ahead. |
 | Select several buttons and hide, show or recolor them at once, with undo | yes | yes | Move, copy and paste: #175. |
-| Move, copy and paste several buttons between folders and profiles | yes | no ([#175](https://github.com/davidgeorgehope/hopes-voice/issues/175)) |  |
+| Move, copy and paste several buttons between folders and profiles | yes | yes | Shared cases: tests/shared/cases/multi-edit-move-copy.json. On Android the default board keeps the 36 core words on Home, so a core word moved into a folder stays on Home too. Move, Copy and Paste work on the default board, not on imported boards. |
 | Voice-add a word | yes | yes |  |
 | Guided folder search | yes | yes |  |
 | Several profiles on one device | yes | yes |  |

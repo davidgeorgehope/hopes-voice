@@ -86,12 +86,16 @@ class BoardViewModel(
     private var imageCache: ImageCache? = null,
     private val caregiver: CaregiverMode,
     private val profiles: ProfileStore,
+
     private val rebuild: (KidProfile) -> ProfileRuntime,
     private val help: CaregiverHelp = CaregiverHelp(),
     private val tokenStore: FileSyncTokenStore? = null,
     private val baseUrl: String = "",
     private val httpClient: OkHttpClient? = null,
 ) : ViewModel() {
+
+    /** Buttons copied with multi-edit Copy (#175). Kept when the caregiver switches folders or profiles. */
+    private var clipboard: List<com.davidgeorgehope.hopesvoice.board.ClipboardItem> = emptyList()
     private var showScanSetup: Boolean = false
     private val scanner: SwitchScanner = SwitchScanner { seconds, action ->
         val job = viewModelScope.launch {
@@ -518,6 +522,42 @@ class BoardViewModel(
         publish()
     }
 
+    /**
+     * Copy to another profile (#175), as iOS copyItems(_:to:named:): the chosen buttons are copied, then
+     * on that profile they are shown (unhidden, not coming soon) with this profile's colors, labels and
+     * spoken text.
+     */
+    fun copyItemsToProfile(profileId: String) {
+        if (!caregiver.isCaregiver || !isEditing) return
+        val chosen = session.state.selected
+        val target = profiles.profiles.firstOrNull { it.id == profileId } ?: return
+        if (chosen.isEmpty() || target.id == profiles.active.id) return
+        clipboard = session.copyItems(chosen)
+        val dir = profiles.directoryFor(target)
+        val targetOverlays = com.davidgeorgehope.hopesvoice.data.FileBoardOverlayStore(java.io.File(dir, "overlays.json"))
+        val targetPrefs = com.davidgeorgehope.hopesvoice.data.FileProfilePreferencesStore(java.io.File(dir, "preferences.json"))
+        var o = targetOverlays.read()
+        val prefs = targetPrefs.read()
+        var styles = prefs.colors.styles
+        val labels = o.labels.toMutableMap()
+        val speak = o.speak.toMutableMap()
+        val follows = o.followUps.toMutableMap()
+        var hidden = o.hidden
+        var coming = o.comingSoon
+        for (item in clipboard) {
+            val ids = if (item.isFolder) setOf(item.slug, "folder:" + item.slug) else setOf(item.slug)
+            hidden = hidden - ids
+            coming = coming - ids
+            if (item.style != null) styles = styles + (item.slug to item.style)
+            if (!item.label.isNullOrEmpty()) labels[item.slug] = item.label
+            if (!item.speak.isNullOrEmpty()) speak[item.slug] = item.speak
+            if (item.followUp != null && !item.isFolder) follows[item.slug] = item.followUp
+        }
+        targetOverlays.write(o.copy(hidden = hidden, comingSoon = coming, labels = labels, speak = speak, followUps = follows))
+        if (styles != prefs.colors.styles) targetPrefs.write(prefs.copy(colors = prefs.colors.copy(styles = styles)))
+        publish()
+    }
+
     fun multiEdit(action: MultiEditAction) {
         if (!caregiver.isCaregiver || !isEditing) return
         val chosen = session.state.selected
@@ -529,6 +569,9 @@ class BoardViewModel(
             MultiEditAction.Show -> loadThenWarm { session.showItems(chosen) }
             is MultiEditAction.Color -> loadThenWarm { session.recolorItems(chosen, action.hex) }
             MultiEditAction.Undo -> loadThenWarm { session.undoMultiEdit() }
+            is MultiEditAction.Move -> loadThenWarm { session.moveItems(chosen, action.folderId) }
+            MultiEditAction.Copy -> if (chosen.isNotEmpty()) clipboard = session.copyItems(chosen)
+            MultiEditAction.Paste -> loadThenWarm { session.pasteClipboard(clipboard) }
         }
         publish()
     }
@@ -1160,6 +1203,8 @@ class BoardViewModel(
 
     private fun decorate(board: BoardUiState): BoardUiState =
         board.copy(
+            canPasteMultiEdit = clipboard.isNotEmpty() && !board.usesImportedBoard,
+            moveFolders = if (board.selecting && !board.usesImportedBoard) session.moveDestinations() else emptyList(),
             imagePaths = currentImagePaths(),
             isCaregiver = caregiver.isCaregiver,
             awaitingPIN = caregiver.awaitingPIN,

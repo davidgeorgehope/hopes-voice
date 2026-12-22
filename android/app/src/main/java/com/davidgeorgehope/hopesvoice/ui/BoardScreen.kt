@@ -35,6 +35,7 @@ import androidx.compose.runtime.key
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -126,6 +127,7 @@ fun BoardScreen(
     onGoBack: () -> Unit = {},
     onToggleEditing: () -> Unit = {},
     onMultiEdit: (com.davidgeorgehope.hopesvoice.board.MultiEditAction) -> Unit = {},
+    onCopyToProfile: (String) -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenPhrases: () -> Unit = {},
     folderGridSize: () -> com.davidgeorgehope.hopesvoice.data.FolderGridSize? = { null },
@@ -479,7 +481,7 @@ fun BoardScreen(
                     ) { Text("Select") }
                 }
             }
-            if (state.selecting) MultiEditBar(state, onMultiEdit)
+            if (state.selecting) MultiEditBar(state, onMultiEdit, onCopyToProfile)
         }
         state.error?.let { message ->
             Text(
@@ -933,9 +935,53 @@ private fun Modifier.multiEditMarks(selected: Boolean, hidden: Boolean): Modifie
 private fun MultiEditBar(
     state: com.davidgeorgehope.hopesvoice.board.BoardUiState,
     onMultiEdit: (com.davidgeorgehope.hopesvoice.board.MultiEditAction) -> Unit,
+    onCopyToProfile: (String) -> Unit = {},
 ) {
     var coloring by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
+    var copyingTo by remember { mutableStateOf(false) }
+    if (copyingTo) {
+        AlertDialog(
+            onDismissRequest = { copyingTo = false },
+            title = { Text("Copy to") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()).testTag("multiCopyToList")) {
+                    state.profiles.filter { !it.active }.forEach { profile ->
+                        TextButton(
+                            onClick = { copyingTo = false; onCopyToProfile(profile.id) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("multiCopyTo-" + profile.id),
+                        ) { Text(profile.name) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { copyingTo = false }) { Text("Cancel") } },
+        )
+    }
     val chosen = state.selected.isNotEmpty()
+    if (moving) {
+        AlertDialog(
+            onDismissRequest = { moving = false },
+            title = { Text("Move to") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()).testTag("multiMoveList")) {
+                    TextButton(
+                        onClick = { moving = false; onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Move(null)) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("multiMoveHome"),
+                    ) { Text("Home") }
+                    state.moveFolders.forEach { (id, name) ->
+                        TextButton(
+                            onClick = { moving = false; onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Move(id)) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("multiMove-$id"),
+                        ) { Text(name) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { moving = false }, modifier = Modifier.testTag("multiMoveCancel")) { Text("Cancel") } },
+            modifier = Modifier.testTag("multiMoveDialog"),
+        )
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("multiEditBar")) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -947,6 +993,15 @@ private fun MultiEditBar(
             Button(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Hide) }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiHide")) { Text("Hide") }
             Button(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Show) }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiShow")) { Text("Show") }
             Button(onClick = { coloring = !coloring }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiColor")) { Text("Color") }
+            if (!state.usesImportedBoard) {
+                Button(onClick = { moving = true }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiMove")) { Text("Move") }
+                Button(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Copy) }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiCopy")) { Text("Copy") }
+                Button(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Paste) }, enabled = state.canPasteMultiEdit, modifier = Modifier.heightIn(min = 52.dp).testTag("multiPaste")) { Text("Paste") }
+                val others = state.profiles.filter { !it.active }
+                if (others.isNotEmpty()) {
+                    Button(onClick = { copyingTo = true }, enabled = chosen, modifier = Modifier.heightIn(min = 52.dp).testTag("multiCopyTo")) { Text("Copy to") }
+                }
+            }
             TextButton(onClick = { onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Undo) }, enabled = state.canUndoMultiEdit, modifier = Modifier.testTag("multiUndo")) { Text("Undo") }
             TextButton(onClick = { coloring = false; onMultiEdit(com.davidgeorgehope.hopesvoice.board.MultiEditAction.Done) }, modifier = Modifier.testTag("multiSelectDone")) { Text("Done") }
         }
