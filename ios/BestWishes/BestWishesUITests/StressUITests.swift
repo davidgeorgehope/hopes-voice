@@ -1,4 +1,5 @@
 import XCTest
+import ObjectiveC
 
 /// Hammering a fresh install the way a busy kid or a curious reviewer might: fast taps, long
 /// messages, Speak spam, hardware-keyboard focus moves, rotation, backgrounding, other apps
@@ -83,6 +84,12 @@ final class StressUITests: XCTestCase {
     func testHardwareKeyboardFocusAndTypingPage() {
         let app = XCUIApplication()
         launch(app, "keyboard")
+        // Once a hardware key moves focus, the app stops reporting "animations complete", and
+        // XCUITest then waits 60 s before and after every later keystroke or tap (about 90 min
+        // for this test). Skip those idle waits here; every key is still sent and every
+        // stay-alive check still runs.
+        let restoreIdleWaits = Self.skipIdleWaits()
+        defer { restoreIdleWaits() }
         for _ in 0..<3 {
             for key in [XCUIKeyboardKey.tab, .downArrow, .rightArrow, .upArrow, .leftArrow, .tab] {
                 app.typeKey(key, modifierFlags: [])
@@ -112,6 +119,25 @@ final class StressUITests: XCTestCase {
             app.buttons["keyboardClose"].firstMatch.tapIfHittable()
         }
         stayAlive(app, seconds: 2, "keyboard closed")
+    }
+
+    /// Makes XCUITest skip its pre- and post-event waits for the app to become idle.
+    private static func skipIdleWaits() -> () -> Void {
+        guard let cls: AnyClass = NSClassFromString("XCUIApplicationProcess") else {
+            XCTFail("XCUIApplicationProcess not found")
+            return {}
+        }
+        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+        var saved: [(Method, IMP)] = []
+        for name in ["shouldSkipPreEventQuiescence", "shouldSkipPostEventQuiescence"] {
+            guard let method = class_getInstanceMethod(cls, NSSelectorFromString(name)) else {
+                XCTFail("\(name) not found")
+                continue
+            }
+            saved.append((method, method_getImplementation(method)))
+            method_setImplementation(method, imp_implementationWithBlock(yes))
+        }
+        return { for (method, imp) in saved { method_setImplementation(method, imp) } }
     }
 
     /// Hold to edit, then rotate and background in edit mode and in kid mode.

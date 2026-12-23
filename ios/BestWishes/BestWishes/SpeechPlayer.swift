@@ -439,7 +439,9 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         SpeakTrace.log("utterance text=\(Self.spokenText(for: text))")
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             // The utterance is made and spoken on the audio queue, like every other utterance.
-            audioQueue.async { [synthesizer, audioQueue] in
+            let token = playbackToken
+            onAudioQueueWhenVoiceReady(settings: settings) { [synthesizer, audioQueue] in
+                guard self.playbackToken == token else { done.resume(); return } // stopped while the voice loaded
                 let utterance = Self.makeUtterance(text, settings: settings, volume: self.playbackVolume)
                 waits.wait(for: utterance, done: done)
                 self.endSharedWarmUp()
@@ -462,6 +464,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
             // failure, this one utterance is spoken by the Apple voice instead.
             let token = playbackToken
             service.clip(for: word, voice: KokoroRuntime.voiceKey(for: settings), speed: KokoroRuntime.speed(for: settings)) { [self] url, outcome in
+                // A cached Kokoro clip needs no Apple voice, so it plays without waiting for the voice list.
                 audioQueue.async { [self] in
                     guard playbackToken == token else { return }
                     if let url, let player = try? AVAudioPlayer(contentsOf: url) {
@@ -471,15 +474,20 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
                         SpeakTrace.log("speak kokoro \(outcome) text=\(word)")
                     } else {
                         SpeakTrace.log("speak kokoro \(outcome), Apple voice for text=\(word)")
-                        endSharedWarmUp()
-                        ensurePlaybackSession()
-                        synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
+                        onAudioQueueWhenVoiceReady(settings: settings) { [self] in
+                            guard playbackToken == token else { return }
+                            endSharedWarmUp()
+                            ensurePlaybackSession()
+                            synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
+                        }
                     }
                 }
             }
             return
         }
-        audioQueue.async { [synthesizer] in
+        let token = playbackToken
+        onAudioQueueWhenVoiceReady(settings: settings) { [self, synthesizer] in
+            guard self.playbackToken == token else { return } // stopped or replaced while the voice loaded
             self.endSharedWarmUp()
             self.ensurePlaybackSession()
             synthesizer.speak(Self.makeUtterance(word, settings: settings, volume: volume))
@@ -490,14 +498,29 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         let utterance = AVSpeechUtterance(string: spokenText(for: word))
         // An unknown or retired identifier (including after an iOS voice-list change)
         // must not leave the utterance silent: fall back to a language voice, then the default.
-        utterance.voice = AVSpeechSynthesisVoice(identifier: VoiceChoice.resolvedId(saved: settings.voiceId, in: VoiceChoice.installedCached()))
-            ?? AVSpeechSynthesisVoice(language: "en-US")
-            ?? AVSpeechSynthesisVoice(language: "en-GB")
+        let voiceId = VoiceChoice.resolvedId(saved: settings.voiceId, in: VoiceChoice.installedCached())
+        // Never waits on the speech service: voice objects are loaded in the background.
+        utterance.voice = VoiceObjects.voiceOrFallback(id: voiceId)
         let rate = max(0.1, min(settings.rate, 2.0))
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (0.92 * Float(rate))
         utterance.pitchMultiplier = Float(max(0.5, min(settings.pitch, 2.0))) * 1.05
         utterance.volume = MessageVolumeLevel.clamped(volume)
         return utterance
+    }
+
+    /// The voice id an utterance for these settings speaks with.
+    static func utteranceVoiceId(settings: BoardImportVoice) -> String {
+        VoiceChoice.resolvedId(saved: settings.voiceId, in: VoiceChoice.installedCached())
+    }
+
+    /// Runs body on audioQueue once the voice for these settings is known, so an utterance made
+    /// before the voice objects finish loading still speaks in the chosen voice, as it did when
+    /// the lookup ran inline. The wait happens off audioQueue, so nothing else queued there waits.
+    private func onAudioQueueWhenVoiceReady(settings: BoardImportVoice, _ body: @escaping @Sendable () -> Void) {
+        VoiceObjects.whenListReady { [audioQueue] in
+            let id = Self.utteranceVoiceId(settings: settings)
+            VoiceObjects.whenReady(id: id) { audioQueue.async(execute: body) }
+        }
     }
 
     private func startPlayer(_ player: AVAudioPlayer) {
@@ -654,7 +677,23 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     /// synthesizer, because the first `speak` on a synthesizer pays its own connection cost
     /// (about 45 ms on an iPhone), and that is the synthesizer a tap on "I" will use. It goes through
     /// `audioQueue`, in order with every utterance a tap starts; `endSharedWarmUp` cancels it first.
+    /// Runs the voice warm-up, but never holds the launch warm-up (and its completion) for more
+    /// than a few seconds. On a loaded simulator `AVSpeechSynthesisVoice.speechVoices()` and
+    /// `AVSpeechSynthesisVoice(identifier:)` can block for a minute or more, which made the
+    /// warm-up look hung. The voice still warms in the background once the lookup returns.
     private func warmVoice(settings: BoardImportVoice) {
+        let finished = DispatchSemaphore(value: 0)
+        Self.voiceWarmUpQueue.async { [self] in
+            warmVoiceNow(settings: settings)
+            finished.signal()
+        }
+        _ = finished.wait(timeout: .now() + Self.voiceWarmUpLimit)
+    }
+
+    private static let voiceWarmUpQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.voicewarm", qos: .userInitiated)
+    private static let voiceWarmUpLimit: TimeInterval = 4
+
+    private func warmVoiceNow(settings: BoardImportVoice) {
         let utterance = Self.makeUtterance("ready", settings: settings, volume: Self.warmUpVolume)
         let finished = DispatchSemaphore(value: 0)
         let once = NSLock()

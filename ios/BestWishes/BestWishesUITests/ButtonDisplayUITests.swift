@@ -121,11 +121,13 @@ final class BoardBackgroundUITests: XCTestCase {
         let app = XCUIApplication.hopesVoice()
         openSettings(app, clear: true)
         let group = app.buttons["Word type colors"]
-        for _ in 0..<20 where !group.waitForExistence(timeout: 0.6) || !group.isHittable {
-            app.swipeUp()
-        }
+        // scrollSettings drags a short, slow step and can scroll back up. Full swipeUp()s could
+        // carry a "Word type colors" row that was on screen but not yet hittable off the top,
+        // where the lazy form drops it, and then keep going to the bottom (a flake).
+        _ = app.scrollSettings(to: group)
         if !group.exists {
             let toggle = app.switches["settingsWordTypeColors"]
+            _ = app.scrollSettings(to: toggle)
             XCTAssertTrue(toggle.exists, "Color by word type should be in Settings › Board")
             if toggle.switches.firstMatch.exists {
                 toggle.switches.firstMatch.tap()
