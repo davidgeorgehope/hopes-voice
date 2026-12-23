@@ -490,9 +490,9 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         let utterance = AVSpeechUtterance(string: spokenText(for: word))
         // An unknown or retired identifier (including after an iOS voice-list change)
         // must not leave the utterance silent: fall back to a language voice, then the default.
-        utterance.voice = AVSpeechSynthesisVoice(identifier: VoiceChoice.resolvedId(saved: settings.voiceId, in: VoiceChoice.installedCached()))
-            ?? AVSpeechSynthesisVoice(language: "en-US")
-            ?? AVSpeechSynthesisVoice(language: "en-GB")
+        let voiceId = VoiceChoice.resolvedId(saved: settings.voiceId, in: VoiceChoice.installedCached())
+        // Never waits on the speech service: voice objects are loaded in the background.
+        utterance.voice = VoiceObjects.voice(id: voiceId) ?? VoiceObjects.languageVoice()
         let rate = max(0.1, min(settings.rate, 2.0))
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (0.92 * Float(rate))
         utterance.pitchMultiplier = Float(max(0.5, min(settings.pitch, 2.0))) * 1.05
@@ -654,7 +654,23 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     /// synthesizer, because the first `speak` on a synthesizer pays its own connection cost
     /// (about 45 ms on an iPhone), and that is the synthesizer a tap on "I" will use. It goes through
     /// `audioQueue`, in order with every utterance a tap starts; `endSharedWarmUp` cancels it first.
+    /// Runs the voice warm-up, but never holds the launch warm-up (and its completion) for more
+    /// than a few seconds. On a loaded simulator `AVSpeechSynthesisVoice.speechVoices()` and
+    /// `AVSpeechSynthesisVoice(identifier:)` can block for a minute or more, which made the
+    /// warm-up look hung. The voice still warms in the background once the lookup returns.
     private func warmVoice(settings: BoardImportVoice) {
+        let finished = DispatchSemaphore(value: 0)
+        Self.voiceWarmUpQueue.async { [self] in
+            warmVoiceNow(settings: settings)
+            finished.signal()
+        }
+        _ = finished.wait(timeout: .now() + Self.voiceWarmUpLimit)
+    }
+
+    private static let voiceWarmUpQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.voicewarm", qos: .userInitiated)
+    private static let voiceWarmUpLimit: TimeInterval = 4
+
+    private func warmVoiceNow(settings: BoardImportVoice) {
         let utterance = Self.makeUtterance("ready", settings: settings, volume: Self.warmUpVolume)
         let finished = DispatchSemaphore(value: 0)
         let once = NSLock()

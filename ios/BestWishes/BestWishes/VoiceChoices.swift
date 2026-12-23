@@ -127,12 +127,44 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
     nonisolated(unsafe) private static var cached: (at: Date, choices: [VoiceChoice])?
 
     /// Installed voices, refreshed at most every 30 s so a tap never waits on the voice list.
+    private static let refreshQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.voicelist", qos: .utility)
+    nonisolated(unsafe) private static var refreshing = false
+
+    /// Installed voices, refreshed at most every 30 s. Never waits: `installedCached` used to hold
+    /// `cacheLock` while calling `AVSpeechSynthesisVoice.speechVoices()`, which can block for a
+    /// minute or more on a loaded simulator, and every tap's utterance waited on that lock behind
+    /// the launch warm-up. A stale list is returned while a refresh runs in the background. Before
+    /// the first list arrives the answer is empty, and `resolvedId` then keeps the saved voice.
     static func installedCached() -> [VoiceChoice] {
-        cacheLock.lock(); defer { cacheLock.unlock() }
-        if let cached, Date().timeIntervalSince(cached.at) < 30 { return cached.choices }
-        let fresh = installed
-        cached = (Date(), fresh)
-        return fresh
+        VoiceObjects.preload()
+        cacheLock.lock()
+        let snapshot = cached
+        let stale = snapshot.map { Date().timeIntervalSince($0.at) >= 30 } ?? true
+        let startRefresh = stale && !refreshing
+        if startRefresh { refreshing = true }
+        cacheLock.unlock()
+        if startRefresh {
+            refreshQueue.async {
+                let voices = AVSpeechSynthesisVoice.speechVoices()
+                VoiceObjects.store(voices)
+                let fresh = choices(from: voices.map { voice in
+                    let quality: Quality
+                    switch voice.quality {
+                    case .premium: quality = .premium
+                    case .enhanced: quality = .enhanced
+                    default: quality = .standard
+                    }
+                    var personal = false
+                    if #available(iOS 17.0, *) { personal = voice.voiceTraits.contains(.isPersonalVoice) }
+                    return VoiceChoice(id: voice.identifier, name: voice.name, language: voice.language, quality: quality, isPersonal: personal)
+                })
+                cacheLock.lock()
+                cached = (Date(), fresh)
+                refreshing = false
+                cacheLock.unlock()
+            }
+        }
+        return snapshot?.choices ?? []
     }
 
     /// The saved voice if it is still on this device, else the first choice, so the picker
@@ -143,4 +175,70 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
     }
 
     static let sample = "Hi! I want more, please."
+}
+
+/// Voice objects for speaking, kept so a tap never waits on the speech service to look one up.
+/// On a loaded simulator AVSpeechSynthesisVoice(identifier:) and speechVoices() can block for
+/// a minute or more, and makeUtterance ran the identifier lookup on audioQueue for every tap.
+/// The objects come from the background voice-list refresh, so speaking never calls
+/// AVSpeechSynthesisVoice(identifier:). Until the first list arrives, a saved voice is looked up
+/// once in the background; until a voice object is ready the utterance has no voice and the
+/// system default voice speaks.
+enum VoiceObjects {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var byId: [String: AVSpeechSynthesisVoice] = [:]
+    nonisolated(unsafe) private static var languages: [String: AVSpeechSynthesisVoice] = [:]
+    nonisolated(unsafe) private static var listLoaded = false
+    nonisolated(unsafe) private static var looking = Set<String>()
+    nonisolated(unsafe) private static var preloadStarted = false
+    private static let queue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.voiceobject", qos: .userInitiated)
+
+    /// Starts loading the language voices in the background, once per process.
+    static func preload() {
+        lock.lock()
+        let start = !preloadStarted
+        preloadStarted = true
+        lock.unlock()
+        guard start else { return }
+        queue.async {
+            for language in ["en-US", "en-GB"] {
+                guard let voice = AVSpeechSynthesisVoice(language: language) else { continue }
+                lock.lock(); languages[language] = voice; lock.unlock()
+            }
+        }
+    }
+
+    /// Called on the refresh queue with the list it just read.
+    static func store(_ voices: [AVSpeechSynthesisVoice]) {
+        lock.lock()
+        for voice in voices { byId[voice.identifier] = voice }
+        listLoaded = true
+        lock.unlock()
+    }
+
+    /// The voice for id, or nil if it is not known yet (or no longer installed).
+    static func voice(id: String) -> AVSpeechSynthesisVoice? {
+        lock.lock()
+        if let hit = byId[id] { lock.unlock(); return hit }
+        let loaded = listLoaded
+        // Once the list is in, a missing id is an unknown or retired voice: the caller falls back.
+        let start = !loaded && looking.insert(id).inserted
+        lock.unlock()
+        if start {
+            queue.async {
+                let voice = AVSpeechSynthesisVoice(identifier: id)
+                lock.lock()
+                if let voice { byId[id] = voice }
+                looking.remove(id)
+                lock.unlock()
+            }
+        }
+        return nil
+    }
+
+    /// en-US, else en-GB, if loaded. Nil until then; the system default voice speaks.
+    static func languageVoice() -> AVSpeechSynthesisVoice? {
+        lock.lock(); defer { lock.unlock() }
+        return languages["en-US"] ?? languages["en-GB"]
+    }
 }
