@@ -180,10 +180,10 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
 /// Voice objects for speaking, kept so a tap never waits on the speech service to look one up.
 /// On a loaded simulator AVSpeechSynthesisVoice(identifier:) and speechVoices() can block for
 /// a minute or more, and makeUtterance ran the identifier lookup on audioQueue for every tap.
-/// The objects come from the background voice-list refresh, so speaking never calls
-/// AVSpeechSynthesisVoice(identifier:). Until the first list arrives, a saved voice is looked up
-/// once in the background; until a voice object is ready the utterance has no voice and the
-/// system default voice speaks.
+/// The objects come from the background voice-list refresh. Speaking never calls
+/// AVSpeechSynthesisVoice(identifier:) or a language lookup itself. While the voice an utterance
+/// needs is still loading, the utterance waits off the audio queue (whenReady) and is spoken in
+/// that voice once it arrives, so an early tap is not spoken in a different voice.
 enum VoiceObjects {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var byId: [String: AVSpeechSynthesisVoice] = [:]
@@ -191,6 +191,7 @@ enum VoiceObjects {
     nonisolated(unsafe) private static var listLoaded = false
     nonisolated(unsafe) private static var looking = Set<String>()
     nonisolated(unsafe) private static var preloadStarted = false
+    nonisolated(unsafe) private static var languagesDone = false
     private static let queue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.voiceobject", qos: .userInitiated)
 
     /// Starts loading the language voices in the background, once per process.
@@ -205,6 +206,8 @@ enum VoiceObjects {
                 guard let voice = AVSpeechSynthesisVoice(language: language) else { continue }
                 lock.lock(); languages[language] = voice; lock.unlock()
             }
+            lock.lock(); languagesDone = true; lock.unlock()
+            notifyWaiters()
         }
     }
 
@@ -214,6 +217,51 @@ enum VoiceObjects {
         for voice in voices { byId[voice.identifier] = voice }
         listLoaded = true
         lock.unlock()
+        notifyWaiters()
+    }
+
+    nonisolated(unsafe) private static var missing = Set<String>()
+    nonisolated(unsafe) private static var waiters: [@Sendable () -> Void] = []
+
+    private static func notifyWaiters() {
+        lock.lock()
+        let pending = waiters
+        waiters = []
+        lock.unlock()
+        for waiter in pending { queue.async(execute: waiter) }
+    }
+
+    /// Runs body on the voice-object queue once the installed-voice list has been read, so the
+    /// voice is chosen from the same list main chose from (the stock default upgrades to the best
+    /// installed voice). Never blocks the caller.
+    static func whenListReady(_ body: @escaping @Sendable () -> Void) {
+        preload()
+        lock.lock()
+        if listLoaded { lock.unlock(); queue.async(execute: body); return }
+        waiters.append { whenListReady(body) }
+        lock.unlock()
+        _ = VoiceChoice.installedCached() // makes sure the background list refresh is running
+    }
+
+    /// Runs body on the voice-object queue now if the voice for this utterance is decided,
+    /// otherwise once a lookup finishes. Never blocks the caller. The waiter is registered
+    /// before the check, under the same lock notifyWaiters uses, so a lookup that finishes in
+    /// between cannot drop it.
+    static func whenReady(id: String, _ body: @escaping @Sendable () -> Void) {
+        _ = voice(id: id) // starts the background lookup if the voice is not known yet
+        lock.lock()
+        if isDecidedLocked(id: id) { lock.unlock(); queue.async(execute: body); return }
+        waiters.append { whenReady(id: id, body) }
+        lock.unlock()
+    }
+
+    private static func isDecidedLocked(id: String) -> Bool {
+        if byId[id] != nil { return true }
+        if listLoaded || missing.contains(id) {
+            // Falls back to a language voice, unless those are still loading too.
+            return languages["en-US"] != nil || languages["en-GB"] != nil || languagesDone
+        }
+        return false
     }
 
     /// The voice for id, or nil if it is not known yet (or no longer installed).
@@ -222,18 +270,25 @@ enum VoiceObjects {
         if let hit = byId[id] { lock.unlock(); return hit }
         let loaded = listLoaded
         // Once the list is in, a missing id is an unknown or retired voice: the caller falls back.
-        let start = !loaded && looking.insert(id).inserted
+        let start = !loaded && !missing.contains(id) && looking.insert(id).inserted
         lock.unlock()
         if start {
             queue.async {
                 let voice = AVSpeechSynthesisVoice(identifier: id)
                 lock.lock()
-                if let voice { byId[id] = voice }
+                if let voice { byId[id] = voice } else { missing.insert(id) }
                 looking.remove(id)
                 lock.unlock()
+                notifyWaiters()
             }
         }
         return nil
+    }
+
+    /// The voice for this utterance: the voice for id, else en-US, else en-GB, else nil (system default).
+    static func voiceOrFallback(id: String) -> AVSpeechSynthesisVoice? {
+        if let hit = voice(id: id) { return hit }
+        return languageVoice()
     }
 
     /// en-US, else en-GB, if loaded. Nil until then; the system default voice speaks.
