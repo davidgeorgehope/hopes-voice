@@ -16,17 +16,27 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener {
     private val appContext = context.applicationContext
     private val ready = AtomicBoolean(false)
+    private val lock = Any()
     private val pending = mutableListOf<Pair<String, Float>>()
     private val tts: TextToSpeech = TextToSpeech(appContext, this)
     private var player: MediaPlayer? = null
-    private val queue = ArrayDeque<Queued>()
-    private var playing = false
+    private val gate = SpeechPlaybackGate<Queued>()
 
     @Volatile private var voiceSettings = com.davidgeorgehope.hopesvoice.data.VoiceSettings.DEFAULT
 
     /** Exact string last handed to Android TextToSpeech, for tests and diagnostics (#136). */
     @Volatile var lastUtteranceSpeechString: String? = null
         private set
+
+    /** Current playback generation, exposed for tests verifying stale-step rejection (#154). */
+    internal val currentGeneration: Long
+        get() = synchronized(lock) { gate.currentGeneration }
+
+    internal val isPlaybackActive: Boolean
+        get() = synchronized(lock) { gate.isPlaying }
+
+    internal val pendingQueueSize: Int
+        get() = synchronized(lock) { gate.pendingCount }
 
     private sealed class Queued {
         data class Text(val value: String, val volume: Float) : Queued()
@@ -43,24 +53,33 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
         }
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = PerfTrace.end("audio", "route=tts")
+
             override fun onDone(utteranceId: String?) {
-                playing = false
-                playNext()
+                val next = synchronized(lock) { gate.onUtteranceFinished(utteranceId) }
+                if (next != null) startLoop(next)
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                playing = false
-                playNext()
+                val next = synchronized(lock) { gate.onUtteranceFinished(utteranceId) }
+                if (next != null) startLoop(next)
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                val next = synchronized(lock) { gate.onUtteranceFinished(utteranceId) }
+                if (next != null) startLoop(next)
             }
         })
         ready.set(true)
         applyVoice(voiceSettings)
-        synchronized(pending) {
-            pending.forEach { (utterance, volume) -> enqueue(Queued.Text(utterance, volume), flush = false) }
+        val queuedPending = synchronized(lock) {
+            val copy = pending.map { (utterance, volume) -> Queued.Text(utterance, volume) }
             pending.clear()
+            copy
         }
-        playNext()
+        if (queuedPending.isNotEmpty()) {
+            enqueue(queuedPending, flush = false)
+        }
     }
 
     override fun configure(voice: com.davidgeorgehope.hopesvoice.data.VoiceSettings) {
@@ -95,28 +114,83 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
         lastUtteranceSpeechString = spoken
         val clamped = MessageVolume.clamped(volume)
         if (ready.get()) {
-            enqueue(Queued.Text(spoken, clamped), flush = flush)
+            enqueue(listOf(Queued.Text(spoken, clamped)), flush = flush)
         } else {
-            synchronized(pending) { pending += spoken to clamped }
+            val oldPlayer: MediaPlayer?
+            synchronized(lock) {
+                if (flush) {
+                    pending.clear()
+                    gate.stop()
+                    oldPlayer = player
+                    player = null
+                } else {
+                    oldPlayer = null
+                }
+                pending += spoken to clamped
+            }
+            releasePlayer(oldPlayer)
         }
     }
 
     override fun playRecording(bytes: ByteArray, volume: Float, flush: Boolean): Boolean {
         if (bytes.isEmpty()) return false
-        enqueue(Queued.Recording(bytes, MessageVolume.clamped(volume)), flush = flush)
+        enqueue(listOf(Queued.Recording(bytes, MessageVolume.clamped(volume))), flush = flush)
         return true
     }
 
-    override fun stop() {
-        synchronized(pending) { pending.clear() }
-        synchronized(queue) { queue.clear() }
-        playing = false
-        if (ready.get()) tts.stop()
-        player?.let {
-            runCatching { it.stop() }
-            it.release()
+    override fun speakParts(parts: List<SpeechPart>, volume: Float) {
+        val clamped = MessageVolume.clamped(volume)
+        val items = parts.mapNotNull { part ->
+            when (part) {
+                is SpeechPart.Text -> part.text.takeIf { it.isNotBlank() }?.let { Queued.Text(spokenText(it), clamped) }
+                is SpeechPart.Clip -> if (part.bytes.isNotEmpty()) {
+                    Queued.Recording(part.bytes, clamped)
+                } else {
+                    part.text.takeIf { it.isNotBlank() }?.let { Queued.Text(spokenText(it), clamped) }
+                }
+                is SpeechPart.Recording -> if (part.bytes.isNotEmpty()) {
+                    Queued.Recording(part.bytes, clamped)
+                } else {
+                    part.text.takeIf { it.isNotBlank() }?.let { Queued.Text(spokenText(it), clamped) }
+                }
+            }
         }
-        player = null
+        if (items.isEmpty()) {
+            stop()
+            return
+        }
+        if (!ready.get() && items.all { it is Queued.Text }) {
+            val oldPlayer: MediaPlayer?
+            synchronized(lock) {
+                pending.clear()
+                gate.stop()
+                oldPlayer = player
+                player = null
+                items.forEach { item ->
+                    val textItem = item as Queued.Text
+                    lastUtteranceSpeechString = textItem.value
+                    pending += textItem.value to textItem.volume
+                }
+            }
+            releasePlayer(oldPlayer)
+            return
+        }
+        items.firstOrNull { it is Queued.Text }?.let {
+            lastUtteranceSpeechString = (it as Queued.Text).value
+        }
+        enqueue(items, flush = true)
+    }
+
+    override fun stop() {
+        val oldPlayer: MediaPlayer?
+        synchronized(lock) {
+            pending.clear()
+            gate.stop()
+            oldPlayer = player
+            player = null
+        }
+        if (ready.get()) tts.stop()
+        releasePlayer(oldPlayer)
     }
 
     fun shutdown() {
@@ -124,45 +198,82 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
         tts.shutdown()
     }
 
-    private fun enqueue(item: Queued, flush: Boolean) {
-        synchronized(queue) {
-            if (flush) {
-                queue.clear()
-                if (ready.get()) tts.stop()
-                player?.let {
-                    runCatching { it.stop() }
-                    it.release()
-                }
-                player = null
-                playing = false
-            }
-            queue.addLast(item)
-        }
-        playNext()
+    private fun releasePlayer(media: MediaPlayer?) {
+        media ?: return
+        runCatching { media.stop() }
+        media.release()
     }
 
-    @Synchronized
-    private fun playNext() {
-        if (playing) return
-        val item = synchronized(queue) { if (queue.isEmpty()) null else queue.removeFirst() } ?: return
-        playing = true
-        when (item) {
+    private fun enqueue(items: List<Queued>, flush: Boolean) {
+        val oldPlayer: MediaPlayer?
+        val started: SpeechPlaybackGate.Started<Queued>?
+        synchronized(lock) {
+            if (flush) {
+                pending.clear()
+                oldPlayer = player
+                player = null
+            } else {
+                oldPlayer = null
+            }
+            started = gate.enqueue(items, flush = flush).second
+        }
+        if (flush) {
+            if (ready.get()) tts.stop()
+            releasePlayer(oldPlayer)
+        }
+        if (started != null) startLoop(started)
+    }
+
+    private fun startLoop(initial: SpeechPlaybackGate.Started<Queued>) {
+        var current: SpeechPlaybackGate.Started<Queued>? = initial
+        while (current != null) {
+            val step = current
+            current = startStep(step)
+        }
+    }
+
+    /**
+     * Start [step] if its generation is still current. Returns the next step to run immediately
+     * only when starting [step] failed synchronously; otherwise completion callbacks advance the queue.
+     */
+    private fun startStep(step: SpeechPlaybackGate.Started<Queued>): SpeechPlaybackGate.Started<Queued>? {
+        val stillCurrent = synchronized(lock) { gate.canStart(step.generation) }
+        if (!stillCurrent) return null
+        return when (val item = step.item) {
             is Queued.Text -> {
                 val spoken = spokenText(item.value)
-                lastUtteranceSpeechString = spoken
+                val allowed = synchronized(lock) {
+                    if (!gate.canStart(step.generation)) {
+                        false
+                    } else {
+                        lastUtteranceSpeechString = spoken
+                        true
+                    }
+                }
+                if (!allowed) return null
                 if (!ready.get()) {
-                    playing = false
-                    return
+                    return synchronized(lock) { gate.onFinished(step.generation, step.utteranceId) }
                 }
                 val params = Bundle()
                 params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, item.volume)
-                tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, params, item.value)
+                val status = tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, params, step.utteranceId)
+                if (status != TextToSpeech.SUCCESS) {
+                    synchronized(lock) { gate.onFinished(step.generation, step.utteranceId) }
+                } else {
+                    null
+                }
             }
-            is Queued.Recording -> playBytes(item.bytes, item.volume)
+            is Queued.Recording -> playBytes(step, item.bytes, item.volume)
         }
     }
 
-    private fun playBytes(bytes: ByteArray, volume: Float) {
+    private fun playBytes(
+        step: SpeechPlaybackGate.Started<Queued>,
+        bytes: ByteArray,
+        volume: Float,
+    ): SpeechPlaybackGate.Started<Queued>? {
+        var file: File? = null
+        var media: MediaPlayer? = null
         try {
             val ext = when {
                 bytes.size >= 4 && bytes.decodeToString(0, 4) == "RIFF" -> "wav"
@@ -171,33 +282,56 @@ class AndroidTtsSpeaker(context: Context) : Speaker, TextToSpeech.OnInitListener
                 bytes.size >= 2 && bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xE0) == 0xE0 -> "mp3"
                 else -> "m4a"
             }
-            val file = File(appContext.cacheDir, "hopesvoice-play-${UUID.randomUUID()}.$ext")
-            file.writeBytes(bytes)
-            val media = MediaPlayer()
-            media.setDataSource(file.absolutePath)
-            media.setVolume(volume, volume)
-            media.setOnCompletionListener {
-                playing = false
-                media.release()
-                if (player === media) player = null
-                file.delete()
-                playNext()
+            val tmpFile = File(appContext.cacheDir, "hopesvoice-play-${UUID.randomUUID()}.$ext")
+            file = tmpFile
+            tmpFile.writeBytes(bytes)
+            val created = MediaPlayer()
+            media = created
+            created.setDataSource(tmpFile.absolutePath)
+            created.setVolume(volume, volume)
+            created.setOnCompletionListener {
+                val next = synchronized(lock) {
+                    if (player === created) player = null
+                    gate.onFinished(step.generation, step.utteranceId)
+                }
+                created.release()
+                tmpFile.delete()
+                if (next != null) startLoop(next)
             }
-            media.setOnErrorListener { _, _, _ ->
-                playing = false
-                media.release()
-                if (player === media) player = null
-                file.delete()
-                playNext()
+            created.setOnErrorListener { _, _, _ ->
+                val next = synchronized(lock) {
+                    if (player === created) player = null
+                    gate.onFinished(step.generation, step.utteranceId)
+                }
+                created.release()
+                tmpFile.delete()
+                if (next != null) startLoop(next)
                 true
             }
-            media.prepare()
-            player = media
-            media.start()
+            created.prepare()
+            val allowed = synchronized(lock) {
+                if (!gate.canStart(step.generation)) {
+                    false
+                } else {
+                    player = created
+                    true
+                }
+            }
+            if (!allowed) {
+                created.release()
+                tmpFile.delete()
+                return null
+            }
+            created.start()
             PerfTrace.end("audio", "route=recording")
+            return null
         } catch (_: Exception) {
-            playing = false
-            playNext()
+            media?.release()
+            file?.delete()
+            return synchronized(lock) {
+                if (media != null && player === media) player = null
+                gate.onFinished(step.generation, step.utteranceId)
+            }
         }
     }
 

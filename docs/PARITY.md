@@ -108,6 +108,7 @@ Each row names its proving tests in `parity.json`; `check.py --parity` fails if 
 | #155 locking closes caregiver sheets | yes | yes | Android lock() (manual or auto-lock) closes Settings, Profiles, History and the editor. |
 | #153 a failed refresh never undoes local edits | yes | yes | Android keeps edits as overlays applied over whatever board loads, so a failed fetch cannot roll them back. |
 | #152 saved folder path survives only with an imported board | yes | yes | Android keeps a saved folder path only while its board still exists, imported or default. |
+| #154 a stopped or replaced sentence never speaks a stale next step | yes | yes | Shared cases: tests/shared/cases/speech-stale-token.json. iOS isolates sequence step players to @MainActor and re-checks playbackToken before starting audio in every branch; Android guards queue, generation, and completion/error callbacks with one lock and SpeechPlaybackGate. |
 
 ## Speed
 
