@@ -1,0 +1,122 @@
+{
+  "about": "Shared cases for Issue #154: a stopped or replaced spoken sequence never starts a stale next step and ignores stale completion callbacks on both iOS and Android.",
+  "cases": [
+    {
+      "id": "unreplaced_sequence_completes",
+      "why": "A normal multi-word sequence speaks every step in order and finishes idle.",
+      "events": [
+        {
+          "op": "start_sequence",
+          "seq": "s1",
+          "steps": [
+            "more",
+            "please"
+          ]
+        },
+        {
+          "op": "complete",
+          "seq": "s1"
+        },
+        {
+          "op": "complete",
+          "seq": "s1"
+        }
+      ],
+      "expected_spoken": [
+        "more",
+        "please"
+      ],
+      "expected_playing": false,
+      "expected_pending": 0
+    },
+    {
+      "id": "stop_before_next_step_drops_stale",
+      "why": "Stop invalidates the active token so a stale next step attempting to start is dropped.",
+      "events": [
+        {
+          "op": "start_sequence",
+          "seq": "s1",
+          "steps": [
+            "more",
+            "please"
+          ]
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "start_step",
+          "seq": "s1",
+          "word": "please"
+        }
+      ],
+      "expected_spoken": [
+        "more"
+      ],
+      "expected_playing": false,
+      "expected_pending": 0
+    },
+    {
+      "id": "tap_replaces_sequence_before_step_starts",
+      "why": "A newer tap replaces the active token so an in-flight stale step from the prior sequence is dropped.",
+      "events": [
+        {
+          "op": "start_sequence",
+          "seq": "s1",
+          "steps": [
+            "more",
+            "please"
+          ]
+        },
+        {
+          "op": "tap",
+          "seq": "t1",
+          "word": "help"
+        },
+        {
+          "op": "start_step",
+          "seq": "s1",
+          "word": "please"
+        }
+      ],
+      "expected_spoken": [
+        "more",
+        "help"
+      ],
+      "expected_playing": true,
+      "expected_pending": 0
+    },
+    {
+      "id": "stale_completion_callback_ignored",
+      "why": "A late completion or error callback from a replaced sequence does not clear playing or advance the new sequence early.",
+      "events": [
+        {
+          "op": "start_sequence",
+          "seq": "s1",
+          "steps": [
+            "more",
+            "please"
+          ]
+        },
+        {
+          "op": "start_sequence",
+          "seq": "s2",
+          "steps": [
+            "stop",
+            "now"
+          ]
+        },
+        {
+          "op": "complete",
+          "seq": "s1"
+        }
+      ],
+      "expected_spoken": [
+        "more",
+        "stop"
+      ],
+      "expected_playing": true,
+      "expected_pending": 1
+    }
+  ]
+}

@@ -34,6 +34,12 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         get { stateLock.withLock { _playbackToken } }
         set { stateLock.withLock { _playbackToken = newValue } }
     }
+    /// Internal test hook: whether an active AVAudioPlayer is currently installed.
+    var hasActiveAudioPlayer: Bool { audioPlayer != nil }
+    /// Pure token gate shared with unit tests (#154).
+    static func shouldStartStep(token: UUID, currentToken: UUID) -> Bool {
+        token == currentToken
+    }
     private let audioQueue = DispatchQueue(label: "com.davidgeorgehope.hopesvoice.audio", qos: .userInitiated)
     private var _endObserver: NSObjectProtocol?
     private var endObserver: NSObjectProtocol? {
@@ -201,7 +207,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
                 case .utterance(let text):
                     SpeakTrace.log("speak-strip utterance [\(index + 1)/\(steps.count)] text=\(text)")
                     // Wait for the voice to actually finish, so the next recording never talks over it.
-                    await speakAndWait(text)
+                    await speakAndWait(text, token: token)
                 case .recording(let card):
                     let audio = cache.audioURL(for: card.slug)
                     SpeakTrace.log("speak-strip play [\(index + 1)/\(steps.count)] slug=\(card.slug) word=\(card.word) audio=\(audio.path)")
@@ -320,10 +326,12 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         speakFallback(card.word)
     }
 
+    @MainActor
     private func playAndWait(card: Card, cache: AssetCache, api: APIClient, token: UUID) async {
+        guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
         if cache.hasRecordedVoice(card.slug) {
             lastSpeechRoute = .recorded
-            await playFileAndWait(cache.recordedVoiceURL(for: card.slug), slug: card.slug, label: "recorded voice")
+            await playFileAndWait(cache.recordedVoiceURL(for: card.slug), slug: card.slug, label: "recorded voice", token: token)
             return
         }
         if Self.isLonePronounI(card.word) {
@@ -331,7 +339,7 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
                 cache.removeAudio(card.slug)
             }
             lastSpeechRoute = .deviceUtterance
-            await speakAndWait(Self.spokenPronounI)
+            await speakAndWait(Self.spokenPronounI, token: token)
             return
         }
         let local = cache.audioURL(for: card.slug)
@@ -342,14 +350,20 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
                 player.delegate = self
                 player.prepareToPlay()
                 let duration = player.duration
-                startPlayer(player)
+                guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
                 audioPlayer = player
+                startPlayer(player)
+                if !Self.shouldStartStep(token: token, currentToken: playbackToken) {
+                    player.stop()
+                    return
+                }
                 SpeakTrace.log("speak-strip cached mp3 slug=\(card.slug) audio=\(local.path)")
                 let wait = duration > 0.05 ? duration : 0.3
                 try? await Task.sleep(for: .seconds(wait))
                 return
             } catch {
                 SpeakTrace.log("local mp3 failed, not fetching remote: \(error)")
+                guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
                 speakFallback(card.word)
                 try? await Task.sleep(for: .milliseconds(600))
                 return
@@ -357,10 +371,12 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         }
 
         if let remote = api.absoluteURL(for: card.audioURL) {
+            guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
             lastSpeechRoute = .remoteStream
             let item = AVPlayerItem(url: remote)
             let player = AVPlayer(playerItem: item)
             let done = PlaybackDone()
+            guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
             let observer = NotificationCenter.default.addObserver(
                 forName: .AVPlayerItemDidPlayToEndTime,
                 object: item,
@@ -381,8 +397,9 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
             return
         }
 
+        guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
         lastSpeechRoute = .deviceUtterance
-        await speakAndWait(card.word)
+        await speakAndWait(card.word, token: token)
     }
 
     /// Speak with the device voice and return when it finishes or is stopped. A long timeout
@@ -407,14 +424,21 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         }
     }
 
-    private func playFileAndWait(_ url: URL, slug: String, label: String) async {
+    @MainActor
+    private func playFileAndWait(_ url: URL, slug: String, label: String, token: UUID) async {
+        guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
         do {
             let player = try AVAudioPlayer(contentsOf: url)
             player.delegate = self
             player.prepareToPlay()
             let duration = player.duration
-            startPlayer(player)
+            guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
             audioPlayer = player
+            startPlayer(player)
+            if !Self.shouldStartStep(token: token, currentToken: playbackToken) {
+                player.stop()
+                return
+            }
             SpeakTrace.log("speak-strip \(label) slug=\(slug) audio=\(url.path)")
             let wait = duration > 0.05 ? duration : 0.3
             try? await Task.sleep(for: .seconds(wait))
@@ -423,25 +447,37 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
         }
     }
 
-    private func speakAndWait(_ text: String) async {
+    @MainActor
+    private func speakAndWait(_ text: String, token: UUID) async {
+        guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
         let settings = voiceSettings
         if KokoroRuntime.isSelected(settings), let service = KokoroRuntime.service,
-           let url = await service.clip(for: text, voice: KokoroRuntime.voiceKey(for: settings), speed: KokoroRuntime.speed(for: settings)),
-           let player = try? AVAudioPlayer(contentsOf: url) {
-            player.delegate = self
-            audioPlayer = player
-            startPlayer(player)
-            try? await Task.sleep(for: .seconds(max(player.duration, 0.1)))
-            return
+           let url = await service.clip(for: text, voice: KokoroRuntime.voiceKey(for: settings), speed: KokoroRuntime.speed(for: settings)) {
+            guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
+            if let player = try? AVAudioPlayer(contentsOf: url) {
+                player.delegate = self
+                guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
+                audioPlayer = player
+                startPlayer(player)
+                if !Self.shouldStartStep(token: token, currentToken: playbackToken) {
+                    player.stop()
+                    return
+                }
+                try? await Task.sleep(for: .seconds(max(player.duration, 0.1)))
+                return
+            }
         }
+        guard Self.shouldStartStep(token: token, currentToken: playbackToken) else { return }
         let waits = Self.utteranceWaits
         lastUtteranceSpeechString = Self.spokenText(for: text)
         SpeakTrace.log("utterance text=\(Self.spokenText(for: text))")
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             // The utterance is made and spoken on the audio queue, like every other utterance.
-            let token = playbackToken
             onAudioQueueWhenVoiceReady(settings: settings) { [synthesizer, audioQueue] in
-                guard self.playbackToken == token else { done.resume(); return } // stopped while the voice loaded
+                guard Self.shouldStartStep(token: token, currentToken: self.playbackToken) else {
+                    done.resume()
+                    return
+                } // stopped or replaced while the voice loaded
                 let utterance = Self.makeUtterance(text, settings: settings, volume: self.playbackVolume)
                 waits.wait(for: utterance, done: done)
                 self.endSharedWarmUp()
@@ -879,5 +915,47 @@ nonisolated private final class UtteranceWaits: NSObject, AVSpeechSynthesizerDel
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
         finish(utterance)
+    }
+}
+
+/// Pure token-gated sequence model matching tests/shared/cases/speech-stale-token.json (#154).
+nonisolated struct SpeechTokenGate {
+    private(set) var currentToken = UUID()
+    private(set) var isPlaying = false
+    private var queue: [String] = []
+
+    var pendingCount: Int { queue.count }
+
+    mutating func startSequence(_ steps: [String]) -> (token: UUID, started: String?) {
+        currentToken = UUID()
+        isPlaying = false
+        queue = steps
+        return (currentToken, startNext())
+    }
+
+    mutating func stop() -> UUID {
+        currentToken = UUID()
+        isPlaying = false
+        queue.removeAll()
+        return currentToken
+    }
+
+    mutating func tryStartStep(token: UUID, word: String) -> String? {
+        guard SpeechPlayer.shouldStartStep(token: token, currentToken: currentToken) else { return nil }
+        isPlaying = true
+        return word
+    }
+
+    mutating func complete(token: UUID) -> String? {
+        guard SpeechPlayer.shouldStartStep(token: token, currentToken: currentToken) else { return nil }
+        isPlaying = false
+        return startNext()
+    }
+
+    private mutating func startNext() -> String? {
+        guard !isPlaying, !queue.isEmpty else { return nil }
+        let next = queue.removeFirst()
+        isPlaying = true
+        return next
     }
 }
