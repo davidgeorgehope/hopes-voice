@@ -10,6 +10,8 @@ on:
       - "ios/**"
       - "docs/PARITY.md"
       - ".github/workflows/shared-spec.yml"
+      - ".github/workflows/retry-unacquired-macos.yml"
+      - ".github/scripts/retry_unacquired.py"
   pull_request:
     paths:
       - "tests/shared/**"
@@ -17,6 +19,8 @@ on:
       - "ios/**"
       - "docs/PARITY.md"
       - ".github/workflows/shared-spec.yml"
+      - ".github/workflows/retry-unacquired-macos.yml"
+      - ".github/scripts/retry_unacquired.py"
 
 permissions:
   contents: read

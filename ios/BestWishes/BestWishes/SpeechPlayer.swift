@@ -730,6 +730,9 @@ nonisolated final class SpeechPlayer: NSObject, AVAudioPlayerDelegate, @unchecke
     private static let voiceWarmUpLimit: TimeInterval = 4
 
     private func warmVoiceNow(settings: BoardImportVoice) {
+        // Render only after the first voice lookups finish. Starting synthesis alongside them
+        // crashed inside Apple's TextToSpeech service. warmVoice still returns after its limit.
+        VoiceObjects.waitForInitialLoad()
         let utterance = Self.makeUtterance("ready", settings: settings, volume: Self.warmUpVolume)
         let finished = DispatchSemaphore(value: 0)
         let once = NSLock()
