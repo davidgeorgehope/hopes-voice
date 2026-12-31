@@ -1805,9 +1805,9 @@ struct ContentView: View {
                 }
                 .onChange(of: store.strip.chips.count) {
                     if let last = store.strip.chips.last {
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            proxy.scrollTo(last.id, anchor: .trailing)
-                        }
+                        // Scroll immediately; a 200 ms animated scroll wakes the main loop at 60 Hz
+                        // once the strip overflows and stretches tap settle into the next burst tap (#148).
+                        proxy.scrollTo(last.id, anchor: .trailing)
                     }
                 }
             }

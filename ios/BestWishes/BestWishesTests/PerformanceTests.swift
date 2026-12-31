@@ -282,6 +282,38 @@ final class PerformanceTests: XCTestCase {
         // tap call itself (`syncPart`) is the part this app controls.
     }
 
+    /// Regression for issue #148: tapping words once the sentence strip overflows horizontally
+    /// must settle promptly without stretching into a 200 ms animated scroll.
+    func testOverflowingStripTapSettle() throws {
+        let (store, _, cards) = try makeBoard(count: 28)
+        let window = makeWindow(store: store)
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+            window.windowScene = scene
+            window.frame = scene.coordinateSpace.bounds
+        }
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        mainThreadBusyTime {}
+        for i in 0..<22 {
+            store.tap(cards[i])
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.03))
+        }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.25))
+        var settleSamples: [Double] = []
+        for i in 22..<27 {
+            PerfTrace.reset()
+            store.tap(cards[i])
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.28))
+            if let ms = PerfTrace.results["tap"]?.last {
+                settleSamples.append(ms)
+            }
+        }
+        XCTAssertFalse(settleSamples.isEmpty, "expected PerfTrace tap settle samples")
+        let medSettle = settleSamples.sorted()[settleSamples.count / 2]
+        report("overflowingStripTapSettle", settleSamples.map { $0 / 1000.0 })
+        XCTAssertLessThan(medSettle, 150.0, "overflowing strip tap settle median \(medSettle) ms exceeded 150 ms")
+    }
+
     /// Looking up every picture for the board, as the grid does on each refresh.
     func testPictureLookupFor500Cards() throws {
         let (store, _, cards) = try makeBoard()
