@@ -28,3 +28,5 @@ excluded:
   - build
   - .build
   - Pods
+  # Hash-locked by the Mac mini speed gate (ios/scripts/perf-gate.py); do not edit for lint.
+  - scripts/make-perf-board.swift

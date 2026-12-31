@@ -46,6 +46,8 @@ lint_swift() {
   [ -x "$bin" ] || { unzip -o -q "$zip" -d "$dir"; chmod +x "$bin"; }
   echo "== swiftlint $SWIFTLINT_VERSION (config: ios/.swiftlint.yml)"
   (cd "$ROOT/ios" && "$bin" lint --strict --quiet)
+  echo "== perf-gate hash lock"
+  python3 "$ROOT/scripts/check_perfgate_lock.py"
 }
 
 lint_kotlin() {
