@@ -70,9 +70,9 @@ lint_python() {
     return 1
   fi
   echo "== ruff (config: backend/pyproject.toml)"
-  (cd "$ROOT/backend" && ruff check .)
+  (cd "$ROOT/backend" && ruff check . && ruff check --config "$ROOT/backend/pyproject.toml" "$ROOT/.github/scripts")
   echo "== mypy (config: backend/pyproject.toml)"
-  (cd "$ROOT/backend" && mypy)
+  (cd "$ROOT/backend" && mypy && mypy --config-file "$ROOT/backend/pyproject.toml" "$ROOT/.github/scripts")
 }
 
 targets=("$@")

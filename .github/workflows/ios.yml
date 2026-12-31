@@ -6,11 +6,15 @@ on:
     paths:
       - "ios/**"
       - ".github/workflows/ios.yml"
+      - ".github/workflows/retry-unacquired-macos.yml"
+      - ".github/scripts/retry_unacquired.py"
       - "docs/models/traces/**"
   pull_request:
     paths:
       - "ios/**"
       - ".github/workflows/ios.yml"
+      - ".github/workflows/retry-unacquired-macos.yml"
+      - ".github/scripts/retry_unacquired.py"
       - "docs/models/traces/**"
 
 permissions:

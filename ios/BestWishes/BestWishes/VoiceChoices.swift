@@ -66,7 +66,7 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
     }
 
     static var installed: [VoiceChoice] {
-        choices(from: AVSpeechSynthesisVoice.speechVoices().map { voice in
+        choices(from: AppleVoiceAccess.perform { AVSpeechSynthesisVoice.speechVoices().map { voice in
             let quality: Quality
             switch voice.quality {
             case .premium: quality = .premium
@@ -76,7 +76,7 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
             var personal = false
             if #available(iOS 17.0, *) { personal = voice.voiceTraits.contains(.isPersonalVoice) }
             return VoiceChoice(id: voice.identifier, name: voice.name, language: voice.language, quality: quality, isPersonal: personal)
-        })
+        } })
     }
 
     /// The voice a board that never picked one should use: the highest quality (Premium, then
@@ -145,19 +145,22 @@ struct VoiceChoice: Equatable, Identifiable, Sendable {
         cacheLock.unlock()
         if startRefresh {
             refreshQueue.async {
-                let voices = AVSpeechSynthesisVoice.speechVoices()
+                let (voices, fresh) = AppleVoiceAccess.perform { () -> ([AVSpeechSynthesisVoice], [VoiceChoice]) in
+                    let voices = AVSpeechSynthesisVoice.speechVoices()
+                    let fresh = choices(from: voices.map { voice in
+                        let quality: Quality
+                        switch voice.quality {
+                        case .premium: quality = .premium
+                        case .enhanced: quality = .enhanced
+                        default: quality = .standard
+                        }
+                        var personal = false
+                        if #available(iOS 17.0, *) { personal = voice.voiceTraits.contains(.isPersonalVoice) }
+                        return VoiceChoice(id: voice.identifier, name: voice.name, language: voice.language, quality: quality, isPersonal: personal)
+                    })
+                    return (voices, fresh)
+                }
                 VoiceObjects.store(voices)
-                let fresh = choices(from: voices.map { voice in
-                    let quality: Quality
-                    switch voice.quality {
-                    case .premium: quality = .premium
-                    case .enhanced: quality = .enhanced
-                    default: quality = .standard
-                    }
-                    var personal = false
-                    if #available(iOS 17.0, *) { personal = voice.voiceTraits.contains(.isPersonalVoice) }
-                    return VoiceChoice(id: voice.identifier, name: voice.name, language: voice.language, quality: quality, isPersonal: personal)
-                })
                 cacheLock.lock()
                 cached = (Date(), fresh)
                 refreshing = false
@@ -203,7 +206,7 @@ enum VoiceObjects {
         guard start else { return }
         queue.async {
             for language in ["en-US", "en-GB"] {
-                guard let voice = AVSpeechSynthesisVoice(language: language) else { continue }
+                guard let voice = AppleVoiceAccess.perform({ AVSpeechSynthesisVoice(language: language) }) else { continue }
                 lock.lock(); languages[language] = voice; lock.unlock()
             }
             lock.lock(); languagesDone = true; lock.unlock()
@@ -223,11 +226,31 @@ enum VoiceObjects {
     nonisolated(unsafe) private static var missing = Set<String>()
     nonisolated(unsafe) private static var waiters: [@Sendable () -> Void] = []
 
+    nonisolated(unsafe) private static var initialWaiters: [@Sendable () -> Void] = []
+
+    /// Blocks the background voice warm-up queue until the first voice list and the language
+    /// voices have loaded. Never call this from the main thread or the audio queue.
+    static func waitForInitialLoad() {
+        _ = VoiceChoice.installedCached()
+        let ready = DispatchSemaphore(value: 0)
+        lock.lock()
+        if listLoaded && languagesDone {
+            lock.unlock()
+            return
+        }
+        initialWaiters.append { ready.signal() }
+        lock.unlock()
+        ready.wait()
+    }
+
     private static func notifyWaiters() {
         lock.lock()
+        let initial = (listLoaded && languagesDone) ? initialWaiters : []
+        if listLoaded && languagesDone { initialWaiters = [] }
         let pending = waiters
         waiters = []
         lock.unlock()
+        for waiter in initial { waiter() }
         for waiter in pending { queue.async(execute: waiter) }
     }
 
@@ -274,7 +297,7 @@ enum VoiceObjects {
         lock.unlock()
         if start {
             queue.async {
-                let voice = AVSpeechSynthesisVoice(identifier: id)
+                let voice = AppleVoiceAccess.perform { AVSpeechSynthesisVoice(identifier: id) }
                 lock.lock()
                 if let voice { byId[id] = voice } else { missing.insert(id) }
                 looking.remove(id)
@@ -295,5 +318,18 @@ enum VoiceObjects {
     static func languageVoice() -> AVSpeechSynthesisVoice? {
         lock.lock(); defer { lock.unlock() }
         return languages["en-US"] ?? languages["en-GB"]
+    }
+}
+
+/// Apple's text-to-speech service crashed when launch looked up voices on two queues while the
+/// warm-up rendered speech (#198). Callers never hold a cache lock while taking this lock, so
+/// cached voice reads and taps do not wait for it.
+nonisolated enum AppleVoiceAccess {
+    private static let lock = NSRecursiveLock()
+
+    static func perform<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
     }
 }
